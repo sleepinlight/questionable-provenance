@@ -9,7 +9,7 @@ import { hashValue, nextRandom } from './rng.ts';
 import { legalActions, step } from './step.ts';
 import { renderText } from './text.ts';
 import type { State } from './types.ts';
-import { passable } from './world.ts';
+import { passable, sharesTile } from './world.ts';
 
 /** The hand-written win on museum 1: the Safecracker picks the service door, cracks the case and walks back. */
 export const MUSEUM_1_WIN =
@@ -94,7 +94,7 @@ describe('determinism (section 10)', () => {
 });
 
 describe('random play invariants', () => {
-  it('holds over 100 random heists: no thief or guard in a wall, AP never negative, every heist ends', () => {
+  it('holds over 100 random heists: no thief or guard in a wall, AP never negative, thieves share tiles only in the van, every heist ends', () => {
     const outcomes = { won: 0, lost: 0, playing: 0 };
     for (let seed = 1; seed <= 100; seed++) {
       const { state } = randomHeist(seed, 40, (s) => {
@@ -103,7 +103,9 @@ describe('random play invariants', () => {
           expect(t.ap).toBeGreaterThanOrEqual(0);
         }
         for (const g of s.guards) expect(passable(s, g.pos, { type: 'guard', id: g.id })).toBe(true);
-        expect(new Set(s.crew.map((t) => `${t.pos.x},${t.pos.y}`)).size).toBe(s.crew.length);
+        // Thieves share a tile only in the van (SPEC 3.1).
+        const outside = s.crew.filter((t) => !sharesTile(s, t.pos));
+        expect(new Set(outside.map((t) => `${t.pos.x},${t.pos.y}`)).size).toBe(outside.length);
       });
       outcomes[state.status] += 1;
     }

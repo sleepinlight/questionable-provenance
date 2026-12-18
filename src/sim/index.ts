@@ -13,5 +13,5 @@ export { encodeReplay, decodeReplay, REPLAY_VERSION, type Replay } from './repla
 export { hashValue } from './rng.ts';
 export { allThieves, thiefDef, actionDef, register } from './registry.ts';
 export type { Mechanic, ThiefDef, ActionDef, FixtureDef, Ctx, Mover, Watch, Noise } from './registry.ts';
-export { allWatches, canEnter, passable, pathTo, moveRange, terrainAt, inBounds } from './world.ts';
+export { allWatches, canEnter, passable, sharesTile, pathTo, moveRange, terrainAt, inBounds } from './world.ts';
 export { DIRS, DELTA, add, same, walk } from './grid.ts';
