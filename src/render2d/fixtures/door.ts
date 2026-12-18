@@ -1,7 +1,7 @@
 // Doors: the leaf across the gap in the wall line, a padlock when locked, a
 // crack when forced, and a dashed outline while someone holds it open.
 
-import { ink, PALETTE } from '../../ui/palette.ts';
+import { ink, PALETTE } from '../../look/index.ts';
 import { look } from './look.ts';
 
 look({

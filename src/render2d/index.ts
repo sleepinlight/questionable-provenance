@@ -5,11 +5,11 @@
 
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
 import { thiefDef, type Dir, type Fixture, type PlayerView, type Point, type SimEvent } from '../sim/index.ts';
-import { crowdOffsets, ink, MOTION, PALETTE, PANELS, thiefColour, walkMs, walkProgress } from '../ui/palette.ts';
+import { crowdOffsets, ink, MOTION, PALETTE, PANELS, thiefColour, walkMs, walkProgress } from '../look/index.ts';
 import { lookOf } from './fixtures/index.ts';
 
 const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
-/** Milliseconds for a guard turning in place. Walks follow MOTION in src/ui/palette.ts. */
+/** Milliseconds for a guard turning in place. Walks follow MOTION in src/look/motion.ts. */
 const TURN_MS = MOTION.turnMs;
 const RING_MS = 700;
 const FLASH_MS = 600;
