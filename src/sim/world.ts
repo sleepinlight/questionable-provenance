@@ -301,6 +301,19 @@ export function concealedFrom(state: State, thief: Thief, by: string): boolean {
   return allMechanics().some((m) => m.concealed?.(state, thief, by));
 }
 
+/**
+ * The way a mechanic holds this guard this security phase (the holds hook),
+ * or null: the first answer in mechanic id order wins. guard.ts keeps a held
+ * guard in place; the player's view marks it.
+ */
+export function heldFacing(state: State, g: Guard): Dir | null {
+  for (const m of allMechanics()) {
+    const facing = m.holds?.(state, g) ?? null;
+    if (facing) return facing;
+  }
+  return null;
+}
+
 /** Id of the first watcher that sees this thief now, or null. */
 export function watcherOf(state: State, thief: Thief, watches = allWatches(state)): string | null {
   for (const w of watches) {

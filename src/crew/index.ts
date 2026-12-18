@@ -4,5 +4,5 @@
 
 export { infoCard, crewButton, baseMove, moveScale } from './card.ts';
 export { portrait, type PortraitView } from './portrait.ts';
-export { CREW, CREW_ORDER, ACTION_ICONS, FALLBACK_ICON, type Character, type PlannedSkill } from './roster.ts';
+export { CREW, CREW_ORDER, ABILITY_ICONS, ACTION_ICONS, FALLBACK_ICON, type Character, type PlannedSkill } from './roster.ts';
 export { icon, WAVE, WARN, type IconName } from './icons.ts';

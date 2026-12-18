@@ -74,6 +74,18 @@ export interface ThiefDef {
    * read it through thiefDef(mover.kind) instead of naming a thief.
    */
   acrobatic?: boolean;
+  /** Abilities that are always on while they last, such as the Grifter's disguise. The card lists them with the skills. */
+  abilities?: AbilityDef[];
+}
+
+/** An always-on ability: nothing to click, but it can be off, and the rules say why. */
+export interface AbilityDef {
+  /** Stable id, such as "disguise"; the card keys its icon by it. */
+  key: string;
+  label: string;
+  note: string;
+  /** Why it is off now, as one sentence for the player, or null while it works. */
+  off(state: State, thief: Thief): string | null;
 }
 
 export interface ActionDef {

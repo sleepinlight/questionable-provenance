@@ -5,7 +5,7 @@
 // playtest.
 
 import { describe, expect, it } from 'vitest';
-import { ACTION_ICONS, CREW } from '../src/crew/index.ts';
+import { ABILITY_ICONS, ACTION_ICONS, CREW } from '../src/crew/index.ts';
 import { thiefColour } from '../src/look/index.ts';
 import { lookOf as flatLook } from '../src/render2d/fixtures/index.ts';
 import { lookOf as modelLook } from '../src/render3d/fixtures/index.ts';
@@ -19,6 +19,12 @@ describe('registry coverage', () => {
   it('gives every registered action a card icon, and names no other action', () => {
     expect(actions.filter((k) => !(k in ACTION_ICONS))).toEqual([]);
     expect(Object.keys(ACTION_ICONS).filter((k) => !actions.includes(k))).toEqual([]);
+  });
+
+  it('gives every registered ability a card icon, and names no other ability', () => {
+    const abilities = allThieves().flatMap((t) => (t.abilities ?? []).map((a) => a.key));
+    expect(abilities.filter((k) => !(k in ABILITY_ICONS))).toEqual([]);
+    expect(Object.keys(ABILITY_ICONS).filter((k) => !abilities.includes(k))).toEqual([]);
   });
 
   it('drops a planned crew skill once the simulation registers it', () => {

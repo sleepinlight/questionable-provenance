@@ -8,7 +8,7 @@
 // fixture the crew does not know about is left out, so the interface never
 // reveals what has not been seen.
 
-import { allActions, type ActionDef } from './registry.ts';
+import { allActions, thiefDef, type ActionDef } from './registry.ts';
 import { check } from './step.ts';
 import type { Action, State, ThiefKind } from './types.ts';
 import { playerView } from './view.ts';
@@ -73,4 +73,23 @@ function why(state: State, ap: number, kind: ThiefKind, def: ActionDef): string 
   if (def.skill && state.target.holder === kind) return 'not while carrying the piece.';
   if (ap < def.cost) return ap === 0 ? 'no AP left this turn.' : `needs ${def.cost} AP, ${ap} left.`;
   return def.needs ?? 'nothing here to use it on.';
+}
+
+export interface AbilityChoice {
+  key: string;
+  label: string;
+  note: string;
+  /** Why it is off now, or null while it works or with no heist. */
+  why: string | null;
+}
+
+/** The thief's always-on abilities and whether each works now, for the card. state null: no heist, nothing off. */
+export function abilityChoices(state: State | null, kind: ThiefKind): AbilityChoice[] {
+  const thief = state?.crew.find((t) => t.kind === kind);
+  return (thiefDef(kind).abilities ?? []).map((a) => ({
+    key: a.key,
+    label: a.label,
+    note: a.note,
+    why: state && thief ? (state.status !== 'playing' ? 'the heist is over.' : a.off(state, thief)) : null,
+  }));
 }

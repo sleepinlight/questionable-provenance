@@ -6,10 +6,10 @@
 import { crewSees, eyes, guardInView } from './sight.ts';
 import { forecast } from './step.ts';
 import type { Alarm, Dir, Fixture, Guard, MuseumMap, NpcKind, Point, State, Thief, ThiefKind } from './types.ts';
-import { allWatches, evidenceAt, sightMap, tileIndex } from './world.ts';
+import { allWatches, evidenceAt, heldFacing, sightMap, tileIndex } from './world.ts';
 
-/** A guard as the crew sees it: where it is and what it does, never its route. */
-export type GuardSighting = Pick<Guard, 'id' | 'pos' | 'facing' | 'mode' | 'investigate' | 'subdued' | 'doubted'>;
+/** A guard as the crew sees it: where it is and what it does, never its route. held: a mechanic keeps it in place this security phase, such as the Grifter's chat. */
+export type GuardSighting = Pick<Guard, 'id' | 'pos' | 'facing' | 'mode' | 'investigate' | 'subdued' | 'doubted'> & { held: boolean };
 
 /** Night staff as the crew sees them: who, where and which way they face. */
 export interface NpcSighting {
@@ -55,14 +55,15 @@ export function playerView(state: State): PlayerView {
   const from = eyes(state);
   const guards = state.guards
     .filter((g) => guardInView(state, grid, g, from))
-    .map(({ id, pos, facing, mode, investigate, subdued, doubted }) => ({
-      id,
-      pos: { ...pos },
-      facing,
-      mode,
-      investigate: investigate && { ...investigate },
-      subdued,
-      doubted,
+    .map((g) => ({
+      id: g.id,
+      pos: { ...g.pos },
+      facing: g.facing,
+      mode: g.mode,
+      investigate: g.investigate && { ...g.investigate },
+      subdued: g.subdued,
+      doubted: g.doubted,
+      held: !g.subdued && heldFacing(state, g) !== null,
     }));
   const shown = new Set(guards.map((g) => g.id));
   const known = new Set(state.known);

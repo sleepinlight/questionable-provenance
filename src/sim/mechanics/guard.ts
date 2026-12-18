@@ -8,11 +8,11 @@
 // held facing <facing>; more are walked in a loop.
 
 import { dist2, manhattan, parsePoint, same, turn } from '../grid.ts';
-import { allMechanics, register, type Ctx } from '../registry.ts';
+import { register, type Ctx } from '../registry.ts';
 import { sweepGoals } from '../alarm.ts';
 import { GUARD_HUNT_MOVE, GUARD_INVESTIGATE_MOVE, GUARD_PATROL_MOVE, GUARD_SIGHT } from '../tuning.ts';
 import type { Dir, Guard, Point, State } from '../types.ts';
-import { allWatches, inVan, passable, pathTo, pathWhere, routeSteps, sees, visibleCone } from '../world.ts';
+import { allWatches, heldFacing, inVan, passable, pathTo, pathWhere, routeSteps, sees, visibleCone } from '../world.ts';
 
 const FACINGS = new Set<string>(['N', 'E', 'S', 'W']);
 
@@ -84,11 +84,7 @@ register({
 
 /** True if a mechanic holds this guard in place this phase (registry holds hook): it faces the held way and does nothing else. */
 function heldInPlace(ctx: Ctx, g: Guard): boolean {
-  let facing: Dir | null = null;
-  for (const m of allMechanics()) {
-    facing = m.holds?.(ctx.state, g) ?? null;
-    if (facing) break;
-  }
+  const facing = heldFacing(ctx.state, g);
   if (!facing) return false;
   if (g.facing !== facing) {
     g.facing = facing;
