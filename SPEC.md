@@ -13,16 +13,16 @@ Copy this file to the new repo as `SPEC.md`. It is the source of truth for agent
 
 ## 2. Scope layers
 
-Each layer is a complete, submittable game. Do not start a layer until the one before is deployed.
+Each layer is a complete, submittable game. Do not start a layer until the one before is deployed. The layers set the order of work, not a schedule: the aim is to get through all four in about a day, and there are no clock deadlines.
 
-| Layer | Contents | Target time |
-|---|---|---|
-| 1 | One hand-made museum. Muscle and Safecracker. Guards, locked doors, display case, noise, win and lose. Playable in the flat 2D view. Deployed. | 11:00 |
-| 2 | Alarm and hunt, evidence, Forger, Hacker (cameras, terminals, electronic doors), Acrobat (lasers, vents), Grifter. Crew-pick screen. Three hand-made museums. | 14:30 |
-| 3 | Procedural museums with the team viability check. Daily seed. Debrief screen with share text. Generated artwork and the collection wall. | 16:00 |
-| 4 | Polish only: animation, sound, onboarding, copy. No new mechanics. | end of day |
+| Layer | Contents |
+|---|---|
+| 1 | One hand-made museum. Muscle and Safecracker. Guards, locked doors, display case, noise, win and lose. Playable in the flat 2D view. Deployed. |
+| 2 | Alarm and hunt, evidence, Forger, Hacker (cameras, terminals, electronic doors), Acrobat (lasers, vents), Grifter. Crew-pick screen. Three hand-made museums. |
+| 3 | Procedural museums with the team viability check. Daily seed. Debrief screen with share text. Generated artwork and the collection wall. |
+| 4 | Polish only: animation, sound, onboarding, copy. No new mechanics. |
 
-The 3D view is built in parallel from mid-morning against the same simulation. At 14:00 decide: if the 3D view is not yet good, ship the flat 2D view and spend the rest of the day polishing that.
+The 3D view is built in parallel against the same simulation, as soon as the foundation is in place. The flat 2D view is what is deployed until the 3D view plays a full heist as clearly as the flat one does; the switch happens whenever that is true, not at a set time.
 
 Stretch, only if layer 4 is in good shape: gadgets, fuse box, pressure plates, optional side loot.
 
