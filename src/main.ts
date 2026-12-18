@@ -1,4 +1,5 @@
-import { SHEET_NAVY } from './ui/index.ts';
+import { createFlatView } from './render2d/index.ts';
+import { SHEET_NAVY, startHeist } from './ui/index.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#sheet');
 if (!canvas) throw new Error('missing #sheet canvas');
@@ -17,9 +18,23 @@ function paint(): void {
 paint();
 window.addEventListener('resize', paint);
 
+const params = new URLSearchParams(location.search);
+
 // The collection wall opens at ?collection until the title screen (#11) links it.
-if (new URLSearchParams(location.search).has('collection')) {
+if (params.has('collection')) {
   void import('./art/wall.ts').then(({ showCollectionWall }) =>
     showCollectionWall(document.body.appendChild(document.createElement('div')), localStorage),
   );
+} else if (params.has('seed') || params.has('crew') || params.has('replay')) {
+  // The heist screen. Only the flat view exists so far; ?view=2d will keep
+  // forcing it once the three.js view (#5) is the default.
+  document.querySelector('h1')?.remove();
+  startHeist(document.body.appendChild(document.createElement('div')), { params, createView: createFlatView });
+} else {
+  // Until the title screen (#11) exists, link the one playable museum.
+  const play = document.createElement('a');
+  play.className = 'title-play';
+  play.href = '?seed=museum-1&crew=MS';
+  play.textContent = 'Case the Halloran Annexe';
+  document.body.append(play);
 }

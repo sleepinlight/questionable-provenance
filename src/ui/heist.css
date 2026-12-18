@@ -1,0 +1,277 @@
+/* The heist screen around the board: Blueprint panels, small capitals. */
+
+.heist {
+  position: fixed;
+  inset: 0;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  --panel: rgba(10, 20, 42, 0.86);
+  --line: rgba(233, 228, 216, 0.22);
+  --note: #f5a524;
+}
+
+.heist-board {
+  position: absolute;
+  inset: 0;
+}
+
+.heist-top,
+.heist-side,
+.heist-crew,
+.heist-message,
+.heist-banner {
+  position: absolute;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.heist-top {
+  top: 14px;
+  left: 14px;
+  display: flex;
+  gap: 18px;
+  align-items: baseline;
+  padding: 8px 14px;
+  text-transform: uppercase;
+}
+
+.heist-museum {
+  letter-spacing: 0.2em;
+}
+
+.heist-turn {
+  color: var(--note);
+  font-weight: 700;
+}
+
+.heist-piece {
+  opacity: 0.7;
+}
+
+.heist-side {
+  top: 14px;
+  right: 14px;
+  width: 280px;
+  padding: 12px 14px;
+}
+
+.heist-h {
+  margin: 14px 0 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.heist-click {
+  min-height: 48px;
+  color: var(--note);
+  line-height: 1.45;
+}
+
+.heist-legend {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 6px 10px;
+  margin: 0;
+  align-items: center;
+}
+
+.heist-legend dd {
+  margin: 0;
+  opacity: 0.85;
+}
+
+.swatch {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+}
+
+.swatch.watched {
+  background: rgba(245, 165, 36, 0.6);
+}
+
+.swatch.next {
+  background: repeating-linear-gradient(-45deg, rgba(245, 165, 36, 0.8) 0 1.5px, transparent 1.5px 5px);
+}
+
+.swatch.reach {
+  border: 1px solid rgba(233, 228, 216, 0.6);
+  background: rgba(233, 228, 216, 0.12);
+}
+
+.swatch.exposed {
+  border: 1px solid var(--note);
+  background: rgba(245, 165, 36, 0.18);
+}
+
+.swatch.action {
+  border: 2px dashed rgba(233, 228, 216, 0.95);
+}
+
+.heist-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.heist-button,
+.heist-card,
+.heist-again {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  padding: 7px 10px;
+  text-align: left;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.heist-button {
+  display: flex;
+  justify-content: space-between;
+}
+
+.heist-button:hover:not(:disabled),
+.heist-card:hover {
+  border-color: rgba(233, 228, 216, 0.6);
+}
+
+.heist-button.on {
+  border-color: var(--note);
+  color: var(--note);
+}
+
+.heist-button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.heist-end {
+  border-color: rgba(233, 228, 216, 0.7);
+}
+
+kbd {
+  font: inherit;
+  opacity: 0.55;
+}
+
+.heist-log {
+  margin: 0;
+  padding: 0 0 0 16px;
+  opacity: 0.85;
+  line-height: 1.5;
+}
+
+.heist-crew {
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+}
+
+.heist-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 190px;
+}
+
+.heist-card.on {
+  border-color: rgba(233, 228, 216, 0.95);
+  background: rgba(24, 46, 88, 0.92);
+}
+
+.heist-card.spent {
+  opacity: 0.6;
+}
+
+.heist-card small {
+  text-transform: none;
+  opacity: 0.75;
+}
+
+.heist-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.heist-chip {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.heist-pips {
+  margin-left: auto;
+  display: flex;
+  gap: 3px;
+}
+
+.heist-pips i {
+  width: 8px;
+  height: 8px;
+  background: var(--note);
+}
+
+.heist-pips i.off {
+  background: transparent;
+  outline: 1px solid var(--line);
+}
+
+.heist-message {
+  left: 14px;
+  bottom: 14px;
+  max-width: 300px;
+  padding: 8px 12px;
+  color: var(--note);
+}
+
+.heist-banner {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 20px 28px;
+  text-align: center;
+  min-width: 320px;
+}
+
+.heist-banner b {
+  display: block;
+  font-size: 20px;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+}
+
+.heist-banner.lost b {
+  color: #e5484d;
+}
+
+.heist-banner.won b {
+  color: var(--note);
+}
+
+.heist-again {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.heist-error {
+  position: fixed;
+  top: 40%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--note);
+}
+
+[hidden] {
+  display: none !important;
+}

@@ -1,0 +1,87 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Issue #3's proof: load the hand-made museum, play the checked-in winning
+// replay (src/sim/heist.test.ts) through the real interface with mouse clicks
+// and keys, save a screenshot per turn, and check the heist ends on "won".
+const MUSEUM_1_WIN =
+  'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+
+const CARD: Record<string, string> = { M: 'muscle', S: 'safecracker' };
+const DELTA: Record<string, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+/** Where the crew starts: the van tiles in reading order, crew order M, S. */
+const START: Record<string, { x: number; y: number }> = { M: { x: 3, y: 1 }, S: { x: 4, y: 1 } };
+
+async function settled(page: Page): Promise<void> {
+  await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
+}
+
+async function clickTile(page: Page, tile: { x: number; y: number }): Promise<void> {
+  const c = await page.evaluate((t) => window.flatView!.tileCenter(t), tile);
+  // Move over the tile first so the interface sees a hover, as a player would.
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.click(c.x, c.y);
+}
+
+test('the winning replay of museum 1 plays through the flat view and ends on won', async ({ page }) => {
+  await page.goto('/?seed=museum-1&crew=MS');
+  await expect(page.locator('.heist[data-turn="1"]')).toHaveCount(1);
+  const pos = { M: { ...START.M! }, S: { ...START.S! } } as Record<string, { x: number; y: number }>;
+  const shot = async () => {
+    const turn = await page.locator('.heist').getAttribute('data-turn');
+    await page.screenshot({ path: `screenshots/heist-turn-${String(turn).padStart(2, '0')}.png` });
+  };
+  // Turn 1 with the selected thief's moves and the next-turn forecast on.
+  await page.keyboard.press('2');
+  await page.keyboard.press('n');
+  await shot();
+  await page.keyboard.press('n');
+
+  const actions = MUSEUM_1_WIN.split('~')[3]!.split('_');
+  for (const text of actions) {
+    if (text === 'end') {
+      await page.getByRole('button', { name: /End turn/i }).click();
+      await settled(page);
+      await page.keyboard.press('2');
+      await shot();
+      continue;
+    }
+    const [head, ...fields] = text.split('.');
+    const letter = head![0]!;
+    const kind = head!.slice(1);
+    await page.locator(`[data-thief="${CARD[letter]}"]`).click();
+    const at = fields.find((f) => f.startsWith('a'));
+    const path = fields.find((f) => f.startsWith('p'));
+    let tile: { x: number; y: number };
+    if (kind === 'move') {
+      tile = { ...pos[letter]! };
+      for (const d of path!.slice(1)) {
+        tile.x += DELTA[d]![0];
+        tile.y += DELTA[d]![1];
+      }
+      pos[letter] = tile;
+    } else if (at) {
+      const [x, y] = at.slice(1).split('-').map(Number);
+      tile = { x: x!, y: y! };
+    } else {
+      // take: the piece lies in the case the Safecracker just opened.
+      tile = { x: 8, y: 14 };
+    }
+    await clickTile(page, tile);
+    await settled(page);
+  }
+
+  await expect(page.locator('.heist')).toHaveAttribute('data-status', 'won');
+  await expect(page.locator('.heist-banner.won')).toBeVisible();
+  // Same turn as the hand-written replay. The interface picks its own safest
+  // path to each clicked tile, so a path string may differ; the tiles do not.
+  await expect(page.locator('.heist')).toHaveAttribute('data-turn', '8');
+  const played = await page.evaluate(() => window.heist!.replay());
+  expect(played.split('_')).toHaveLength(MUSEUM_1_WIN.split('_').length);
+  await page.screenshot({ path: 'screenshots/heist-won.png' });
+});
+
+test('a replay in the URL loads and shows the finished heist', async ({ page }) => {
+  await page.goto(`/?replay=${MUSEUM_1_WIN}`);
+  await expect(page.locator('.heist')).toHaveAttribute('data-status', 'won');
+  await expect(page.locator('.heist')).toHaveAttribute('data-turn', '8');
+});
