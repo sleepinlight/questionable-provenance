@@ -228,8 +228,13 @@ export function sightMap(state: State): SightMap {
   return { width: map.width, opaque, cover };
 }
 
-/** True if nothing opaque lies strictly between a and b on grid.ts's Bresenham line from a (between()), without allocating. */
-function lineClear(sight: SightMap, a: Point, b: Point): boolean {
+/**
+ * Visit every tile strictly between a and b on grid.ts's Bresenham line from a
+ * (between()), in order, without allocating. Stops and returns false as soon
+ * as visit does. Sight and cover both walk lines through here, so they always
+ * agree on which tiles a line crosses.
+ */
+function walkLine(a: Point, b: Point, visit: (x: number, y: number) => boolean): boolean {
   const dx = Math.abs(b.x - a.x);
   const dy = Math.abs(b.y - a.y);
   const sx = a.x < b.x ? 1 : -1;
@@ -248,21 +253,33 @@ function lineClear(sight: SightMap, a: Point, b: Point): boolean {
       y += sy;
     }
     if (x === b.x && y === b.y) return true;
-    if (sight.opaque[y * sight.width + x] !== 0) return false;
+    if (!visit(x, y)) return false;
   }
+}
+
+/** True if nothing opaque lies strictly between a and b on the line from a. */
+function lineClear(sight: SightMap, a: Point, b: Point): boolean {
+  return walkLine(a, b, (x, y) => sight.opaque[y * sight.width + x] === 0);
 }
 
 /**
  * The one line-of-sight rule every viewer uses (3.3, 3.10): nothing opaque
- * strictly between from and to, and no fixture on `to` that gives cover from
- * `from`. Guards and cameras look along the line from themselves; the crew's
- * sight is symmetric (both), so a thief at a sees b exactly when a thief at
- * b would see a.
+ * strictly between from and to, and no fixture giving cover from `from`,
+ * asked of fixtures on `to` and on the last tile before it along the line
+ * (so a fixture can hide whoever is behind it). Guards and cameras look
+ * along the line from themselves. The crew's walls and doors are symmetric
+ * (both): a thief at a sees past them to b exactly when a thief at b would
+ * see a. Cover is not: it is always asked from `from`, so a far thief does
+ * not see a teammate behind a bench while the teammate still sees them.
  */
 export function sightLine(state: State, sight: SightMap, from: Point, to: Point, both = false): boolean {
   if (!lineClear(sight, from, to) && !(both && lineClear(sight, to, from))) return false;
-  const cover = sight.cover.get(to.y * sight.width + to.x);
-  return !cover?.some((f) => fixtureDef(f.kind).covers!(state, f, from));
+  if (sight.cover.size === 0) return true;
+  const covered = (i: number) => sight.cover.get(i)?.some((f) => fixtureDef(f.kind).covers!(state, f, from, to)) ?? false;
+  // The last tile before `to` on the same line from `from`, or -1 when `to` is next to `from`.
+  let before = -1;
+  walkLine(from, to, (x, y) => ((before = y * sight.width + x), true));
+  return !covered(to.y * sight.width + to.x) && !covered(before);
 }
 
 /**
