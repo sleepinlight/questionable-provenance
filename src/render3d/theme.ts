@@ -54,6 +54,8 @@ export const COLOURS = {
   freckle: '#7a4a2e',
   lips: '#c8382c',
   metal: '#c9ccd2',
+  /** Terminal screens. */
+  screen: '#8fd3ff',
   /** The Forger's beret and the end of the poster tube. */
   beret: '#6b2430',
   /** The Acrobat's climbing rope and the Grifter's clipboard. */
@@ -240,6 +242,12 @@ export const FIXTURE = {
   door: { jamb: 0.09, inset: 0.05, lintel: 0.1, handle: 0.05, shield: { w: 0.26, h: 0.32, at: 0.6 } },
   /** The display case: plinth, glass and the rope barrier at the tile's corners. */
   case: { w: 0.44, plinth: 0.28, glass: 0.24, post: 0.3 },
+  /** A camera on a post: the post's width and height, and the body, its lens pointing the way it faces. */
+  camera: { post: 0.06, h: 0.6, body: 0.15, len: 0.26, lens: 0.07 },
+  /** A terminal desk and its screens; the security room's desk carries a bank of three. */
+  terminal: { w: 0.72, d: 0.42, h: 0.3, screen: 0.2, screenH: 0.16, depth: 0.04 },
+  /** An electronic door's keypad beside the leaf. */
+  edoor: { keypad: 0.08 },
   /** The van is drawn cut away: low rails and wheels just outside its tiles, so the crew in it shows. */
   van: { rail: 0.14, wheel: 0.11 },
   /** A laser beam across its tile at this height, and one pip per turn left in its phase. */

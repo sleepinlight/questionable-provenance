@@ -60,6 +60,7 @@ interface Entry {
 interface TileAction {
   action: Action;
   label: string;
+  loud: boolean;
 }
 
 interface TileChoice {
@@ -268,6 +269,8 @@ class Heist {
       return { kind: 'select', thief: here[(i + 1) % here.length]!.kind };
     }
     if (!sel) return { kind: 'none', why: 'Select a thief first: click one, or press 1 to 3.' };
+    // Only a loud action is here, and a left click never runs one.
+    if (button === 'left' && !choice?.left && choice?.right?.loud) return { kind: 'none', why: 'Click: nothing.' };
     // A distant tile: a travel order (SPEC.md 3.2), by a route that avoids watched tiles and closed doors.
     if (button === 'left' && travelRoute(state, sel.kind, tile)) {
       return { kind: 'travel', thief: sel.kind, text: `travel there over several turns; the rest wait. Stops when anything new shows` };
@@ -422,7 +425,7 @@ class Heist {
       // A skill is a thief's quiet answer; say so, as loud answers say they are loud.
       if (loud) parts.push('loud');
       else if (skill) parts.push('silent');
-      return { action, label: parts.join(', ') };
+      return { action, label: parts.join(', '), loud };
     };
     const byTile = new Map<string, { tile: Point; actions: Found[]; walked: Found | null }>();
     const entry = (tile: Point) => {
@@ -459,9 +462,10 @@ class Heist {
       const labelled = actions.map(label);
       // Where a left click already means something, it keeps it and acting is a right click:
       // your own tile (stay selected), a tile you can move to (an unlocked door), a teammate (select them).
+      // A loud action is never a left click, so a stray click cannot make noise the player did not choose.
       const own = same(tile, sel.pos) || reach.has(`${tile.x},${tile.y}`) || state.crew.some((t) => same(t.pos, tile));
-      const left = own ? null : (labelled[0] ?? null);
-      const right = (own ? labelled[0] : labelled[1]) ?? (walked ? label(walked) : null);
+      const left = own || actions[0]?.loud ? null : (labelled[0] ?? null);
+      const right = (left ? labelled[1] : labelled[0]) ?? (walked ? label(walked) : null);
       return { tile, left, right };
     });
     this.choiceCache = { state, thief: sel.kind, choices };

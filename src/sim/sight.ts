@@ -23,8 +23,12 @@ export function eyes(state: State): Point[] {
   return [...state.crew.map((t) => t.pos), ...state.peeks];
 }
 
-/** True if the crew sees this guard now. The grounds and street are always in view (3.10). */
+/**
+ * True if the crew sees this guard now. The grounds and street are always in
+ * view, and every guard is while the crew watches the security monitors (3.10).
+ */
 export function guardInView(state: State, grid: SightMap, g: Pick<Guard, 'pos'>, from = eyes(state)): boolean {
+  if (state.monitors === state.turn) return true;
   const t = terrainAt(state.map, g.pos);
   if (t === 'ground' || t === 'street') return true;
   return from.some((e) => crewSees(state, grid, e, g.pos));
