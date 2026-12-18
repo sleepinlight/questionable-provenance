@@ -1,0 +1,255 @@
+// Marks drawn flat on the sheet over the board: watched tiles, the next-turn
+// forecast, reachable tiles, the path preview, action marks, hover, the
+// selection ring, footsteps and where guards were last seen. Each kind of
+// mark is one instanced mesh over one shared plane, tinted by its material,
+// so a whole layer is a single draw call however many tiles it covers.
+
+import gsap from 'gsap';
+import {
+  CanvasTexture, DoubleSide, Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion,
+  RingGeometry, Sprite, SpriteMaterial, Vector3,
+} from 'three';
+import type { BoardOverlay } from '../board-view.ts';
+import type { Dir, MuseumMap, Point } from '../sim/index.ts';
+import { COLOURS, FONT, OVERLAY, TIMING } from './theme.ts';
+
+/** A tile-sized plane lying on the sheet; textures point east (+x) and north is up. */
+const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+const ring = new RingGeometry(0.36, 0.43, 40).rotateX(-Math.PI / 2);
+const thinRing = new RingGeometry(0.92, 1, 48).rotateX(-Math.PI / 2);
+
+/** Rotation about y that turns an east-pointing mark to point along a step. */
+const TURN: Record<Dir, number> = { E: 0, N: Math.PI / 2, W: Math.PI, S: -Math.PI / 2 };
+
+function texture(draw: (g: CanvasRenderingContext2D, s: number) => void, size = 64): CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d');
+  if (g) {
+    g.fillStyle = g.strokeStyle = '#ffffff';
+    draw(g, size);
+  }
+  const t = new CanvasTexture(canvas);
+  t.anisotropy = 4;
+  return t;
+}
+
+const TEX = {
+  /** A filled tile with a solid border, so a run of tiles still shows each one. */
+  tile: texture((g, s) => {
+    g.globalAlpha = 0.3;
+    g.fillRect(4, 4, s - 8, s - 8);
+    g.globalAlpha = 1;
+    g.lineWidth = 3;
+    g.strokeRect(5, 5, s - 10, s - 10);
+  }),
+  /** Diagonal hatching: tiles watched at some point next turn. */
+  hatch: texture((g, s) => {
+    g.save();
+    g.beginPath(); g.rect(3, 3, s - 6, s - 6); g.clip();
+    g.lineWidth = 4;
+    for (let k = -s; k < s * 2; k += 12) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k - s, s); g.stroke(); }
+    g.restore();
+  }),
+  /** Corner brackets for the tile under the pointer. */
+  hover: texture((g, s) => {
+    g.lineWidth = 5;
+    const a = 6, b = s - 6, l = 18;
+    g.beginPath();
+    for (const [x, y, dx, dy] of [[a, a, 1, 1], [b, a, -1, 1], [a, b, 1, -1], [b, b, -1, -1]] as const) {
+      g.moveTo(x + dx * l, y); g.lineTo(x, y); g.lineTo(x, y + dy * l);
+    }
+    g.stroke();
+  }),
+  chevron: texture((g, s) => {
+    g.lineWidth = 7; g.lineJoin = 'round'; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(s * 0.32, s * 0.22); g.lineTo(s * 0.62, s * 0.5); g.lineTo(s * 0.32, s * 0.78); g.stroke();
+  }),
+  diamond: texture((g, s) => {
+    g.lineWidth = 4;
+    g.beginPath(); g.moveTo(s / 2, 8); g.lineTo(s - 8, s / 2); g.lineTo(s / 2, s - 8); g.lineTo(8, s / 2); g.closePath();
+    g.globalAlpha = 0.35; g.fill(); g.globalAlpha = 1; g.stroke();
+  }),
+  /** A dashed circle: where a guard was last seen. */
+  ghost: texture((g, s) => {
+    g.lineWidth = 4; g.setLineDash([7, 6]);
+    g.beginPath(); g.arc(s / 2, s / 2, s * 0.36, 0, Math.PI * 2); g.stroke();
+  }),
+};
+
+function glyph(ch: string, colour: string): SpriteMaterial {
+  const t = texture((g, s) => {
+    g.fillStyle = colour;
+    g.font = `700 ${s * 0.8}px ${FONT.mono}`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(ch, s / 2, s * 0.55);
+  });
+  return new SpriteMaterial({ map: t, depthTest: false, transparent: true });
+}
+
+interface Mark {
+  p: Point;
+  turn?: number;
+}
+
+class Layer {
+  readonly mesh: InstancedMesh;
+  private readonly m = new Matrix4();
+  constructor(capacity: number, readonly material: MeshBasicMaterial, private readonly y: number, private readonly size: number) {
+    this.mesh = new InstancedMesh(plane, material, Math.max(1, capacity));
+    this.mesh.count = 0;
+    this.mesh.renderOrder = 1;
+    this.mesh.frustumCulled = false;
+  }
+  set(marks: readonly Mark[]): void {
+    const n = Math.min(marks.length, this.mesh.instanceMatrix.count);
+    for (let i = 0; i < n; i++) {
+      const { p, turn = 0 } = marks[i] as Mark;
+      this.m.compose(new Vector3(p.x + 0.5, this.y, p.y + 0.5), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn), new Vector3(this.size, 1, this.size));
+      this.mesh.setMatrixAt(i, this.m);
+    }
+    this.mesh.count = n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+function flat(map: CanvasTexture, colour: string, opacity: number): MeshBasicMaterial {
+  return new MeshBasicMaterial({ map, color: colour, transparent: true, opacity, depthWrite: false, side: DoubleSide, toneMapped: false });
+}
+
+/** What the player's view adds to the board, beside the interface's overlay. */
+export interface ViewMarks {
+  watched: readonly Point[];
+  footsteps: readonly Point[];
+  lastSeen: readonly Point[];
+  /** Where suspicious guards are heading. */
+  investigating: readonly Point[];
+}
+
+export class Overlay {
+  readonly root = new Group();
+  private readonly watched: Layer;
+  private readonly nextTurn: Layer;
+  private readonly reachSafe: Layer;
+  private readonly reachExposed: Layer;
+  private readonly actions: Layer;
+  private readonly path: Layer;
+  private readonly pathExposed: Layer;
+  private readonly guardPaths: Layer;
+  private readonly hover: Layer;
+  private readonly lastSeen: Layer;
+  private readonly heading: Layer;
+  private readonly footsteps = new Group();
+  readonly selection: Mesh;
+  readonly question: SpriteMaterial;
+  readonly alert: SpriteMaterial;
+  private readonly footMaterial = new MeshBasicMaterial({ color: COLOURS.note, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
+
+  constructor(map: MuseumMap) {
+    const n = map.width * map.height;
+    const { note, overlay, wall } = COLOURS;
+    // Heights keep layers apart; later layers draw over earlier ones.
+    this.nextTurn = new Layer(n, flat(TEX.hatch, note, OVERLAY.nextTurn), 0.008, 1);
+    this.watched = new Layer(n, flat(TEX.tile, note, OVERLAY.watched * 2), 0.01, 1);
+    this.reachSafe = new Layer(n, flat(TEX.tile, overlay, OVERLAY.reachableEdge), 0.012, 0.9);
+    this.reachExposed = new Layer(n, flat(TEX.tile, note, 0.9), 0.012, 0.9);
+    this.lastSeen = new Layer(64, flat(TEX.ghost, wall, OVERLAY.lastSeen * 2), 0.014, 0.9);
+    this.heading = new Layer(64, flat(TEX.diamond, note, 1), 0.016, 0.6);
+    this.actions = new Layer(n, flat(TEX.diamond, overlay, 0.9), 0.018, 0.5);
+    this.guardPaths = new Layer(n, flat(TEX.chevron, note, 0.7), 0.02, 0.5);
+    this.path = new Layer(n, flat(TEX.chevron, overlay, 1), 0.022, 0.7);
+    this.pathExposed = new Layer(n, flat(TEX.chevron, note, 1), 0.022, 0.7);
+    this.hover = new Layer(1, flat(TEX.hover, overlay, OVERLAY.hover), 0.024, 1);
+    for (const l of [this.nextTurn, this.watched, this.reachSafe, this.reachExposed, this.lastSeen, this.heading, this.actions, this.guardPaths, this.path, this.pathExposed, this.hover]) {
+      this.root.add(l.mesh);
+    }
+    this.selection = new Mesh(ring, new MeshBasicMaterial({ color: overlay, transparent: true, depthWrite: false, toneMapped: false }));
+    this.selection.position.y = 0.026;
+    this.selection.visible = false;
+    this.root.add(this.selection, this.footsteps);
+    this.question = glyph('?', note);
+    this.alert = glyph('!', note);
+  }
+
+  setView(marks: ViewMarks): void {
+    this.watched.set(marks.watched.map((p) => ({ p })));
+    this.lastSeen.set(marks.lastSeen.map((p) => ({ p })));
+    this.heading.set(marks.investigating.map((p) => ({ p })));
+    this.footsteps.clear();
+    for (const p of marks.footsteps) {
+      const m = new Mesh(thinRing, this.footMaterial);
+      m.position.set(p.x + 0.5, 0.02, p.y + 0.5);
+      m.scale.setScalar(0.35);
+      this.footsteps.add(m);
+    }
+  }
+
+  setOverlay(o: BoardOverlay): void {
+    this.reachSafe.set(o.reachable.filter((r) => r.exposed === 0).map((r) => ({ p: r.tile })));
+    this.reachExposed.set(o.reachable.filter((r) => r.exposed > 0).map((r) => ({ p: r.tile })));
+    this.actions.set(o.actions.map((a) => ({ p: a.tile, turn: Math.PI / 4 })));
+    const steps = o.path ? o.path.tiles.map((p, i) => ({ p, turn: TURN[o.path!.dirs[i] as Dir] })) : [];
+    (o.path && o.path.exposed > 0 ? this.pathExposed : this.path).set(steps);
+    (o.path && o.path.exposed > 0 ? this.path : this.pathExposed).set([]);
+    this.hover.set(o.hover ? [{ p: o.hover }] : []);
+    this.nextTurn.set(o.nextTurn ? o.nextTurn.watched.map((p) => ({ p })) : []);
+    const guardSteps: Mark[] = [];
+    for (const g of o.nextTurn?.guardPaths ?? []) {
+      g.path.forEach((p, i) => {
+        const prev = i > 0 ? (g.path[i - 1] as Point) : null;
+        const dir: Dir = !prev ? 'E' : p.x > prev.x ? 'E' : p.x < prev.x ? 'W' : p.y < prev.y ? 'N' : 'S';
+        guardSteps.push({ p, turn: prev ? TURN[dir] : 0 });
+      });
+    }
+    this.guardPaths.set(guardSteps);
+  }
+
+  /** A ring spreading from a tile: a noise or a footstep. */
+  ripple(at: Point, radius: number, onUpdate: () => void): gsap.core.Tween {
+    const m = new Mesh(thinRing, this.footMaterial.clone());
+    m.position.set(at.x + 0.5, 0.03, at.y + 0.5);
+    m.scale.setScalar(0.1);
+    this.root.add(m);
+    const state = { r: 0.1, o: 0.9 };
+    return gsap.to(state, {
+      r: radius,
+      o: 0,
+      duration: TIMING.ring,
+      ease: 'power2.out',
+      onUpdate: () => {
+        m.scale.setScalar(state.r);
+        (m.material as MeshBasicMaterial).opacity = state.o;
+        onUpdate();
+      },
+      onComplete: () => {
+        this.root.remove(m);
+        (m.material as MeshBasicMaterial).dispose();
+        onUpdate();
+      },
+      onInterrupt: () => {
+        this.root.remove(m);
+        (m.material as MeshBasicMaterial).dispose();
+      },
+    });
+  }
+
+  /** A floating mark above a figure, such as "?" over a suspicious guard. */
+  sprite(material: SpriteMaterial): Sprite {
+    const s = new Sprite(material);
+    s.scale.setScalar(0.32);
+    s.renderOrder = 3;
+    return s;
+  }
+
+  dispose(): void {
+    this.root.traverse((o) => {
+      if (o instanceof Mesh || o instanceof InstancedMesh) (o.material as MeshBasicMaterial).dispose();
+    });
+    this.footMaterial.dispose();
+    this.question.map?.dispose();
+    this.alert.map?.dispose();
+    this.question.dispose();
+    this.alert.dispose();
+  }
+}

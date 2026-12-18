@@ -1,2 +1,651 @@
-// The three.js heist view.
-export {};
+// The three.js heist view (SPEC.md 8 and 9): the museum as a paper model on a
+// blueprint sheet, seen from a fixed three-quarter angle with no perspective.
+// It implements the board-view interface in src/board-view.ts, so the rest of
+// the app cannot tell it from the flat view. It draws only the PlayerView it
+// is given and reports pointer input as tiles.
+
+import './board3d.css';
+import gsap from 'gsap';
+import {
+  CanvasTexture, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, Object3D, OrthographicCamera, PCFSoftShadowMap,
+  Plane, PlaneGeometry, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Sprite,
+} from 'three';
+import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
+import type { Dir, PlayerView, Point, SimEvent } from '../sim/index.ts';
+import { FACING, guardFigure, thiefFigure, type Figure } from './figures.ts';
+import { buildLayout, type Layout } from './layout.ts';
+import { Overlay } from './overlay.ts';
+import { Scenery } from './scenery.ts';
+import { drawSheet, sheetBounds } from './sheet.ts';
+import { CAMERA, COLOURS, FONT, LIGHT, TIMING, sharedColours, type SharedColours } from './theme.ts';
+
+/** The 3D view, plus what the screenshot scripts need to aim the pointer. */
+export interface BoardView3D extends BoardView {
+  /** Where a tile's centre is on screen, in pixels from the container's top left. */
+  tileToScreen(tile: Point): { x: number; y: number };
+}
+
+/** The camera sits this far up the (1, 1, 1) diagonal from what it looks at. */
+const CAMERA_DISTANCE = 60;
+const DIAGONAL = new Vector3(1, 1, 1).normalize().multiplyScalar(CAMERA_DISTANCE);
+
+interface Piece {
+  figure: Figure;
+  facing: Dir;
+  /** A floating mark, such as "?" over a suspicious guard. */
+  mark: Sprite | null;
+}
+
+const key = (p: Point) => `${p.x},${p.y}`;
+const dirBetween = (a: Point, b: Point): Dir => (b.x > a.x ? 'E' : b.x < a.x ? 'W' : b.y < a.y ? 'N' : 'S');
+
+export const createBoardView: CreateBoardView = (container) => createBoardView3d(container);
+
+export function createBoardView3d(container: HTMLElement): BoardView3D {
+  return new Board3D(container);
+}
+
+class Board3D implements BoardView3D {
+  private readonly colours: SharedColours;
+  private readonly element = document.createElement('div');
+  private readonly note = document.createElement('div');
+  private readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  private readonly target = new Vector3();
+  private viewHeight: number = CAMERA.startHeight;
+  private readonly key: DirectionalLight;
+  private readonly raycaster = new Raycaster();
+  private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
+
+  private layout: Layout | null = null;
+  private scenery: Scenery | null = null;
+  private overlay: Overlay | null = null;
+  private sheet: { mesh: Mesh; canvas: HTMLCanvasElement; texture: CanvasTexture; drawn: string } | null = null;
+  private readonly pieces = new Map<string, Piece>();
+  private view: PlayerView | null = null;
+  private overlayState: BoardOverlay | null = null;
+
+  private handler: ((input: BoardInput) => void) | null = null;
+  private hoverTile: string | null = null;
+  private press: { x: number; y: number; ground: Vector3 | null; dragging: boolean } | null = null;
+  private readonly keys = new Set<string>();
+
+  private timeline: gsap.core.Timeline | null = null;
+  private finishPlay: (() => void) | null = null;
+  private readonly ripples = new Set<gsap.core.Tween>();
+  private dirty = true;
+  private frame = 0;
+  private last = performance.now();
+  private readonly resize: ResizeObserver;
+  private readonly listeners: [EventTarget, string, EventListener, AddEventListenerOptions | undefined][] = [];
+
+  constructor(private readonly container: HTMLElement) {
+    this.colours = sharedColours();
+    this.element.className = 'board3d';
+    this.element.style.setProperty('--board-note', COLOURS.note);
+    this.element.style.setProperty('--board-hand', FONT.hand);
+    this.note.className = 'board3d-note';
+    this.note.hidden = true;
+    this.renderer = new WebGLRenderer({ antialias: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.element.append(this.renderer.domElement, this.note);
+    container.append(this.element);
+
+    this.renderer.setClearColor(this.colours.page);
+    this.scene.add(new HemisphereLight(LIGHT.hemi.sky, LIGHT.hemi.ground, LIGHT.hemi.intensity));
+    this.key = new DirectionalLight(LIGHT.key.colour, LIGHT.key.intensity);
+    this.key.castShadow = true;
+    this.key.shadow.mapSize.set(LIGHT.key.shadowMap, LIGHT.key.shadowMap);
+    this.key.shadow.bias = -0.0006;
+    this.scene.add(this.key, this.key.target);
+
+    this.listen(this.element, 'pointerdown', (e) => this.onPointerDown(e as PointerEvent));
+    this.listen(this.element, 'pointermove', (e) => this.onPointerMove(e as PointerEvent));
+    this.listen(this.element, 'pointerup', (e) => this.onPointerUp(e as PointerEvent));
+    this.listen(this.element, 'pointerleave', () => this.sendHover(null));
+    this.listen(this.element, 'contextmenu', (e) => e.preventDefault());
+    this.listen(this.element, 'wheel', (e) => this.onWheel(e as WheelEvent), { passive: false });
+    this.listen(window, 'keydown', (e) => this.onKey(e as KeyboardEvent, true));
+    this.listen(window, 'keyup', (e) => this.onKey(e as KeyboardEvent, false));
+    this.listen(window, 'blur', () => this.keys.clear());
+
+    this.resize = new ResizeObserver(() => this.fit());
+    this.resize.observe(this.element);
+    this.fit();
+    this.frame = requestAnimationFrame(this.tick);
+  }
+
+  // ---- BoardView ----
+
+  show(view: PlayerView): void {
+    this.skip();
+    this.draw(view, false);
+  }
+
+  play(events: readonly SimEvent[], view: PlayerView): Promise<void> {
+    this.skip();
+    const before = this.view;
+    if (!before || before.map.id !== view.map.id) {
+      this.draw(view, false);
+      return Promise.resolve();
+    }
+    // Rooms seen during this step rise while the pieces move.
+    const rise = this.updateSheet(view);
+    const rising = this.scenery?.setSurveyed(new Set(view.surveyed), true) ?? Promise.resolve();
+
+    const tl = gsap.timeline({ paused: true });
+    let t = 0;
+    let security: number | null = null;
+    const guardCursor = new Map<string, number>();
+    const moveStart = new Map<string, number>();
+    const ripple = (at: Point, radius: number, when: number) =>
+      tl.call(() => {
+        const r = this.overlay?.ripple(at, radius, () => this.markDirty());
+        if (r) {
+          this.ripples.add(r);
+          r.eventCallback('onComplete', () => this.ripples.delete(r));
+        }
+      }, [], when);
+    const refreshFixtures = (when: number) => tl.call(() => this.syncFixtures(view), [], when);
+
+    for (const e of events) {
+      switch (e.type) {
+        case 'moved': {
+          const piece = this.pieces.get(`t:${e.thief}`);
+          if (!piece) break;
+          moveStart.set(e.thief, t);
+          t = this.walk(tl, piece, e.from, e.path, t) + TIMING.gap;
+          break;
+        }
+        case 'dragged': {
+          const piece = this.pieces.get(`g:${e.guard}`);
+          const start = moveStart.get(e.thief) ?? t;
+          if (piece) t = Math.max(t, this.walk(tl, piece, e.from, e.path, start, false) + TIMING.gap);
+          break;
+        }
+        case 'guardMoved': {
+          const piece = this.pieces.get(`g:${e.guard}`);
+          if (!piece) break;
+          const at = guardCursor.get(e.guard) ?? security ?? t;
+          const end = this.walk(tl, piece, e.from, e.path, at);
+          guardCursor.set(e.guard, end);
+          if (security === null) t = end + TIMING.gap;
+          break;
+        }
+        case 'guardTurned': {
+          const piece = this.pieces.get(`g:${e.guard}`);
+          if (!piece) break;
+          const at = guardCursor.get(e.guard) ?? security ?? t;
+          this.turn(tl, piece, e.facing, at);
+          guardCursor.set(e.guard, at + TIMING.step);
+          break;
+        }
+        case 'noise':
+          ripple(e.at, e.radius, t);
+          break;
+        case 'knocked':
+          t += TIMING.step;
+          break;
+        case 'turnEnded':
+          security = t;
+          guardCursor.clear();
+          break;
+        case 'turnStarted':
+          t = Math.max(t, ...guardCursor.values()) + TIMING.gap;
+          security = null;
+          break;
+        case 'seen': {
+          const piece = this.pieces.get(`t:${e.thief}`);
+          if (piece && this.overlay) {
+            const overlay = this.overlay;
+            tl.call(() => this.setMark(piece, overlay.alert), [], t);
+          }
+          break;
+        }
+        default:
+          // Fixture changes (doors picked or forced, cases opened, the target
+          // taken) show when they happen; unknown events are skipped.
+          refreshFixtures(t);
+          if (e.type === 'targetTaken' || e.type === 'caseSmashed' || e.type === 'doorForced' || e.type === 'doorPicked' || e.type === 'caseOpened') t += TIMING.step;
+          break;
+      }
+    }
+    if (security !== null) t = Math.max(t, ...guardCursor.values());
+    tl.to({}, { duration: Math.max(t - tl.duration(), 0) });
+
+    return new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        this.timeline = null;
+        this.finishPlay = null;
+        tl.kill();
+        this.draw(view, false);
+        resolve();
+      };
+      this.timeline = tl;
+      this.finishPlay = () => {
+        tl.progress(1, true);
+        for (const r of this.ripples) r.progress(1);
+        this.ripples.clear();
+        this.scenery?.finishRise();
+        finish();
+      };
+      tl.eventCallback('onUpdate', () => this.markDirty());
+      tl.eventCallback('onComplete', () => void Promise.all([rising, rise]).then(finish));
+      tl.play();
+    });
+  }
+
+  skip(): void {
+    this.finishPlay?.();
+  }
+
+  setOverlay(overlay: BoardOverlay): void {
+    this.overlayState = overlay;
+    this.overlay?.setOverlay(overlay);
+    const hover = overlay.hover;
+    const label = hover && overlay.actions.find((a) => a.tile.x === hover.x && a.tile.y === hover.y)?.label;
+    this.note.hidden = !label;
+    if (label) this.note.textContent = label;
+    this.markDirty();
+  }
+
+  focus(tile: Point): void {
+    gsap.to(this.target, { x: tile.x + 0.5, z: tile.y + 0.5, duration: TIMING.focus, ease: 'power2.out', onUpdate: () => this.place() });
+  }
+
+  onInput(handler: (input: BoardInput) => void): void {
+    this.handler = handler;
+  }
+
+  destroy(): void {
+    this.skip();
+    cancelAnimationFrame(this.frame);
+    gsap.killTweensOf(this.target);
+    this.resize.disconnect();
+    for (const [target, type, fn, opts] of this.listeners) target.removeEventListener(type, fn, opts);
+    this.clearMuseum();
+    this.renderer.dispose();
+    this.element.remove();
+  }
+
+  tileToScreen(tile: Point): { x: number; y: number } {
+    const v = new Vector3(tile.x + 0.5, 0, tile.y + 0.5).project(this.camera);
+    const r = this.element.getBoundingClientRect();
+    return { x: ((v.x + 1) / 2) * r.width, y: ((1 - v.y) / 2) * r.height };
+  }
+
+  // ---- Drawing ----
+
+  /** Draw a view at once. */
+  private draw(view: PlayerView, animate: boolean): void {
+    if (!this.layout || this.layout.map.id !== view.map.id) this.buildMuseum(view);
+    this.view = view;
+    this.updateSheet(view);
+    void this.scenery?.setSurveyed(new Set(view.surveyed), animate);
+
+    const live = new Set<string>();
+    for (const t of view.crew) {
+      const id = `t:${t.kind}`;
+      live.add(id);
+      const piece = this.pieces.get(id) ?? this.addPiece(id, thiefFigure(t.kind), 'S');
+      this.place3(piece, t.pos);
+      this.setMark(piece, null);
+    }
+    for (const g of view.guards) {
+      const id = `g:${g.id}`;
+      live.add(id);
+      const piece = this.pieces.get(id) ?? this.addPiece(id, guardFigure(g.id), g.facing);
+      piece.facing = g.facing;
+      this.place3(piece, g.pos);
+      piece.figure.lie(g.subdued);
+      this.setMark(piece, !g.subdued && g.mode !== 'patrol' && this.overlay ? this.overlay.question : null);
+    }
+    for (const [id, piece] of this.pieces) {
+      if (live.has(id)) continue;
+      this.scene.remove(piece.figure.root);
+      piece.figure.dispose();
+      this.pieces.delete(id);
+    }
+    this.syncFixtures(view);
+    this.overlay?.setView({
+      watched: view.watched,
+      footsteps: view.footsteps,
+      lastSeen: view.lastSeen.map((l) => l.pos),
+      investigating: view.guards.filter((g) => g.investigate && !g.subdued).map((g) => g.investigate as Point),
+    });
+    if (this.overlayState) this.overlay?.setOverlay(this.overlayState);
+    this.markDirty();
+  }
+
+  private syncFixtures(view: PlayerView): void {
+    const occupied = new Set<string>();
+    for (const [, piece] of this.pieces) occupied.add(key(this.tileOf(piece)));
+    const holder = view.target.holder ? this.pieces.get(`t:${view.target.holder}`) : undefined;
+    this.scenery?.update(view.fixtures, occupied, view.target, holder?.figure.back ?? null);
+  }
+
+  /** Redraw the sheet when what it shows changed. Returns at once; drawing is synchronous. */
+  private updateSheet(view: PlayerView): Promise<void> {
+    if (!this.sheet || !this.layout) return Promise.resolve();
+    const target = view.target.at;
+    const fixtures = view.fixtures.filter((f) => f.kind === 'door');
+    const drawn = JSON.stringify([view.surveyed, fixtures.map((f) => [f.pos, f.kind === 'door' && f.locked]), target]);
+    if (drawn === this.sheet.drawn) return Promise.resolve();
+    drawSheet(this.sheet.canvas, { layout: this.layout, surveyed: new Set(view.surveyed), fixtures, target }, this.colours);
+    this.sheet.texture.needsUpdate = true;
+    this.sheet.drawn = drawn;
+    this.markDirty();
+    return Promise.resolve();
+  }
+
+  private buildMuseum(view: PlayerView): void {
+    this.clearMuseum();
+    const layout = buildLayout(view.map);
+    this.layout = layout;
+    const b = sheetBounds(view.map);
+    const canvas = document.createElement('canvas');
+    const texture = new CanvasTexture(canvas);
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    const material = new MeshStandardMaterial({ map: texture, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: LIGHT.sheetGlow, roughness: 1 });
+    const mesh = new Mesh(new PlaneGeometry(b.w, b.d), material);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(b.x0 + b.w / 2, 0, b.z0 + b.d / 2);
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
+    this.sheet = { mesh, canvas, texture, drawn: '' };
+
+    this.scenery = new Scenery(layout, () => this.markDirty());
+    this.overlay = new Overlay(view.map);
+    this.scene.add(this.scenery.root, this.overlay.root);
+
+    // The key light covers the whole sheet from the south-east, like the mockup.
+    const cx = view.map.width / 2, cz = view.map.height / 2;
+    const reach = Math.max(view.map.width, view.map.height) * 0.8;
+    this.key.position.set(cx + reach * 0.6, reach * 0.7, cz + reach * 0.3);
+    this.key.target.position.set(cx, 0, cz);
+    Object.assign(this.key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: reach * 3 });
+    this.key.shadow.camera.updateProjectionMatrix();
+
+    // Start on the building.
+    const { x0, y0, x1, y1 } = layout.building;
+    this.target.set((x0 + x1 + 1) / 2, 0, (y0 + y1 + 1) / 2);
+    this.place();
+  }
+
+  private clearMuseum(): void {
+    for (const piece of this.pieces.values()) {
+      this.scene.remove(piece.figure.root);
+      piece.figure.dispose();
+    }
+    this.pieces.clear();
+    if (this.scenery) {
+      this.scene.remove(this.scenery.root);
+      this.scenery.dispose();
+    }
+    if (this.overlay) {
+      this.scene.remove(this.overlay.root);
+      this.overlay.dispose();
+    }
+    if (this.sheet) {
+      this.scene.remove(this.sheet.mesh);
+      this.sheet.mesh.geometry.dispose();
+      (this.sheet.mesh.material as MeshStandardMaterial).dispose();
+      this.sheet.texture.dispose();
+    }
+    this.scenery = null;
+    this.overlay = null;
+    this.sheet = null;
+    this.layout = null;
+    this.view = null;
+  }
+
+  private addPiece(id: string, figure: Figure, facing: Dir): Piece {
+    const piece: Piece = { figure, facing, mark: null };
+    this.pieces.set(id, piece);
+    this.scene.add(figure.root);
+    figure.root.userData.piece = id;
+    return piece;
+  }
+
+  private place3(piece: Piece, p: Point): void {
+    gsap.killTweensOf(piece.figure.root.position);
+    piece.figure.root.position.set(p.x + 0.5, 0, p.y + 0.5);
+    piece.figure.root.rotation.y = FACING[piece.facing];
+    piece.figure.pose(0, 0);
+  }
+
+  private tileOf(piece: Piece): Point {
+    const p = piece.figure.root.position;
+    return { x: Math.floor(p.x), y: Math.floor(p.z) };
+  }
+
+  private setMark(piece: Piece, material: Sprite['material'] | null): void {
+    if (piece.mark) piece.figure.root.remove(piece.mark);
+    piece.mark = null;
+    if (material && this.overlay) {
+      piece.mark = this.overlay.sprite(material);
+      piece.mark.position.set(0, 1.05, 0);
+      piece.figure.root.add(piece.mark);
+    }
+    this.markDirty();
+  }
+
+  /** Tween a piece along tiles with a stride. Returns when it ends on the timeline. */
+  private walk(tl: gsap.core.Timeline, piece: Piece, from: Point, path: readonly Point[], at: number, turn = true): number {
+    let prev = from;
+    let time = at;
+    const root = piece.figure.root;
+    tl.call(() => root.position.set(from.x + 0.5, 0, from.y + 0.5), [], at);
+    for (const p of path) {
+      const dir = dirBetween(prev, p);
+      if (turn) tl.call(() => { piece.facing = dir; root.rotation.y = FACING[dir]; }, [], time);
+      const stride = { v: 0 };
+      tl.to(root.position, { x: p.x + 0.5, z: p.y + 0.5, duration: TIMING.step, ease: 'none' }, time);
+      tl.to(stride, {
+        v: 1,
+        duration: TIMING.step,
+        ease: 'none',
+        onUpdate: () => {
+          piece.figure.pose(stride.v * Math.PI, 1);
+          this.openDoors();
+        },
+      }, time);
+      time += TIMING.step;
+      prev = p;
+    }
+    tl.call(() => { piece.figure.pose(0, 0); this.openDoors(); }, [], time);
+    return time;
+  }
+
+  private turn(tl: gsap.core.Timeline, piece: Piece, facing: Dir, at: number): void {
+    const root = piece.figure.root;
+    const to = FACING[facing];
+    let from = 0;
+    tl.call(() => { from = root.rotation.y; }, [], at);
+    const s = { v: 0 };
+    tl.to(s, {
+      v: 1,
+      duration: TIMING.step,
+      onUpdate: () => {
+        // Turn the short way round.
+        const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from));
+        root.rotation.y = from + delta * s.v;
+      },
+      onComplete: () => { piece.facing = facing; },
+    }, at);
+  }
+
+  /** Doors stand open exactly while someone is in the doorway. */
+  private openDoors(): void {
+    if (this.view) this.syncFixtures(this.view);
+  }
+
+  // ---- Camera and input ----
+
+  private fit(): void {
+    const w = this.element.clientWidth || 1, h = this.element.clientHeight || 1;
+    this.renderer.setSize(w, h, false);
+    this.place();
+  }
+
+  private place(): void {
+    if (this.layout) {
+      const b = sheetBounds(this.layout.map);
+      this.target.x = Math.min(b.x0 + b.w, Math.max(b.x0, this.target.x));
+      this.target.z = Math.min(b.z0 + b.d, Math.max(b.z0, this.target.z));
+    }
+    const aspect = (this.element.clientWidth || 1) / (this.element.clientHeight || 1);
+    const h = this.viewHeight;
+    Object.assign(this.camera, { left: (-h * aspect) / 2, right: (h * aspect) / 2, top: h / 2, bottom: -h / 2 });
+    this.camera.position.copy(this.target).add(DIAGONAL);
+    this.camera.lookAt(this.target);
+    this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld();
+    this.markDirty();
+  }
+
+  private ndc(e: { clientX: number; clientY: number }): Vector2 {
+    const r = this.element.getBoundingClientRect();
+    return new Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  }
+
+  private groundAt(e: { clientX: number; clientY: number }): Vector3 | null {
+    this.raycaster.setFromCamera(this.ndc(e), this.camera);
+    return this.raycaster.ray.intersectPlane(this.ground, new Vector3());
+  }
+
+  /** The tile under the pointer: a piece's tile when pointing at a piece, else the sheet. */
+  private pick(e: { clientX: number; clientY: number }): Point | null {
+    this.raycaster.setFromCamera(this.ndc(e), this.camera);
+    const roots: Object3D[] = [...this.pieces.values()].map((p) => p.figure.root);
+    for (const hit of this.raycaster.intersectObjects(roots, true)) {
+      if (hit.object.type === 'Sprite') continue;
+      let o: Object3D | null = hit.object;
+      while (o && !o.userData.piece) o = o.parent;
+      const piece = o && this.pieces.get(o.userData.piece as string);
+      if (piece) return this.tileOf(piece);
+    }
+    const g = this.raycaster.ray.intersectPlane(this.ground, new Vector3());
+    return g && { x: Math.floor(g.x), y: Math.floor(g.z) };
+  }
+
+  private sendHover(tile: Point | null): void {
+    const k = tile && key(tile);
+    if (k === this.hoverTile) return;
+    this.hoverTile = k;
+    this.handler?.({ type: 'hover', tile });
+  }
+
+  private onPointerDown(e: PointerEvent): void {
+    this.element.setPointerCapture(e.pointerId);
+    this.press = { x: e.clientX, y: e.clientY, ground: this.groundAt(e), dragging: false };
+  }
+
+  private onPointerMove(e: PointerEvent): void {
+    const press = this.press;
+    if (press) {
+      if (!press.dragging && Math.hypot(e.clientX - press.x, e.clientY - press.y) > CAMERA.clickSlop) {
+        press.dragging = true;
+        this.element.classList.add('dragging');
+      }
+      if (press.dragging && press.ground) {
+        // Keep the point of the sheet that was grabbed under the pointer.
+        const now = this.groundAt(e);
+        if (now) {
+          this.target.add(press.ground.clone().sub(now));
+          this.place();
+        }
+        return;
+      }
+    }
+    this.sendHover(this.pick(e));
+  }
+
+  private onPointerUp(e: PointerEvent): void {
+    const press = this.press;
+    this.press = null;
+    this.element.classList.remove('dragging');
+    if (this.element.hasPointerCapture(e.pointerId)) this.element.releasePointerCapture(e.pointerId);
+    if (!press || press.dragging || (e.button !== 0 && e.button !== 2)) return;
+    const tile = this.pick(e);
+    if (tile) this.handler?.({ type: 'click', tile, button: e.button === 2 ? 'right' : 'left', shift: e.shiftKey });
+  }
+
+  private onWheel(e: WheelEvent): void {
+    e.preventDefault();
+    // Zoom about the point under the pointer.
+    const before = this.groundAt(e);
+    const factor = e.deltaY > 0 ? CAMERA.wheel : 1 / CAMERA.wheel;
+    this.viewHeight = Math.min(CAMERA.maxHeight, Math.max(CAMERA.minHeight, this.viewHeight * factor));
+    this.place();
+    const after = this.groundAt(e);
+    if (before && after) {
+      this.target.add(before.sub(after));
+      this.place();
+    }
+  }
+
+  private onKey(e: KeyboardEvent, down: boolean): void {
+    const t = e.target as HTMLElement | null;
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+    const k = e.key.toLowerCase();
+    if (!['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'].includes(k)) return;
+    if (down) this.keys.add(k);
+    else this.keys.delete(k);
+    e.preventDefault();
+  }
+
+  private markDirty(): void {
+    this.dirty = true;
+  }
+
+  private readonly tick = (now: number): void => {
+    this.frame = requestAnimationFrame(this.tick);
+    const dt = Math.min(0.05, (now - this.last) / 1000);
+    this.last = now;
+    if (this.keys.size) {
+      // Screen up is north-west on the board, screen right is north-east.
+      let sx = 0, sy = 0;
+      if (this.keys.has('arrowleft') || this.keys.has('a')) sx -= 1;
+      if (this.keys.has('arrowright') || this.keys.has('d')) sx += 1;
+      if (this.keys.has('arrowup') || this.keys.has('w')) sy += 1;
+      if (this.keys.has('arrowdown') || this.keys.has('s')) sy -= 1;
+      const speed = CAMERA.keyPan * this.viewHeight * dt;
+      this.target.x += (sx - sy) * speed * Math.SQRT1_2;
+      this.target.z += (-sx - sy) * speed * Math.SQRT1_2;
+      this.place();
+    }
+    const overlay = this.overlay;
+    const selected = this.overlayState?.selected;
+    const piece = selected ? this.pieces.get(`t:${selected}`) : undefined;
+    if (overlay) {
+      overlay.selection.visible = !!piece;
+      if (piece) {
+        overlay.selection.position.x = piece.figure.root.position.x;
+        overlay.selection.position.z = piece.figure.root.position.z;
+        overlay.selection.rotation.y = now / 2000;
+        this.dirty = true;
+      }
+    }
+    const hover = this.overlayState?.hover;
+    if (!this.note.hidden && hover) {
+      const s = this.tileToScreen(hover);
+      this.note.style.transform = `translate(${s.x}px, ${s.y - 18}px) translate(-50%, -100%)`;
+    }
+    if (!this.dirty) return;
+    this.dirty = false;
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  private listen(target: EventTarget, type: string, fn: EventListener, opts?: AddEventListenerOptions): void {
+    target.addEventListener(type, fn, opts);
+    this.listeners.push([target, type, fn, opts]);
+  }
+}
