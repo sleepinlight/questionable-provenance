@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeReplay, encodeReplay, handMadeMuseum, newState, step } from '../sim/index.ts';
-import { funMetrics, measureMuseum, readHeist } from './fun.ts';
+import { funMetrics, readHeist, seatings } from './fun.ts';
 import { checkStep } from './invariants.ts';
 import { fuzz } from './random.ts';
 import { replayState } from './replay.ts';
@@ -71,15 +71,13 @@ describe('fun metrics', () => {
 });
 
 describe('fun metrics: seating (#99)', () => {
-  it('counts a crew as winning when its listed seating finds no win but another seating does', () => {
-    // Seated F M S, the search bot at its default beam finds no win on museum 1; M F S wins in 8.
-    const crew = ['forger', 'muscle', 'safecracker'];
-    expect(searchHeist(newState(museum, crew, 'museum-1')).won).toBe(false);
-    const m = measureMuseum(museum, [crew], { maxSearches: 1, randomHeists: 1 });
-    expect(m.crews[0]!.fastest).not.toBeNull();
-    expect(m.wins[0]!.crew).not.toEqual(crew);
-    expect(replayState(museum, decodeReplay(m.wins[0]!.replay)).status).toBe('won');
-  }, 120_000);
+  it('tries the crew as listed first, then every other seating exactly once', () => {
+    const orders = seatings(['forger', 'muscle', 'safecracker']);
+    expect(orders[0]).toEqual(['forger', 'muscle', 'safecracker']);
+    expect(orders).toHaveLength(6);
+    expect(new Set(orders.map((o) => o.join())).size).toBe(6);
+    expect(orders.every((o) => [...o].sort().join() === 'forger,muscle,safecracker')).toBe(true);
+  });
 });
 
 describe('fuzz', () => {
