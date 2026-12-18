@@ -9,12 +9,16 @@
 //                                             the search bot plays one heist and prints its replay
 //   tournament [--museums a,b] [--crews MS,SM] [--turns N]
 //                                             the search bot over every museum and crew, as a table
+//   fun [--museums a,b] [--searches N] [--heists N] [--turns N]
+//                                             fun metrics per museum against their healthy ranges, as Markdown;
+//                                             exits 1 if a museum cannot be won
 //
 // A museum is a hand-made id such as museum-1 or a path to a museum .txt file.
 // A crew is thief letters, such as MS.
 
 import { basename } from 'node:path';
 import { readFileSync } from 'node:fs';
+import { funMetrics, measureMuseum } from '../src/bots/fun.ts';
 import { INVARIANTS } from '../src/bots/invariants.ts';
 import { fuzz } from '../src/bots/random.ts';
 import { replaySteps } from '../src/bots/replay.ts';
@@ -182,12 +186,53 @@ function cmdTournament(args: Args, out: (s: string) => void): number {
   return 0;
 }
 
+function cmdFun(args: Args, out: (s: string) => void): number {
+  const museums = (args.flags.get('museums')?.split(',') ?? [...handMadeIds]).map(loadMuseum);
+  const options = { maxSearches: num(args, 'searches', 60), randomHeists: num(args, 'heists', 600), randomTurns: num(args, 'turns', 30) };
+  const t0 = performance.now();
+  out('# Fun metrics');
+  out('');
+  out('Proxies for fun from the Fun metrics artifact: the search bot plays every crew, the random bot plays for luck.');
+  out('A museum no crew can win fails the check; other metrics out of range are flagged for a person to read.');
+  let unwinnable = 0;
+  for (const museum of museums) {
+    const crews = allCrews(Math.min(3, museum.start.length));
+    const m = measureMuseum(museum, crews, options);
+    const rows = funMetrics(m);
+    if (rows.find((r) => r.metric === 'Winnable')!.verdict !== 'healthy') unwinnable += 1;
+    const flagged = rows.filter((r) => r.verdict === 'out of range').map((r) => r.metric);
+    out('');
+    out(`## ${museum.map.id}: ${museum.map.name}`);
+    out('');
+    out(flagged.length ? `**Out of range: ${flagged.join(', ')}.**` : 'Every measurable metric is in range.');
+    out('');
+    out('| Metric | Value | Healthy range | Verdict |');
+    out('| --- | --- | --- | --- |');
+    for (const r of rows) out(`| ${r.metric} | ${r.value} | ${r.range} | ${r.verdict === 'out of range' ? '**out of range**' : r.verdict} |`);
+    out('');
+    out('| Crew | Fastest win | With no guards |');
+    out('| --- | --- | --- |');
+    for (const c of m.crews) out(`| ${letters(c.crew)} | ${c.fastest ?? 'none found'} | ${c.noGuards ?? 'none found'} |`);
+    out('');
+    out(`Winning routes found (${m.searches} searches; close calls, tightest gap in tiles):`);
+    out('');
+    for (const w of m.wins) {
+      out(`- ${letters(w.crew)}, ${w.reading.turns} turns: ${w.reading.route}. close calls ${w.reading.closeCalls}, tightest gap ${w.reading.tightest ?? '-'}.`);
+      out(`  \`${w.replay}\``);
+    }
+  }
+  out('');
+  out(`${museums.length} museums in ${((performance.now() - t0) / 1000).toFixed(0)} s.`);
+  return unwinnable > 0 ? 1 : 0;
+}
+
 const COMMANDS: Record<string, (args: Args, out: (s: string) => void) => number> = {
   replay: cmdReplay,
   text: cmdText,
   fuzz: cmdFuzz,
   search: cmdSearch,
   tournament: cmdTournament,
+  fun: cmdFun,
 };
 
 export async function main(argv: string[], out: (s: string) => void = (s) => console.log(s)): Promise<number> {

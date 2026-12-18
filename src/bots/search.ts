@@ -29,6 +29,8 @@ export interface SearchOptions {
   moves?: number;
   /** Give up after this turn. */
   maxTurns?: number;
+  /** Action kinds the bot may not play, such as ["smash"], to look for other routes. */
+  exclude?: readonly string[];
 }
 
 export interface SearchResult {
@@ -169,7 +171,7 @@ class Scorer {
  * and per thief the few moves that cross no watched tile and end nearest the
  * goal or nearest the van.
  */
-function candidates(state: State, scorer: Scorer, moves: number, from: number): Action[] {
+function candidates(state: State, scorer: Scorer, moves: number, from: number, exclude: readonly string[]): Action[] {
   const allowed = new Set(state.crew.slice(from).map((t) => t.kind));
   const w = state.map.width;
   const goal = scorer.goal(state);
@@ -179,7 +181,7 @@ function candidates(state: State, scorer: Scorer, moves: number, from: number): 
   const out: Action[] = [];
   const byThief = new Map<string, { action: Action; end: number }[]>();
   for (const a of legalActions(state)) {
-    if (a.kind === 'end' || !allowed.has(a.thief!)) continue;
+    if (a.kind === 'end' || !allowed.has(a.thief!) || exclude.includes(a.kind)) continue;
     if (a.kind !== 'move') {
       out.push(a);
       continue;
@@ -208,7 +210,7 @@ function planTurn(start: Node, scorer: Scorer, o: Required<SearchOptions>, count
       const ended = step(node.state, END).state;
       counter.steps += 1;
       if (ended.status !== 'lost') results.push({ state: ended, actions: [...node.actions, END], score: -scorer.remaining(ended) });
-      for (const a of candidates(node.state, scorer, o.moves, node.from ?? 0)) {
+      for (const a of candidates(node.state, scorer, o.moves, node.from ?? 0, o.exclude)) {
         const s = step(node.state, a).state;
         counter.steps += 1;
         if (s.status === 'lost') continue;
@@ -229,7 +231,7 @@ function planTurn(start: Node, scorer: Scorer, o: Required<SearchOptions>, count
 }
 
 export function searchHeist(start: State, options: SearchOptions = {}): SearchResult {
-  const o: Required<SearchOptions> = { beam: 16, turnBeam: 8, moves: 3, maxTurns: 40, ...options };
+  const o: Required<SearchOptions> = { beam: 16, turnBeam: 8, moves: 3, maxTurns: 40, exclude: [], ...options };
   const scorer = new Scorer(start);
   const counter = { steps: 0 };
   const t0 = performance.now();
