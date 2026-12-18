@@ -39,11 +39,11 @@ export interface ActionChoice {
 export function actionChoices(state: State | null, kind: ThiefKind): ActionChoice[] {
   const thief = state?.crew.find((t) => t.kind === kind);
   const view = state && thief ? playerView(state) : null;
+  const guards = new Set(view?.guards.map((g) => g.id));
+  const fixtures = new Set(view?.fixtures.map((f) => f.id));
   const known = (a: Action): boolean => {
     if (!state || !view || !a.at) return true;
     const at = a.at;
-    const guards = new Set(view.guards.map((g) => g.id));
-    const fixtures = new Set(view.fixtures.map((f) => f.id));
     if (state.guards.some((g) => same(g.pos, at) && !guards.has(g.id))) return false;
     return !state.fixtures.some((f) => same(f.pos, at) && !fixtures.has(f.id));
   };
