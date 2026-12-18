@@ -154,6 +154,41 @@ describe('guard patrols', () => {
     expect(opaque(s, { x: 6, y: 4 })).toBe(true);
   });
 
+  it('stay open behind a guard who walks through, until a thief closes one for 1 AP', () => {
+    // g1 patrols from 4,4 east to 9,4, through the door at 6,4. g2 stands at 3,4 facing east; the Safecracker sees it.
+    let s = put(setup(['guard g1 E 4,4 9,4', 'guard g2 E 3,4'], DOORS('+')), 'safecracker', 1, 2);
+    s = run(s, [end, end]).state;
+    expect(guard(s)).toMatchObject({ pos: { x: 8, y: 4 }, facing: 'E' });
+    expect(s.fixtures[0]).toMatchObject({ kind: 'door', open: true });
+    expect(opaque(s, { x: 6, y: 4 })).toBe(false);
+    // g2 now sees through the empty doorway, and the next-turn toggle shows it.
+    expect(watched(s, { x: 7, y: 4 })).toBe(true);
+    expect(nextTurn(s).watched).toContainEqual({ x: 7, y: 4 });
+    const shutCopy = structuredClone(s);
+    if (shutCopy.fixtures[0]!.kind === 'door') shutCopy.fixtures[0]!.open = false;
+    expect(nextTurn(shutCopy).watched).not.toContainEqual({ x: 7, y: 4 });
+
+    // The Muscle, behind g1, closes the door before g2 can look at him.
+    const close = { kind: 'close', thief: 'muscle', at: { x: 6, y: 4 } } as const;
+    s = put(s, 'muscle', 7, 4);
+    expect(legalActions(s)).toContainEqual(close);
+    expect(check(put(structuredClone(s), 'muscle', 8, 3), close)).toBe('not next to the door');
+    const r = step(s, close);
+    expect(r.events).toEqual([{ type: 'doorClosed', thief: 'muscle', at: { x: 6, y: 4 } }]); // quiet, and unseen
+    expect(r.state.crew[0]!.ap).toBe(1);
+    expect(opaque(r.state, { x: 6, y: 4 })).toBe(true);
+    expect(watched(r.state, { x: 7, y: 4 })).toBe(false);
+    expect(check(r.state, close)).toBe('the door is not open');
+  });
+
+  it('cannot be closed on someone in the doorway, and thieves leave a closed door closed', () => {
+    const s = put(put(setup([], DOORS('+')), 'muscle', 5, 4), 'safecracker', 6, 4);
+    if (s.fixtures[0]!.kind === 'door') s.fixtures[0]!.open = true;
+    expect(check(s, { kind: 'close', thief: 'muscle', at: { x: 6, y: 4 } })).toBe('someone is in the doorway');
+    const shut = step(put(setup([], DOORS('+')), 'safecracker', 7, 4), move('safecracker', 'WW')).state;
+    expect(shut.fixtures[0]).toMatchObject({ open: false });
+  });
+
   it('are forecast exactly for the next-turn toggle', () => {
     // The Safecracker stands where she sees the guard, out of its cone.
     const s = put(setup(['guard g1 E 2,4 6,4'], OPEN), 'safecracker', 10, 7);

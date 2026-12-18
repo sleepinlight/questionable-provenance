@@ -19,7 +19,7 @@ export const INVARIANTS: Record<string, string> = {
   detection: `Before the alarm, no guard sees a thief within ${tuning.CLOSE_LOOK} tiles, and no guard or camera sees evidence (checked on every tile walked).`,
   alarm: 'The alarm never stops, and every guard who is up hunts while it runs. The night clock drops by 1 each turn until the alarm, which is on whenever the clock reaches 0; the police countdown drops by 1 each turn after.',
   arrest: 'A thief leaves the crew only with an arrested event: never before the alarm, never from a van tile, and by a hunting guard next to them or the police.',
-  permanent: 'Subdued guards stay down, forced doors stay forced, doors standing open stay open, opened or smashed cases stay open, unlocked doors stay unlocked, a guard that gave the benefit of the doubt never gives it again, arrested thieves stay arrested.',
+  permanent: 'Subdued guards stay down, forced doors stay forced, doors standing open stay open until a thief closes them, opened or smashed cases stay open, unlocked doors stay unlocked, a guard that gave the benefit of the doubt never gives it again, arrested thieves stay arrested.',
   skills: 'A thief carrying the target uses no skill.',
   ends: 'Every heist ends: won, or lost by the time the night clock and the police countdown have both run out.',
   determinism: 'Replaying the heist from its replay string gives the same final state hash.',
@@ -189,7 +189,8 @@ export function checkStep(
     } else if (f.kind === 'door' && a.kind === 'door') {
       if (f.forced && !a.forced) out.push({ rule: 'permanent', detail: `door ${f.id} is no longer forced` });
       if (!f.locked && a.locked) out.push({ rule: 'permanent', detail: `door ${f.id} locked again` });
-      if (f.open && !a.open) out.push({ rule: 'permanent', detail: `door ${f.id} swung shut` });
+      const closed = action.kind === 'close' && action.at?.x === f.pos.x && action.at?.y === f.pos.y;
+      if (f.open && !a.open && !closed) out.push({ rule: 'permanent', detail: `door ${f.id} swung shut` });
     } else if (f.kind === 'case' && a.kind === 'case') {
       if ((f.open && !a.open) || (f.smashed && !a.smashed)) out.push({ rule: 'permanent', detail: `case ${f.id} closed again` });
     }
