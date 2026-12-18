@@ -317,6 +317,8 @@ export const OVERLAY = {
   reachableEdge: 0.55,
   hover: 0.9,
   lastSeen: 0.35,
+  /** The closed-eye mark on a tile only cover hides (3.3). */
+  cover: 0.85,
 } as const;
 
 /** Camera: a fixed three-quarter angle with no perspective (SPEC.md 8). */

@@ -274,12 +274,21 @@ function lineClear(sight: SightMap, a: Point, b: Point): boolean {
  */
 export function sightLine(state: State, sight: SightMap, from: Point, to: Point, both = false): boolean {
   if (!lineClear(sight, from, to) && !(both && lineClear(sight, to, from))) return false;
-  if (sight.cover.size === 0) return true;
-  const covered = (i: number) => sight.cover.get(i)?.some((f) => fixtureDef(f.kind).covers!(state, f, from, to)) ?? false;
-  // The last tile before `to` on the same line from `from`, or -1 when `to` is next to `from`.
+  return coverOf(state, sight, from, to) === null;
+}
+
+/**
+ * The fixture that gives `to` cover from a viewer at `from`, or null: asked
+ * of fixtures on `to` and on the last tile before it along the line from
+ * `from`, the same line sight walks (walkLine).
+ */
+function coverOf(state: State, sight: SightMap, from: Point, to: Point): Fixture | null {
+  if (sight.cover.size === 0) return null;
+  const at = (i: number) => sight.cover.get(i)?.find((f) => fixtureDef(f.kind).covers!(state, f, from, to)) ?? null;
+  // The last tile before `to` on the line from `from`, or -1 when `to` is next to `from`.
   let before = -1;
   walkLine(from, to, (x, y) => ((before = y * sight.width + x), true));
-  return !covered(to.y * sight.width + to.x) && !covered(before);
+  return at(to.y * sight.width + to.x) ?? at(before);
 }
 
 /**
@@ -287,9 +296,23 @@ export function sightLine(state: State, sight: SightMap, from: Point, to: Point,
  * sight (sightLine). A closed door's own tile is seen; what is behind it is not.
  */
 export function visibleCone(state: State, origin: Point, facing: Dir, length: number, sight = sightMap(state)): Point[] {
-  return cone(origin, facing, length).filter(
-    (p) => inBounds(state.map, p) && !OPAQUE[terrainAt(state.map, p)] && sightLine(state, sight, origin, p),
-  );
+  return coneWatch(state, '', origin, facing, length, sight).tiles;
+}
+
+/**
+ * What watcher `by` sees with a cone from origin (visibleCone), plus the tiles
+ * in its cone that only cover hides, with the fixture giving it (3.3).
+ */
+export function coneWatch(state: State, by: string, origin: Point, facing: Dir, length: number, sight = sightMap(state)): Watch {
+  const tiles: Point[] = [];
+  const covered: { at: Point; fixture: string }[] = [];
+  for (const p of cone(origin, facing, length)) {
+    if (!inBounds(state.map, p) || OPAQUE[terrainAt(state.map, p)] || !lineClear(sight, origin, p)) continue;
+    const f = coverOf(state, sight, origin, p);
+    if (f) covered.push({ at: p, fixture: f.id });
+    else tiles.push(p);
+  }
+  return { by, tiles, covered };
 }
 
 export function allWatches(state: State): Watch[] {

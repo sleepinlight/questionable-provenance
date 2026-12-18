@@ -12,7 +12,7 @@ import { register, type Ctx } from '../registry.ts';
 import { sweepGoals } from '../alarm.ts';
 import { GUARD_HUNT_MOVE, GUARD_INVESTIGATE_MOVE, GUARD_PATROL_MOVE, GUARD_SIGHT } from '../tuning.ts';
 import type { Dir, Guard, Point, State } from '../types.ts';
-import { allWatches, inVan, passable, pathTo, pathWhere, routeSteps, sees, visibleCone } from '../world.ts';
+import { allWatches, coneWatch, inVan, passable, pathTo, pathWhere, routeSteps, sees } from '../world.ts';
 
 const FACINGS = new Set<string>(['N', 'E', 'S', 'W']);
 
@@ -50,7 +50,7 @@ register({
   watches(state) {
     return state.guards
       .filter((g) => !g.subdued)
-      .map((g) => ({ by: g.id, tiles: visibleCone(state, g.pos, g.facing, GUARD_SIGHT) }));
+      .map((g) => coneWatch(state, g.id, g.pos, g.facing, GUARD_SIGHT));
   },
 
   // An unconscious guard is evidence (3.5). A body in the van is never seen, since nobody sees into the van.
