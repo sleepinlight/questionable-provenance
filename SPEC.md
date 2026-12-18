@@ -1,0 +1,213 @@
+# Questionable Provenance — game spec
+
+A turn-based heist game for the browser. You case a procedurally generated museum, pick three thieves from a crew of six, and steal the target piece without tripping the alarm, or get back to the van before the police arrive if you do.
+
+Copy this file to the new repo as `SPEC.md`. It is the source of truth for agents. The gameplay rules here are confirmed by Andy as of 17 December.
+
+## 1. Pillars
+
+1. **Readable, fair, no dice.** Anything you can see behaves predictably, and its next move is shown. Surprises come only from what you have not scouted.
+2. **Crew choice is the strategy.** Every museum can be beaten by several different trios, each by a different route.
+3. **Evidence, not just line of sight.** Guards react to things out of place: an empty frame, a body, a forced door.
+4. **A blueprint that stands up.** The museum is a planner's drawing that rises into a paper model as you explore it, all drawn in code.
+
+## 2. Scope layers
+
+Each layer is a complete, submittable game. Do not start a layer until the one before is deployed.
+
+| Layer | Contents | Target time |
+|---|---|---|
+| 1 | One hand-made museum. Muscle and Safecracker. Guards, locked doors, display case, noise, win and lose. Playable in the flat 2D view. Deployed. | 11:00 |
+| 2 | Alarm and hunt, evidence, Forger, Hacker (cameras, terminals, electronic doors), Acrobat (lasers, vents), Grifter. Crew-pick screen. Three hand-made museums. | 14:30 |
+| 3 | Procedural museums with the team viability check. Daily seed. Debrief screen with share text. Generated artwork and the collection wall. | 16:00 |
+| 4 | Polish only: animation, sound, onboarding, copy. No new mechanics. | end of day |
+
+The 3D view is built in parallel from mid-morning against the same simulation. At 14:00 decide: if the 3D view is not yet good, ship the flat 2D view and spend the rest of the day polishing that.
+
+Stretch, only if layer 4 is in good shape: gadgets, fuse box, pressure plates, optional side loot.
+
+## 3. Rules
+
+### 3.1 Board
+- Square grid. A generated museum is roughly 40 by 28 tiles with 12 to 16 rooms, two to three screens across. Tutorial museums are much smaller. The camera pans and zooms. Movement is 4-directional.
+- Tile types: floor, wall, door, vent opening, terminal, display case, laser line, and outside: ground, street, hedge, climb point, van.
+- The map is the whole site: the building, the grounds around it and a strip of street. The crew starts at the van on the street and the van is the only way out.
+- Doors are **mechanical** or **electronic**, and open, closed or locked. Doors close behind whoever passes. Closed doors block vision.
+- What the player can see is covered in 3.10.
+
+### 3.2 Turn structure
+1. **Player phase.** Each thief has 2 action points (AP). The player may act with thieves in any order and interleave them. A move costs 1 AP and covers up to the thief's move range. Skills cost 1 AP unless stated.
+2. **Security phase.** Guards advance along their patrols, cameras rotate, lasers toggle, timers tick. All of it animates at once.
+
+### 3.3 Vision and detection
+- Guards see a 90 degree cone, 5 tiles long, blocked by walls and closed doors.
+- Cameras see a cone 6 tiles long and sweep between two fixed angles on a fixed cycle.
+- Detection is checked on every tile a thief steps through and on every tile a guard steps through. No end-of-turn-only checks.
+- A thief in a watched tile is **seen**. What happens depends on distance:
+  - **Close look** (a guard within 2 tiles): the alarm starts (3.6).
+  - **Glimpse** (a guard 3 to 5 tiles away): that guard becomes suspicious and, in its next security phase, walks to where it saw the thief and looks around for one turn (the same investigate behaviour as noise). If nothing else happens it returns to patrol.
+  - **Second sighting:** each guard gives the benefit of the doubt once per heist. Any later sighting by that guard, at any distance, starts the alarm.
+  - **Cameras** cannot walk over. A camera sighting sends the nearest guard to investigate and uses up that guard's one glimpse.
+- A suspicious guard is marked on the board, with the tile it is heading for.
+- The UI tints every currently watched tile. A toggle shows every tile that will be watched at any point during the next security phase. Both cover only the guards and cameras the crew can currently see. Move previews route around watched tiles and warn in amber if they cannot.
+
+### 3.4 Noise
+- Loud actions emit noise with a radius in tiles: force a door 6, smash a case 5, knock (any thief, 1 AP, at own tile) 4.
+- Each guard within the radius switches to **investigate**: walks to the source, looks around for one turn, then returns to patrol.
+- Noise never starts the alarm by itself. It is both a risk and the universal distraction.
+
+### 3.5 Evidence
+A guard or camera that sees any of these starts the alarm:
+- an empty frame or smashed case
+- an unconscious guard
+- a forced door
+
+A picked lock, a looped camera and a forged swap leave no evidence.
+
+### 3.6 Alarm
+- The alarm is global and does not reset.
+- All guards switch to **hunt**: move 4 tiles per turn toward the last place any guard or camera saw a thief. With no sighting they sweep toward the target room, then the doors to the outside.
+- A hunting guard that ends a step next to a thief it can see **arrests** that thief, who is removed.
+- **The police arrive** a set number of turns after the alarm starts. The count is shown on screen. It starts at 10 for a full-size museum and is tuned by map size. When it reaches zero, every thief not in the van is arrested.
+- Before the alarm, being seen never causes an arrest. It leads to a glimpse or to the alarm (3.3).
+
+### 3.7 Winning and losing
+- **Win:** the thief holding the target reaches the van. The heist ends at that moment. If the alarm is running, thieves not in the van count as arrested for score; if it is not, they are assumed to walk back.
+- **Lose:** every thief is arrested before the target is taken, or the thief holding the target is arrested before reaching the van.
+- The police arriving needs no separate rule: it arrests everyone not in the van, which triggers one of the two conditions above.
+- An arrested thief who is not holding the target does not end the heist. They cost score.
+
+### 3.8 Loot
+- The target is **light** (a painting) or **heavy** (a sculpture).
+- Heavy: Muscle carries at full speed. Anyone else moves 2 and cannot use vents. Acrobat cannot carry heavy at all.
+- A thief carrying loot cannot use skills.
+- The target can be handed to an adjacent thief for 1 AP. It cannot be dropped.
+- Each target is an invented artwork with a generated image, title and artist (section 8).
+
+### 3.9 Score
+`loot value − turns taken × t + ghost bonus (alarm never started) − penalty per arrested thief`. Constants live in the tuning file. Best score is stored per team per museum in local storage.
+
+### 3.10 What the player knows
+- **Before the heist** the crew has a basic floor plan: rooms, walls, the doors to the outside and which room holds the target. The grounds and street are fully visible from the start, including any security out there.
+- **The plan can be incomplete.** Each museum leaves some fixtures off the plan (a camera, a laser line, a locked door), more of them at higher difficulty. Guards and their routes are never on the plan.
+- **Seeing into a room** (any thief has line of sight) reveals its fixtures for the rest of the heist.
+- **Guards** are shown only while a thief can see them. When a guard leaves sight, a marker stays where it was last seen.
+- **Footsteps:** a guard the crew cannot see, who moves during the security phase within 8 tiles of any thief, leaves a footstep ripple on the tile where it stopped. The ripple shows position only, not facing or route, and fades at the end of the next player phase. A guard standing still makes no sound.
+- **Peeking:** a thief next to a closed door can spend 1 AP to look through it without opening it. This shows what they would see from the doorway: the room's fixtures are revealed for good, and guards in view are shown until the end of the turn. Peeking never exposes the thief.
+- **Revealing more:** the Hacker at the security room terminal shows every guard while they stay there. The Grifter can walk ahead and scout in disguise.
+- The simulation always holds the full truth. One function in `src/sim` returns the player's view of a state, and every renderer and preview uses it. Bots can be given either view.
+
+## 4. Crew
+
+Pick 3 of 6. Every thief can move, knock, peek through a door (3.10), open unlocked doors, smash a case (loud), and carry.
+
+| Thief | Move | Skills | Cost |
+|---|---|---|---|
+| **Muscle** | 3 | Subdue an adjacent guard who cannot see them. Force a mechanical door (loud). Carry heavy loot at full speed. Drag a body at move 2. | Slow. Their solutions create noise and evidence. |
+| **Safecracker** | 4 | Pick a mechanical lock silently. Open a display case silently. | No answer to anything electronic. |
+| **Forger** | 4 | Swap the target for a fake (2 AP). The frame is then not evidence. | The swap takes a whole turn at the frame. One fake per heist. |
+| **Hacker** | 4 | At a terminal: loop one camera, open or lock one electronic door, or switch off one laser line, among devices wired to that terminal. At the security room terminal: show every guard on the map. | Effects last only while the Hacker stays at the terminal and spends 1 AP per turn. |
+| **Acrobat** | 5 | Pass through lasers. Travel through vents. Climb at a marked climb point to reach a skylight and drop in. | Cannot carry heavy loot. |
+| **Grifter** | 4 | In staff disguise: guards and cameras ignore them. Chat: an adjacent guard stays put and faces the Grifter through the next security phase. | Disguise ends for good if seen carrying loot, or when the alarm starts. Cannot open anything locked. |
+
+A subdued guard stays down for the rest of the heist. A fake fools every guard and camera for the rest of the heist.
+
+## 5. Obstacles and their answers
+
+Every obstacle has at least two clean answers from different thieves, plus a fallback anyone can use. New obstacles must fill in this table before they are built.
+
+| Obstacle | Clean answers | Fallback |
+|---|---|---|
+| Camera | Hacker loops it. Grifter walks through. | Time the sweep. |
+| Laser line (toggles on a cycle) | Acrobat passes. Hacker switches it off. | Time the cycle or go round. |
+| Mechanical locked door | Safecracker picks it. | Muscle forces it: loud, and evidence. |
+| Electronic locked door | Hacker opens it. Acrobat bypasses by vent. | Go round. |
+| Guard | Muscle subdues. Grifter chats. | Knock to draw them off. |
+| Display case | Safecracker opens it. | Smash: loud, and evidence. |
+| Empty frame | Forger's fake. | Be gone before a patrol passes. |
+| Heavy target | Muscle carries. | Anyone else at move 2. |
+
+## 6. Museums
+
+### 6.1 Hand-made
+Three museums in a plain text format (one character per tile plus a small block for patrols, wiring and cycles). They double as the tutorial: the first teaches moving, cones and noise; the second cameras, lasers and evidence; the third has two full routes and needs a real crew decision.
+
+### 6.2 Procedural
+1. Lay out the building from a seed so that it reads as a real museum, never as a grid of similar boxes:
+   - Start from a circulation skeleton: a lobby, one or two long corridors and a large central hall or atrium that rooms hang off.
+   - Mix room sizes on purpose: a few large galleries, several medium rooms, and small service rooms (stores, cloakroom, security, kitchen) tucked between them. No two neighbouring rooms the same size.
+   - Give rooms a purpose and a name, and put them where a museum would: public rooms near the lobby, the vault and archive deep inside, the loading dock on the service side.
+   - Make the outline irregular: a notch, a wing or a courtyard.
+   - Place the target in a room far from the entries.
+2. Add the grounds and the ways in. Surround the building with 4 to 6 tiles of grounds and a street along one side. Add 2 or 3 ways in on different sides: a watched front door, a locked service door, and a climb point leading to a skylight (Acrobat only). Offer 2 or 3 van positions on the street, each closer to a different way in. Put at least one obstacle outside (a door camera, a perimeter guard, a lit patch under a lamp) so the approach is a decision, not a walk.
+3. Build a graph: rooms are nodes, connections are edges, each edge lists its obstacles.
+4. Give each route from a way in to the target a different mix of obstacle types.
+5. **Viability check.** For each of the 20 trios, test whether some path from a van position to the target and back exists where the trio has a clean answer to every obstacle. Keep the museum only if between 6 and 14 trios pass, every thief appears in at least two passing trios, and passing trios use at least two different ways in.
+6. **Bot confirmation.** A search bot plays a sample of passing trios in the real simulation and must win. A mismatch between the graph check and the bot is a bug to report, never to hide.
+7. **Plan omissions.** Choose from the seed which fixtures are left off the crew's floor plan (3.10): none in the tutorial museums, up to three in generated ones. The viability check always uses the full truth.
+
+### 6.3 Seeds
+- **Daily heist:** seed from the UTC date, the same museum for everyone.
+- **Random museum** button.
+- `?seed=` and `?crew=` URL parameters load any museum and team directly.
+
+## 7. Screens
+
+1. **Title.** Daily heist, random museum, the three tutorial museums.
+2. **Case the joint.** The floor plan as a flat blueprint showing only what the crew knows (3.10), with the target piece beside it. Pick three thieves and where to park the van.
+3. **Heist.** The 3D board with pan and zoom, a blueprint minimap, crew bar with AP, turn counter, next-turn toggle, end turn, undo for the current thief's last move if nothing was revealed.
+4. **Debrief.** Score, how it went, "N other crews can pull this off", and a copyable share line, for example `Questionable Provenance #12 · Muscle / Forger / Hacker · 14 turns · ghost`.
+
+Desktop with a mouse only. No accounts, no backend, no network calls.
+
+## 8. Look and sound
+
+A working example of this direction is in `reference/art-style-mockup.html`. Match its feel; do not copy its code.
+
+- **Style options:** the mockup switches between four directions with keys 1 to 4. Blueprint is the chosen one unless Andy says otherwise.
+- **View:** real 3D seen from a fixed three-quarter angle with no perspective distortion. Drag or use the keyboard to pan, scroll to zoom.
+- **The sheet:** the whole museum sits on a navy blueprint sheet with a drafting grid, off-white linework, dimension lines, room names and a title block.
+- **Rooms stand up when seen.** A room the crew has not seen is only a drawing on the sheet, labelled "not surveyed". When a thief sees into it, its walls rise from the sheet as an off-white paper model and its contents appear.
+- **Cutaway:** walls nearest the camera are low stubs, so no tile is ever hidden.
+- **The crew's notes:** handwritten amber annotations on the sheet. Amber also marks watched tiles and warnings. Red appears only for lasers and the alarm.
+- **Thieves and guards:** small blocky people with heads, arms and legs, built from simple shapes. Each thief has a body colour, a build and one prop that identifies them (the Forger's beret and poster tube, the Muscle's duffel bag), plus a caper-style eye mask. Guards are slate blue with a cap and a torch that casts warm light. Movement is a simple stride cycle, not detailed animation.
+- **Props:** a small kit built from simple shapes in the wall and slate colours: plinth, bench, display case, rope barrier, plant, security desk.
+- **Light:** flat-shaded surfaces, soft shadows, one warm key light, a spotlight on the target.
+- **Tone:** a playful caper. Nobody gets hurt, guards are "subdued" and thieves "arrested", and the humour is dry rather than zany.
+- **Type:** one drafting or monospace face for labels, set small and in capitals. Copy is terse, in the voice of a planner's margin notes with the odd wry aside.
+- **The artwork:** each museum's target is an invented piece, generated from the seed and drawn in code in one of several distinct styles (for example hard-edge geometry, colour fields, line studies, a simple figurative sculpture silhouette). It gets an invented title, artist, year and a one-line catalogue note. No real artworks or artists. Generated pieces hang on every gallery wall, so the artwork and the crew are the only saturated colour on screen. The target also appears on the case-the-joint screen and large on the debrief.
+- **Collection wall:** stolen pieces are kept in local storage and shown as a gallery from the title screen. Each piece carries a provenance line recording the museum, the crew and how it went, for example "Provenance: Halloran Gallery. Acquired in 14 turns by Muscle, Forger and Hacker. No witnesses."
+- **Motion:** moves tween along their path, cones sweep smoothly, the alarm changes the whole palette. Footsteps are rings spreading on the sheet.
+- **Close calls:** when a guard's move passes within 2 tiles of a thief without seeing them, that guard's move slows and the camera eases in. Polish phase only.
+- **Sound:** synthesized in the browser. Soft ticks for moves, a low room tone, distinct cues for noise, seen and alarm. A mute button.
+- **Not allowed:** emoji, stock UI kits, gradient buttons, generated bitmap art, placeholder text in the shipped build.
+
+## 9. Architecture
+
+- **Stack:** TypeScript, Vite, three.js for the heist view, HTML and CSS for all interface, Canvas 2D for generated artwork and the sheet texture, GSAP for tweens, ZzFX for sound, Vitest, Playwright for screenshots. No game engine.
+- `src/sim/` — rules only. No DOM, no `Math.random`, no clock. One entry point: `step(state, action)` returns the new state and a list of events. State is plain serializable data. Randomness comes from a seeded generator stored in state.
+- `src/sim/mechanics/` — one file per obstacle and per thief, registered with the core, so parallel agents do not edit the same file.
+- `src/sim/tuning.ts` — every number in sections 3 and 4.
+- `src/gen/` — museum generator and viability check.
+- `src/bots/` — replay bot, search bot, random bot.
+- `src/render2d/` — the flat top-down view: the agents' test surface and the fallback.
+- `src/render3d/` — the three.js view. Both views implement one board-view interface, defined as types in `src/board-view.ts`, so the rest of the app cannot tell them apart; `?view=2d` forces the flat one.
+- `src/ui/` — input, screens, sound. Views and interface consume events and never change state.
+- `tools/` — command line: play a seed headless, run a tournament, print a museum as text, print a generator report, capture screenshots.
+
+## 10. How agents prove their work
+
+- **Determinism test:** the same seed and action list always produce the same final state hash.
+- **Random-bot fuzz:** thousands of random heists per run with invariants checked every step (no thief in a wall, AP never negative, no exception, every heist ends).
+- **Replays:** any heist exports as seed, crew and action list in one string, and loads from the URL. Every bug report includes one.
+- **Text rendering:** agents inspect a museum or a game state as characters in the terminal without a browser.
+- **Tournament report:** win rate and median turns per trio across a few hundred generated museums. Flags any trio that passes on more than 80 percent or less than 10 percent.
+- **Screenshot review:** a script captures each screen at fixed seeds. The agent reads the images against section 8 and lists what it fixed.
+- **In-game tuning panel** (debug flag): live sliders for the tuning file.
+
+A task is done when its tests pass, the fuzz run is clean, and the agent's report includes the evidence above that applies.
+
+## 11. Open questions
+
+- Hosting: GitHub Pages is the working assumption. Which account or organization is not settled.
+- Whether the Grifter survives balance testing, or the crew drops to five.
