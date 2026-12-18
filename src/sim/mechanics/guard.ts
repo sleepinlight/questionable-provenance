@@ -7,12 +7,12 @@
 // The first waypoint is where the guard starts. One waypoint is a fixed post
 // held facing <facing>; more are walked in a loop.
 
-import { add, dist2, manhattan, parsePoint, same, turn } from '../grid.ts';
+import { dist2, manhattan, parsePoint, same, turn } from '../grid.ts';
 import { register, type Ctx } from '../registry.ts';
 import { sweepGoals } from '../alarm.ts';
 import { GUARD_HUNT_MOVE, GUARD_INVESTIGATE_MOVE, GUARD_PATROL_MOVE, GUARD_SIGHT } from '../tuning.ts';
 import type { Dir, Guard, Point, State } from '../types.ts';
-import { allWatches, passable, pathTo, pathWhere, sees, terrainAt, visibleCone } from '../world.ts';
+import { allWatches, passable, pathTo, pathWhere, routeSteps, sees, terrainAt, visibleCone } from '../world.ts';
 
 const FACINGS = new Set<string>(['N', 'E', 'S', 'W']);
 
@@ -24,7 +24,8 @@ register({
       if (!id) throw new Error('guard needs an id');
       if (!FACINGS.has(facing)) throw new Error(`guard ${id}: facing must be N, E, S or W`);
       if (points.length === 0) throw new Error(`guard ${id} needs at least one waypoint`);
-      if (draft.guards.some((g) => g.id === id)) throw new Error(`guard ${id} declared twice`);
+      // Staff share the id space (staff.ts): footsteps, forecasts and sightings name people by id.
+      if (draft.guards.some((g) => g.id === id) || draft.npcs.some((n) => n.id === id)) throw new Error(`guard ${id} declared twice`);
       const route = points.map(parsePoint);
       for (const p of route) {
         const t = draft.map.terrain[p.y * draft.map.width + p.x];
@@ -94,21 +95,7 @@ function patrol(ctx: Ctx, g: Guard): void {
     }
     return;
   }
-  // Plan the whole move along the loop, recording which waypoint each step heads for.
-  const steps: Dir[] = [];
-  const heading: number[] = [];
-  let p = g.pos;
-  let index = g.routeIndex;
-  while (steps.length < GUARD_PATROL_MOVE) {
-    if (same(p, g.route[index] as Point)) index = (index + 1) % g.route.length;
-    const path = pathTo(state, mover, p, g.route[index] as Point);
-    if (!path || path.length === 0) break;
-    for (const d of path.slice(0, GUARD_PATROL_MOVE - steps.length)) {
-      steps.push(d);
-      heading.push(index);
-      p = add(p, d);
-    }
-  }
+  const { steps, heading } = routeSteps(state, mover, g.pos, g.route, g.routeIndex, GUARD_PATROL_MOVE);
   const walked = ctx.walk(mover, steps);
   if (walked.length > 0) g.routeIndex = heading[walked.length - 1] as number;
 }

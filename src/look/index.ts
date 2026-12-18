@@ -4,6 +4,7 @@
 
 export { SHEET_NAVY, PALETTE, PAPER, thiefColour, ink, cssVariables } from './palette.ts';
 export { MOTION, walkMs, walkProgress, crowdOffset, crowdOffsets } from './motion.ts';
+export { joins, type Joins } from './joins.ts';
 
 /**
  * CSS pixels the heist screen's panels cover along each edge of the board:

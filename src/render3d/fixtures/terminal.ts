@@ -22,14 +22,14 @@ look({
     }
     return { object: group, owners: [], update() {} };
   },
-  sheet(g, f, { X, Z, P, ink, fixtures }) {
+  sheet(g, f, { X, Z, P, ink, known }) {
     const t = FIXTURE.terminal;
     const cx = X(f.pos.x + 0.5), cz = Z(f.pos.y + 0.5);
     g.strokeStyle = ink(0.75);
     g.lineWidth = 1.5;
     g.setLineDash([P * 0.12, P * 0.08]);
     for (const p of f.wired) {
-      if (!fixtures.some((o) => o.pos.x === p.x && o.pos.y === p.y)) continue;
+      if (!known.some((o) => o.pos.x === p.x && o.pos.y === p.y)) continue;
       g.beginPath();
       g.moveTo(cx, cz);
       g.lineTo(X(p.x + 0.5), Z(p.y + 0.5));

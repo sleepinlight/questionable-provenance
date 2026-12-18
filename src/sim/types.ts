@@ -63,6 +63,20 @@ export type Fixture = {
 
 export type FixtureKind = Fixture['kind'];
 
+/** Shapes of people who are neither crew nor security, by kind. Mechanics augment this interface, as they do FixtureKinds. */
+export interface NpcKinds {}
+
+/**
+ * Someone on the board who is neither crew nor security, such as night
+ * staff. They walk through ctx.walk like guards and block tiles like guards
+ * (canEnter); everything else about them belongs to their mechanic.
+ */
+export type Npc = {
+  [K in keyof NpcKinds]: { id: string; kind: K; pos: Point; facing: Dir } & NpcKinds[K];
+}[keyof NpcKinds];
+
+export type NpcKind = Npc['kind'];
+
 export interface Thief {
   kind: ThiefKind;
   pos: Point;
@@ -131,6 +145,8 @@ export interface State {
   status: HeistStatus;
   crew: Thief[];
   guards: Guard[];
+  /** Night staff and other people who are neither crew nor security. */
+  npcs: Npc[];
   fixtures: Fixture[];
   /** Where the target lies, or null while a thief holds it. */
   target: { at: Point | null; holder: ThiefKind | null };
@@ -190,6 +206,8 @@ export interface EventKinds {
   noise: { at: Point; radius: number; cause: string; guards: string[] };
   /** A guard walked these tiles in the security phase, start excluded. */
   guardMoved: { guard: string; from: Point; path: Point[]; facing: Dir };
+  /** Night staff (or another npc) walked these tiles in the security phase, start excluded. */
+  npcMoved: { npc: string; from: Point; path: Point[]; facing: Dir };
   /** A guard turned in place, to look around or to face its post. */
   guardTurned: { guard: string; facing: Dir };
   /** A guard heard a noise, or glimpsed a thief, and will walk to it. */

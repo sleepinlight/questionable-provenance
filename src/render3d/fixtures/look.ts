@@ -17,8 +17,12 @@ export interface FixtureModel<K extends FixtureKind = FixtureKind> {
   object: Object3D;
   /** Rooms whose walls it rises with, as a door rises with the walls it stands in. Empty: stands at once. */
   owners: readonly number[];
-  /** Show the fixture's current state. occupied: a thief or guard stands on its tile. */
-  update(f: Of<K>, occupied: boolean): void;
+  /**
+   * Show the fixture's current state. occupied: a thief or guard stands on its
+   * tile. known: every fixture the crew knows, for pieces that join their
+   * neighbours (look/joins.ts).
+   */
+  update(f: Of<K>, occupied: boolean, known: readonly Fixture[]): void;
   /** Height the target rests at when it lies on this fixture's tile, as in a display case. */
   holds?: number;
 }
@@ -32,8 +36,8 @@ export interface SheetPen {
   /** The sheet's linework colour at this opacity. */
   ink(alpha: number): string;
   layout: Layout;
-  /** Every fixture the crew knows, for symbols that join fixtures, such as a terminal's wiring. */
-  fixtures: readonly Fixture[];
+  /** Every fixture the crew knows, for symbols that join their neighbours. */
+  known: readonly Fixture[];
 }
 
 export interface FixtureLook<K extends FixtureKind = FixtureKind> {
