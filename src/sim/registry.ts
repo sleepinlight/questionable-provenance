@@ -8,6 +8,7 @@
 
 import type { Action, AlarmCause, Dir, Fixture, FixtureKind, Guard, Point, SimEvent, State, Thief, ThiefKind } from './types.ts';
 import type { MuseumDraft } from './museum.ts';
+import type { PlayerView } from './view.ts';
 
 /** Something that moves on the board: fixtures use this to decide what blocks whom. npc is night staff and the like (State.npcs). */
 export type Mover = { type: 'thief'; kind: ThiefKind } | { type: 'guard'; id: string } | { type: 'npc'; id: string };
@@ -84,8 +85,12 @@ export interface AbilityDef {
   key: string;
   label: string;
   note: string;
-  /** Why it is off now, as one sentence for the player, or null while it works. */
-  off(state: State, thief: Thief): string | null;
+  /**
+   * Why it is off now, as one sentence for the player, or null while it
+   * works. It gets the player's view, so a reason can only use what the crew
+   * knows and never names a guard or camera they have not seen.
+   */
+  off(view: PlayerView, thief: Thief): string | null;
 }
 
 export interface ActionDef {

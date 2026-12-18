@@ -359,7 +359,8 @@ class Board3D implements BoardView3D {
       piece.facing = g.facing;
       this.place3(piece, g.pos);
       piece.figure.lie(g.subdued);
-      this.setMark(piece, !g.subdued && g.mode !== 'patrol' && this.overlay ? this.overlay.question : null);
+      const mark = !this.overlay || g.subdued ? null : g.held ? this.overlay.held : g.mode !== 'patrol' ? this.overlay.question : null;
+      this.setMark(piece, mark);
     }
     for (const n of view.npcs) {
       const id = `n:${n.id}`;

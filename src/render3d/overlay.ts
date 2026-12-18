@@ -98,6 +98,29 @@ function glyph(ch: string, colour: string): SpriteMaterial {
   return new SpriteMaterial({ map: t, depthTest: false, transparent: true });
 }
 
+/** A speech bubble, the mark over a guard the Grifter's chat holds in place. */
+function bubble(colour: string): SpriteMaterial {
+  const t = texture((g, s) => {
+    g.strokeStyle = colour;
+    g.fillStyle = colour;
+    g.lineWidth = s * 0.08;
+    g.lineJoin = 'round';
+    g.beginPath();
+    g.moveTo(s * 0.14, s * 0.18);
+    g.lineTo(s * 0.86, s * 0.18);
+    g.lineTo(s * 0.86, s * 0.64);
+    g.lineTo(s * 0.46, s * 0.64);
+    g.lineTo(s * 0.28, s * 0.84);
+    g.lineTo(s * 0.28, s * 0.64);
+    g.lineTo(s * 0.14, s * 0.64);
+    g.closePath();
+    g.stroke();
+    g.fillRect(s * 0.28, s * 0.33, s * 0.44, s * 0.06);
+    g.fillRect(s * 0.28, s * 0.46, s * 0.28, s * 0.06);
+  });
+  return new SpriteMaterial({ map: t, depthTest: false, transparent: true });
+}
+
 interface Mark {
   p: Point;
   turn?: number;
@@ -212,6 +235,8 @@ export class Overlay {
   readonly selection: Mesh;
   readonly question: SpriteMaterial;
   readonly alert: SpriteMaterial;
+  /** Over a guard a mechanic holds in place this turn (PlayerView guards' held). */
+  readonly held: SpriteMaterial;
   private readonly footMaterial = new MeshBasicMaterial({ color: COLOURS.note, transparent: true, opacity: 0.8, depthWrite: false, toneMapped: false });
 
   constructor(map: MuseumMap) {
@@ -249,6 +274,7 @@ export class Overlay {
     this.root.add(this.selection, this.footsteps, this.moves);
     this.question = glyph('?', note);
     this.alert = glyph('!', note);
+    this.held = bubble(note);
   }
 
   setView(marks: ViewMarks): void {
@@ -358,7 +384,9 @@ export class Overlay {
     for (const t of this.digits.values()) t.dispose();
     this.question.map?.dispose();
     this.alert.map?.dispose();
+    this.held.map?.dispose();
     this.question.dispose();
     this.alert.dispose();
+    this.held.dispose();
   }
 }

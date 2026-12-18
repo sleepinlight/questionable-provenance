@@ -59,10 +59,21 @@ describe('the disguise', () => {
     expect(types(r.events)).toEqual(['targetTaken', 'moved', 'seen', 'unmasked', 'glimpsed', 'guardAlerted']);
     r = run(r.state, [end, move('grifter', 'EE'), { kind: 'hand', thief: 'grifter', at: at(10, 6) }]);
     expect(r.state.target.holder).toBe('muscle');
-    expect(disguise(r.state)).toBe('seen with the piece, so gone for good.');
+    expect(disguise(r.state)).toBe('his cover is blown for good.');
     // Empty-handed, he is still seen: the guard's second sighting starts the alarm.
     r.state.crew[0]!.ap = 1;
     expect(step(r.state, move('grifter', 'WW')).state.alarm?.cause).toBe('second sighting');
+  });
+
+  it('gives the card a reason that names nobody, even when the crew never saw who unmasked him', () => {
+    // Two rooms: the guard that unmasked him stands behind the wall, out of the crew's sight.
+    const ROOMS = ['=VVV=========', '#############', '#.....#.....#', '#.....#.....#', '#.....#.....#', '#.....#.....#', '#.....#....T#', '#############'];
+    const s = put(setup(['guard g7 S 9,2'], ROOMS, ['grifter', 'muscle', 'safecracker']), 'grifter', 2, 4);
+    s.crew[0]!.exposed = true;
+    expect(playerView(s).guards).toEqual([]);
+    const why = abilityChoices(s, 'grifter')[0]!.why;
+    expect(why).toBe('his cover is blown for good.');
+    expect(why).not.toMatch(/g7|guard|camera/);
   });
 
   it('comes back after he carries the target unseen and hands it off', () => {

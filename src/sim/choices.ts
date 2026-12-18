@@ -85,11 +85,12 @@ export interface AbilityChoice {
 
 /** The thief's always-on abilities and whether each works now, for the card. state null: no heist, nothing off. */
 export function abilityChoices(state: State | null, kind: ThiefKind): AbilityChoice[] {
-  const thief = state?.crew.find((t) => t.kind === kind);
+  const view = state ? playerView(state) : null;
+  const thief = view?.crew.find((t) => t.kind === kind);
   return (thiefDef(kind).abilities ?? []).map((a) => ({
     key: a.key,
     label: a.label,
     note: a.note,
-    why: state && thief ? (state.status !== 'playing' ? 'the heist is over.' : a.off(state, thief)) : null,
+    why: view && thief ? (view.status !== 'playing' ? 'the heist is over.' : a.off(view, thief)) : null,
   }));
 }

@@ -30,9 +30,15 @@ declare module '../types.ts' {
   }
 }
 
-/** Why the Grifter's disguise is off now, or null while it works. The card shows this reason. */
-function disguiseOff(state: State, thief: Thief): string | null {
-  if (thief.exposed) return 'seen with the piece, so gone for good.';
+/**
+ * Why the Grifter's disguise is off now, or null while it works: the one home
+ * for these reasons. concealed asks it with the full state, the card through
+ * abilityChoices with the player's view, so it reads only fields both have.
+ * Whoever unmasked him may be a watcher the crew has not seen, so that reason
+ * names nobody.
+ */
+function disguiseOff(state: Pick<State, 'alarm' | 'target'>, thief: Thief): string | null {
+  if (thief.exposed) return 'his cover is blown for good.';
   if (state.alarm) return 'the alarm is on.';
   if (state.target.holder === thief.kind) return 'carrying the piece.';
   return null;

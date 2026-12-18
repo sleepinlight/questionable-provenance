@@ -720,7 +720,7 @@ function describe(e: SimEvent): string | null {
     case 'chatted':
       return `${name(e.thief)} chats with guard ${e.guard}. It stays put this turn.`;
     case 'unmasked':
-      return `${name(e.thief)} was seen with the piece by ${e.by}. The disguise is gone for good.`;
+      return `${name(e.thief)} was seen with the piece. The disguise is gone for good.`;
     case 'knocked':
       // The noise line says it.
       return null;
