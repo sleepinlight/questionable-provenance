@@ -15,12 +15,16 @@ const WALKABLE: Record<Terrain, boolean> = {
   hedge: false,
 };
 
-/** Walls and hedges block sight. Hedges are cover on the grounds. */
+/**
+ * Walls, hedges and the van block sight. Hedges are cover on the grounds. The
+ * van is a safe space (3.1): nobody sees into it or through it, so a thief on
+ * a van tile is never in a cone.
+ */
 const OPAQUE: Record<Terrain, boolean> = {
   floor: false,
   ground: false,
   street: false,
-  van: false,
+  van: true,
   wall: true,
   hedge: true,
 };
@@ -59,17 +63,21 @@ export function crewMember(state: State, kind: ThiefKind): Thief | undefined {
   return state.crew.find((t) => t.kind === kind);
 }
 
-/** Can this mover ever stand on p, ignoring who is standing where? Terrain and fixtures decide. */
+/**
+ * Can this mover ever stand on p, ignoring who is standing where? Terrain and
+ * fixtures decide. Guards never walk onto the van (3.1).
+ */
 export function passable(state: State, p: Point, mover: Mover): boolean {
-  if (!WALKABLE[terrainAt(state.map, p)]) return false;
+  const terrain = terrainAt(state.map, p);
+  if (!WALKABLE[terrain] || (terrain === 'van' && mover.type === 'guard')) return false;
   return !fixturesAt(state, p).some((f) => fixtureDef(f.kind).blocksMove?.(state, f, mover) ?? false);
 }
 
 /**
  * Can this mover step onto p now? Nobody walks into a guard who is up, and
  * guards do not walk into thieves. Thieves may pass each other (a move may
- * not end on another thief; the move action checks that). Subdued guards lie
- * on the floor and block nobody.
+ * not end on another thief outside the van; see sharesTile). Subdued guards
+ * lie on the floor and block nobody.
  */
 export function canEnter(state: State, p: Point, mover: Mover): boolean {
   if (!passable(state, p, mover)) return false;
@@ -77,6 +85,11 @@ export function canEnter(state: State, p: Point, mover: Mover): boolean {
   if (guard && !(mover.type === 'guard' && mover.id === guard.id)) return false;
   if (mover.type === 'guard' && thiefAt(state, p)) return false;
   return true;
+}
+
+/** True if a thief may end a move on p while another thief stands there: only in the van (3.1). */
+export function sharesTile(state: State, p: Point): boolean {
+  return terrainAt(state.map, p) === 'van';
 }
 
 /** Shortest path for a mover from a to b by static passability, or null. Ties break N, E, S, W. */
@@ -138,7 +151,7 @@ export function sightClear(state: State, a: Point, b: Point): boolean {
 }
 
 /**
- * Tiles a 90 degree cone sees from origin: in bounds, not wall or hedge, and in
+ * Tiles a 90 degree cone sees from origin: in bounds, not wall, hedge or van, and in
  * clear sight. A closed door's own tile is seen; what is behind it is not.
  */
 export function visibleCone(state: State, origin: Point, facing: Dir, length: number): Point[] {

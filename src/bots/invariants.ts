@@ -3,14 +3,14 @@
 // INVARIANTS is the text the fuzz prints, and checkStep returns the id and a
 // short detail for every rule a step breaks.
 
-import { actionDef, allWatches, check, hashValue, passable, same, terrainAt } from '../sim/index.ts';
+import { actionDef, allWatches, check, hashValue, passable, same, sharesTile, terrainAt } from '../sim/index.ts';
 import type { Action, Point, SimEvent, State } from '../sim/index.ts';
 
 export const INVARIANTS: Record<string, string> = {
   legal: 'step() accepts every action legalActions() offers, and check() agrees it is legal.',
   pure: 'step() leaves the state it was given unchanged.',
-  terrain: 'No thief, and no guard who is up, stands on a tile they cannot enter: wall, hedge, locked door, case.',
-  overlap: 'No two thieves share a tile; no guard who is up shares a tile with a thief or another guard who is up.',
+  terrain: 'No thief, and no guard who is up, stands on a tile they cannot enter: wall, hedge, locked door, case; for guards, the van.',
+  overlap: 'No two thieves share a tile outside the van; no guard who is up shares a tile with a thief or another guard who is up.',
   ap: 'AP stays between 0 and the per-turn allowance; every action but end spends at least 1 AP, and only from the thief acting.',
   turn: 'end either ends the heist or advances the turn by exactly 1 and refills every AP; no other action changes the turn.',
   paths: 'Every walk (moved, guardMoved, dragged) goes one tile at a time from where the walker stood.',
@@ -43,7 +43,7 @@ export function checkState(state: State, fullAP: number): Violation[] {
   for (const t of state.crew) {
     if (!passable(state, t.pos, { type: 'thief', kind: t.kind })) out.push({ rule: 'terrain', detail: `${t.kind} on ${key(t.pos)}` });
     if (t.ap < 0 || t.ap > fullAP) out.push({ rule: 'ap', detail: `${t.kind} has ${t.ap} AP` });
-    if (thieves.has(key(t.pos))) out.push({ rule: 'overlap', detail: `two thieves on ${key(t.pos)}` });
+    if (thieves.has(key(t.pos)) && !sharesTile(state, t.pos)) out.push({ rule: 'overlap', detail: `two thieves on ${key(t.pos)}` });
     thieves.add(key(t.pos));
   }
   const guards = new Set<string>();

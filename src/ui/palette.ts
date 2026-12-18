@@ -1,6 +1,9 @@
-// The Blueprint palette (SPEC.md section 8), shared by the interface and the
+// The Blueprint palette (SPEC.md section 8), shared by the interface and both
 // views. Amber marks watched tiles, warnings and the crew's notes; red is kept
 // for lasers and the alarm; the crew are the only other saturated colour.
+//
+// The interface's CSS has the same colours as variables in style.css :root;
+// change a colour in both places.
 
 import type { ThiefKind } from '../sim/index.ts';
 
@@ -17,15 +20,18 @@ export const PALETTE = {
   note: '#f5a524',
   alarm: '#e5484d',
   guard: '#5a6c98',
+  /** Hedges on the grounds: cover, so drawn solid. */
+  hedge: '#2c4a72',
 } as const;
 
+/** Each thief's body colour: their clothes in the portraits (src/crew) and their piece on the board. */
 const THIEF_COLOURS: Record<string, string> = {
   muscle: '#ff6f5c',
-  safecracker: '#b48cff',
+  safecracker: '#a98bff',
   forger: '#f3b83d',
-  hacker: '#57d16b',
+  hacker: '#5b9dff',
   acrobat: '#3cc9b6',
-  grifter: '#ff8fc7',
+  grifter: '#e98fc0',
 };
 
 export function thiefColour(kind: ThiefKind): string {
@@ -35,4 +41,33 @@ export function thiefColour(kind: ThiefKind): string {
 /** rgba() string for the ink colour at this opacity. */
 export function ink(alpha: number): string {
   return `rgba(${PALETTE.ink},${alpha})`;
+}
+
+/**
+ * How pieces walk, in both views. A walk goes tile to tile along its path at
+ * a steady pace, then eases into the last tile. The ease is the power curve
+ * 1 - (1 - k)^settle over settle steps' time, so the piece slows from
+ * walking pace to a stop without a jump in speed.
+ */
+export const MOTION = {
+  /** Milliseconds per tile at walking pace. */
+  stepMs: 170,
+  /** Ease into the last tile: its power, and how many steps' time it takes. 1 is no easing. */
+  settle: 2,
+  /** Milliseconds to turn to a new heading at a corner. */
+  turnMs: 120,
+} as const;
+
+/** Milliseconds a walk of this many tiles takes. */
+export function walkMs(tiles: number): number {
+  return tiles <= 0 ? 0 : (tiles - 1 + MOTION.settle) * MOTION.stepMs;
+}
+
+/** Tiles walked, fractional, after ms of a walk of this many tiles. */
+export function walkProgress(ms: number, tiles: number): number {
+  if (tiles <= 0) return 0;
+  const steady = (tiles - 1) * MOTION.stepMs;
+  if (ms <= steady) return Math.max(0, ms / MOTION.stepMs);
+  const k = Math.min(1, (ms - steady) / (MOTION.settle * MOTION.stepMs));
+  return tiles - 1 + 1 - (1 - k) ** MOTION.settle;
 }

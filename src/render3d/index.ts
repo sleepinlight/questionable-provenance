@@ -18,7 +18,7 @@ import { Overlay } from './overlay.ts';
 import { Scenery } from './scenery.ts';
 import { drawSheet, sheetBounds } from './sheet.ts';
 import { withWalkedSurvey } from './survey-stand-in.ts';
-import { CAMERA, COLOURS, FONT, LIGHT, TIMING } from './theme.ts';
+import { CAMERA, COLOURS, FONT, LIGHT, MOTION, TIMING, walkMs, walkProgress } from './theme.ts';
 
 /** The 3D view, plus what the screenshot scripts need to aim the pointer. */
 export interface BoardView3D extends BoardView {
@@ -481,31 +481,47 @@ class Board3D implements BoardView3D {
     this.markDirty();
   }
 
-  /** Tween a piece along tiles with a stride. Returns when it ends on the timeline. */
+  /**
+   * Tween a piece along tiles with a stride: a steady pace, easing into the
+   * last tile, turning at corners (MOTION in src/ui/palette.ts). Returns when
+   * it ends on the timeline.
+   */
   private walk(tl: gsap.core.Timeline, piece: Piece, from: Point, path: readonly Point[], at: number, turn = true): number {
-    let prev = from;
-    let time = at;
     const root = piece.figure.root;
+    const n = path.length;
     tl.call(() => root.position.set(from.x + 0.5, 0, from.y + 0.5), [], at);
-    for (const p of path) {
-      const dir = dirBetween(prev, p);
-      if (turn) tl.call(() => { piece.facing = dir; root.rotation.y = FACING[dir]; }, [], time);
-      const stride = { v: 0 };
-      tl.to(root.position, { x: p.x + 0.5, z: p.y + 0.5, duration: TIMING.step, ease: 'none' }, time);
-      tl.to(stride, {
-        v: 1,
-        duration: TIMING.step,
-        ease: 'none',
-        onUpdate: () => {
-          piece.figure.pose(stride.v * Math.PI, 1);
-          this.openDoors();
-        },
-      }, time);
-      time += TIMING.step;
-      prev = p;
-    }
-    tl.call(() => { piece.figure.pose(0, 0); this.openDoors(); }, [], time);
-    return time;
+    if (n === 0) return at;
+    const ms = walkMs(n);
+    let start = 0;
+    tl.call(() => { start = root.rotation.y; }, [], at);
+    const clock = { ms: 0 };
+    tl.to(clock, {
+      ms,
+      duration: ms / 1000,
+      ease: 'none',
+      onUpdate: () => {
+        const u = walkProgress(clock.ms, n);
+        const i = Math.min(Math.floor(u), n - 1);
+        const a = i === 0 ? from : path[i - 1]!;
+        const b = path[i]!;
+        const k = u - i;
+        root.position.set(a.x + 0.5 + (b.x - a.x) * k, 0, a.y + 0.5 + (b.y - a.y) * k);
+        if (turn) {
+          const dir = dirBetween(a, b);
+          const before = i === 0 ? start : FACING[dirBetween(i === 1 ? from : path[i - 2]!, a)];
+          const into = Math.min(1, (k * MOTION.stepMs) / MOTION.turnMs);
+          const delta = Math.atan2(Math.sin(FACING[dir] - before), Math.cos(FACING[dir] - before));
+          root.rotation.y = before + delta * into;
+          piece.facing = dir;
+        }
+        // One stride per tile, as before.
+        piece.figure.pose(u * Math.PI, 1);
+        this.openDoors();
+      },
+    }, at);
+    const end = at + ms / 1000;
+    tl.call(() => { piece.figure.pose(0, 0); this.openDoors(); }, [], end);
+    return end;
   }
 
   private turn(tl: gsap.core.Timeline, piece: Piece, facing: Dir, at: number): void {

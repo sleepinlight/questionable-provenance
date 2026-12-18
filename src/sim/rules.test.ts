@@ -3,11 +3,11 @@
 
 import { describe, expect, it } from 'vitest';
 import { moveOptions } from './preview.ts';
-import { check, step } from './step.ts';
+import { check, legalActions, step } from './step.ts';
 import { end, move, put, run, setup } from './test-helpers.ts';
 import type { Point, State } from './types.ts';
 import { nextTurn, playerView } from './view.ts';
-import { allWatches, opaque } from './world.ts';
+import { allWatches, opaque, pathTo } from './world.ts';
 
 /** A 11 by 6 room under a strip of street. The target's case is at 11,7. */
 const OPEN = [
@@ -301,6 +301,23 @@ describe('Muscle: subdue and drag (section 4)', () => {
     expect(check(put(s, 'muscle', 6, 6), { kind: 'subdue', thief: 'muscle', at: { x: 5, y: 4 } })).toMatch(/not next/);
   });
 
+  it('is offered every drag of the body next to the Muscle', () => {
+    let s = put(setup(['guard g1 N 5,4'], OPEN), 'muscle', 5, 5);
+    s = step(s, { kind: 'subdue', thief: 'muscle', at: { x: 5, y: 4 } }).state;
+    const drags = legalActions(s).filter((a) => a.kind === 'drag');
+    expect(drags).toContainEqual({ kind: 'drag', thief: 'muscle', at: { x: 5, y: 4 }, path: ['S', 'S'] });
+    expect(drags).toContainEqual({ kind: 'drag', thief: 'muscle', at: { x: 5, y: 4 }, path: ['E'] });
+    expect(drags.some((a) => a.path!.join('') === 'N')).toBe(false);
+  });
+
+  it('cannot double back onto the body, which has followed into the tile the Muscle left', () => {
+    let s = put(setup(['guard g1 N 5,4'], OPEN), 'muscle', 5, 5);
+    s = step(s, { kind: 'subdue', thief: 'muscle', at: { x: 5, y: 4 } }).state;
+    // South to 5,6 pulls the body to 5,5; north again would be onto it.
+    expect(check(s, { kind: 'drag', thief: 'muscle', at: { x: 5, y: 4 }, path: ['S', 'N'] })).toMatch(/onto the body/);
+    expect(check(s, { kind: 'drag', thief: 'muscle', at: { x: 5, y: 4 }, path: ['S', 'E'] })).toBeNull();
+  });
+
   it('drags a body up to 2 tiles, the body following into the tile they left', () => {
     let s = put(setup(['guard g1 N 5,4'], OPEN), 'muscle', 5, 5);
     s = step(s, { kind: 'subdue', thief: 'muscle', at: { x: 5, y: 4 } }).state;
@@ -318,6 +335,66 @@ describe('Muscle: subdue and drag (section 4)', () => {
         { x: 5, y: 6 },
       ],
     });
+  });
+});
+
+/** A van on a street, with room for a guard to walk round it. */
+const STREET = ['===========', '=VVV=======', '===========', '#####T#####'];
+
+describe('the van (3.1)', () => {
+  it('lets thieves share a van tile, and nowhere else', () => {
+    const s = setup([], STREET);
+    expect(s.crew.map((t) => t.pos)).toEqual([
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+    ]);
+    expect(check(s, move('muscle', 'E'))).toBeNull();
+    expect(moveOptions(s, 'muscle').map((o) => o.to)).toContainEqual({ x: 2, y: 1 });
+    const out = put(put(setup([], STREET), 'muscle', 5, 2), 'safecracker', 6, 2);
+    expect(check(out, move('muscle', 'E'))).toMatch(/another thief/);
+  });
+
+  it('takes in the holder who wins mid-move on a van tile another thief stands on (#26)', () => {
+    const yard = ['=VVV====', ',,,,,,,,', ',,,,,,T,'];
+    let s = put(setup([], yard), 'safecracker', 5, 2);
+    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: { x: 6, y: 2 } }, { kind: 'take', thief: 'safecracker' }, end]).state;
+    put(put(s, 'safecracker', 4, 1), 'muscle', 3, 0);
+    // Onto the street at 4,0, then the van at 3,0, where the Muscle waits.
+    const r = step(s, move('safecracker', 'NWW'));
+    expect(r.state.status).toBe('won');
+    expect(r.state.crew.map((t) => t.pos)).toEqual([
+      { x: 3, y: 0 },
+      { x: 3, y: 0 },
+    ]);
+  });
+
+  it('blocks sight like a wall, so nobody in it or behind it is seen', () => {
+    const s = setup(['guard g1 E 0,1'], STREET);
+    for (const x of [1, 2, 3, 4, 5]) expect(watched(s, { x, y: 1 })).toBe(false);
+    expect(watched(s, { x: 1, y: 2 })).toBe(true);
+    expect(opaque(s, { x: 2, y: 1 })).toBe(true);
+  });
+
+  it('keeps guards off its tiles: they walk round it, and no route may stop on it', () => {
+    const s = setup(['guard g1 E 0,1 6,1'], STREET);
+    const path = pathTo(s, { type: 'guard', id: 'g1' }, { x: 0, y: 1 }, { x: 6, y: 1 })!;
+    expect(path).toHaveLength(8);
+    let p = { x: 0, y: 1 };
+    for (const d of path) {
+      p = { x: p.x + (d === 'E' ? 1 : d === 'W' ? -1 : 0), y: p.y + (d === 'S' ? 1 : d === 'N' ? -1 : 0) };
+      expect(p.y === 1 && p.x >= 1 && p.x <= 3).toBe(false);
+    }
+    expect(() => setup(['guard g1 E 2,1'], STREET)).toThrow(/not walkable/);
+  });
+
+  it('takes no bodies: the Muscle cannot drag a guard into it', () => {
+    let s = put(setup(['guard g1 N 3,2'], STREET), 'muscle', 3, 1);
+    s = step(s, { kind: 'subdue', thief: 'muscle', at: { x: 3, y: 2 } }).state;
+    expect(check(s, { kind: 'drag', thief: 'muscle', at: { x: 3, y: 2 }, path: ['W', 'S'] })).toMatch(/into the van/);
+    // Leaving the van pulls the body onto the van tile the Muscle leaves, so that is refused too.
+    expect(check(s, { kind: 'drag', thief: 'muscle', at: { x: 3, y: 2 }, path: ['N'] })).toMatch(/into the van/);
+    put(s, 'muscle', 4, 2);
+    expect(check(s, { kind: 'drag', thief: 'muscle', at: { x: 3, y: 2 }, path: ['E'] })).toBeNull();
   });
 });
 

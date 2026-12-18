@@ -26,7 +26,7 @@ register({
       const route = points.map(parsePoint);
       for (const p of route) {
         const t = draft.map.terrain[p.y * draft.map.width + p.x];
-        if (t === undefined || t === 'wall' || t === 'hedge') throw new Error(`guard ${id}: waypoint ${p.x},${p.y} is not walkable`);
+        if (t === undefined || t === 'wall' || t === 'hedge' || t === 'van') throw new Error(`guard ${id}: waypoint ${p.x},${p.y} is not walkable`);
       }
       draft.guards.push({
         id,

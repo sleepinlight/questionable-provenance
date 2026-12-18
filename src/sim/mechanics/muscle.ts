@@ -2,11 +2,11 @@
 // forces a mechanical door (loud, and evidence), carries heavy loot at full
 // speed, and drags a subdued guard at move 2.
 
-import { add, adjacent, same } from '../grid.ts';
+import { add, adjacent, DIRS, same } from '../grid.ts';
 import { register } from '../registry.ts';
 import { ACTION_AP, DRAG_MOVE, MOVE, NOISE } from '../tuning.ts';
-import type { Guard, Point, State, Thief, ThiefKind } from '../types.ts';
-import { allWatches, canEnter, fixtureOf, guardAt } from '../world.ts';
+import type { Dir, Guard, Point, State, Thief, ThiefKind } from '../types.ts';
+import { allWatches, canEnter, fixtureOf, guardAt, passable, sharesTile } from '../world.ts';
 import { lockedDoorNextTo, lockedDoorOptions } from './door.ts';
 
 declare module '../types.ts' {
@@ -19,6 +19,17 @@ declare module '../types.ts' {
 
 function sees(state: State, guard: Guard, thief: Thief): boolean {
   return allWatches(state).some((w) => w.by === guard.id && w.tiles.some((p) => same(p, thief.pos)));
+}
+
+/** Every direction sequence of 1 to n steps. */
+function dragPaths(n: number): Dir[][] {
+  let layer: Dir[][] = [[]];
+  const out: Dir[][] = [];
+  for (let i = 0; i < n; i++) {
+    layer = layer.flatMap((path) => DIRS.map((d) => [...path, d]));
+    out.push(...layer);
+  }
+  return out;
 }
 
 function downedAt(state: State, at: Point | undefined): Guard | undefined {
@@ -82,13 +93,20 @@ register({
         const path = action.path ?? [];
         if (path.length === 0) return 'a drag needs a path';
         if (path.length > DRAG_MOVE) return `the Muscle drags at most ${DRAG_MOVE}`;
+        // The body follows into each tile the Muscle leaves, so check each step
+        // against where the body is then, not where it started.
         let p = thief.pos;
+        let body = g.pos;
         for (const d of path) {
-          p = add(p, d);
-          if (same(p, g.pos)) return 'cannot walk onto the body being dragged';
-          if (!canEnter(state, p, { type: 'thief', kind: thief.kind })) return `cannot enter ${p.x},${p.y}`;
+          const to = add(p, d);
+          if (same(to, body)) return 'cannot walk onto the body being dragged';
+          if (!canEnter(state, to, { type: 'thief', kind: thief.kind })) return `cannot enter ${to.x},${to.y}`;
+          // Guards stay off the van (3.1), subdued ones included.
+          if (!passable(state, p, { type: 'guard', id: g.id })) return 'cannot drag a body into the van';
+          body = p;
+          p = to;
         }
-        if (state.crew.some((t) => t !== thief && same(t.pos, p))) return 'a move cannot end on another thief';
+        if (!sharesTile(state, p) && state.crew.some((t) => t !== thief && same(t.pos, p))) return 'a move cannot end on another thief';
         return null;
       },
       apply(ctx, action, thief) {
@@ -101,7 +119,12 @@ register({
         });
         if (body.length > 0) ctx.emit({ type: 'dragged', thief: thief.kind, guard: g.id, from, path: body });
       },
-      options: () => [],
+      // Every path of 1 to DRAG_MOVE steps for every body next to the Muscle;
+      // legalActions() keeps those check() accepts.
+      options: (state, thief) =>
+        state.guards
+          .filter((g) => g.subdued && adjacent(g.pos, thief.pos))
+          .flatMap((g) => dragPaths(DRAG_MOVE).map((path) => ({ kind: 'drag', thief: thief.kind, at: { ...g.pos }, path }))),
     },
   ],
 });

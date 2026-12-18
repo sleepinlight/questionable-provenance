@@ -1,8 +1,8 @@
 // The random bot and the fuzz (SPEC.md section 10): random legal play with
 // every invariant in invariants.ts checked after every step.
 
-import { DIRS, add, check, decodeReplay, encodeReplay, inBounds, legalActions, newState, passable, same, step, walk } from '../sim/index.ts';
-import type { Action, Dir, Museum, Point, State, ThiefKind } from '../sim/index.ts';
+import { DIRS, add, decodeReplay, encodeReplay, inBounds, legalActions, newState, passable, same, step, walk } from '../sim/index.ts';
+import type { Action, Museum, Point, State, ThiefKind } from '../sim/index.ts';
 import { checkOffered, checkStep, stateHash, type Violation } from './invariants.ts';
 import { replayState } from './replay.ts';
 
@@ -16,34 +16,6 @@ export function makeRandom(seed: number): () => number {
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-/**
- * Drags the core does not offer yet: muscle.ts's drag.options returns [], so
- * legalActions() never lists one. The bot builds every drag path up to two
- * steps and keeps those check() accepts, so the fuzz still covers dragging.
- */
-function dragCandidates(state: State): Action[] {
-  const out: Action[] = [];
-  for (const thief of state.crew) {
-    for (const g of state.guards) {
-      if (!g.subdued) continue;
-      for (const a of DIRS) {
-        for (const path of [[a], ...DIRS.map((b) => [a, b])] as Dir[][]) {
-          const action: Action = { kind: 'drag', thief: thief.kind, at: { ...g.pos }, path };
-          if (check(state, action) === null) out.push(action);
-        }
-      }
-    }
-  }
-  return out;
-}
-
-/** Every action the random bot may pick: legalActions() plus the drags it misses. */
-export function randomCandidates(state: State): Action[] {
-  const legal = legalActions(state);
-  const have = new Set(legal.map((a) => JSON.stringify(a)));
-  return [...legal, ...dragCandidates(state).filter((a) => !have.has(JSON.stringify(a)))];
 }
 
 /** Chance the random bot ends the turn, and chance it knocks, while it has other actions. */
@@ -142,7 +114,7 @@ export function fuzzHeist(museum: Museum, crew: ThiefKind[], seed: number, maxTu
   const actions: Action[] = [];
   const replay = () => encodeReplay({ seed: id, crew, actions });
   while (state.status === 'playing' && state.turn <= maxTurns) {
-    const action = pickRandom(state, randomCandidates(state), random);
+    const action = pickRandom(state, legalActions(state), random);
     actions.push(action);
     const offered = checkOffered(state, action);
     if (offered.length > 0) return { state, actions, violations: offered, replay: replay() };

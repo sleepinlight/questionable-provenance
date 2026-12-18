@@ -5,16 +5,23 @@
 
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
 import { thiefDef, type Dir, type Fixture, type PlayerView, type Point, type SimEvent } from '../sim/index.ts';
-import { ink, PALETTE, thiefColour } from '../ui/palette.ts';
+import { ink, MOTION, PALETTE, thiefColour, walkMs, walkProgress } from '../ui/palette.ts';
 
 const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
-/** Milliseconds per tile walked and per quarter turn. */
-const STEP_MS = 150;
-const TURN_MS = 110;
+/** Milliseconds for a guard turning in place. Walks follow MOTION in src/ui/palette.ts. */
+const TURN_MS = MOTION.turnMs;
 const RING_MS = 700;
 const FLASH_MS = 600;
 /** Pointer travel in pixels before a press becomes a pan. */
 const DRAG_PX = 5;
+/**
+ * Screen the heist screen's panels cover: the top bar, the side panel on
+ * the right, and the crew bar with the info card along the bottom
+ * (--dock in src/ui/heist.css, plus margins).
+ */
+const TOP_PX = 56;
+const SIDE_PX = 310;
+const DOCK_PX = 254;
 
 const ANGLE: Record<Dir, number> = { N: -Math.PI / 2, E: 0, S: Math.PI / 2, W: Math.PI };
 
@@ -125,12 +132,15 @@ class FlatView implements BoardView {
   }
 
   focus(tile: Point): void {
-    const { width, height } = this.size();
+    const { left, top, right, bottom } = this.clear();
     const c = this.tileCenter(tile, false);
-    const margin = Math.min(width, height) * 0.15;
-    if (c.x >= margin && c.x <= width - margin && c.y >= margin && c.y <= height - margin) return;
-    this.cam.ox += width / 2 - c.x;
-    this.cam.oy += height / 2 - c.y;
+    const margin = Math.min(right - left, bottom - top) * 0.15;
+    // Pan only as far as it takes to bring the tile inside the margin, so the rest of the map stays put.
+    const dx = Math.max(left + margin - c.x, Math.min(0, right - margin - c.x));
+    const dy = Math.max(top + margin - c.y, Math.min(0, bottom - margin - c.y));
+    if (dx === 0 && dy === 0) return;
+    this.cam.ox += dx;
+    this.cam.oy += dy;
     this.auto = false;
     this.draw();
   }
@@ -165,17 +175,23 @@ class FlatView implements BoardView {
     return { width: r.width, height: r.height };
   }
 
-  /** Fit the whole map in the container, leaving room for the interface around it. */
+  /** The part of the board the heist screen's panels leave uncovered, in CSS pixels. */
+  private clear(): { left: number; top: number; right: number; bottom: number } {
+    const { width, height } = this.size();
+    return { left: 0, top: TOP_PX, right: width - SIDE_PX, bottom: height - DOCK_PX };
+  }
+
+  /** Fit the whole map in the uncovered part of the board. */
   private fit(): void {
     if (!this.view) return;
     const { width, height } = this.size();
     if (width === 0 || height === 0) return;
     const { map } = this.view;
-    // Leave room for the side panel (right), the top bar and the crew bar.
-    const ts = Math.floor(Math.min((width - 340) / map.width, (height - 170) / map.height));
+    const { left, top, right, bottom } = this.clear();
+    const ts = Math.floor(Math.min((right - left - 30) / map.width, (bottom - top - 20) / map.height));
     this.cam.ts = Math.max(12, Math.min(48, ts));
-    this.cam.ox = Math.round((width - 310 - map.width * this.cam.ts) / 2);
-    this.cam.oy = Math.round(60 + (height - 150 - map.height * this.cam.ts) / 2);
+    this.cam.ox = Math.round(left + (right - left - map.width * this.cam.ts) / 2);
+    this.cam.oy = Math.round(top + (bottom - top - map.height * this.cam.ts) / 2);
     this.fitted = true;
   }
 
@@ -338,7 +354,7 @@ function schedule(events: readonly SimEvent[], poses: Map<string, Pose>): { twee
         if (!poses.has(actor)) break;
         const start = laneStart(actor);
         tweens.push({ kind: 'walk', actor, start, path: e.path, from: e.from, facing: e.type === 'guardMoved' });
-        lanes.set(actor, start + e.path.length * STEP_MS);
+        lanes.set(actor, start + walkMs(e.path.length));
         break;
       }
       case 'guardTurned': {
@@ -381,7 +397,7 @@ function schedule(events: readonly SimEvent[], poses: Map<string, Pose>): { twee
     }
   }
   const ends = tweens.map((t) =>
-    t.kind === 'walk' ? t.start + t.path.length * STEP_MS : t.kind === 'turn' ? t.start + TURN_MS : t.start + (t.kind === 'ring' ? RING_MS : FLASH_MS),
+    t.kind === 'walk' ? t.start + walkMs(t.path.length) : t.kind === 'turn' ? t.start + TURN_MS : t.start + (t.kind === 'ring' ? RING_MS : FLASH_MS),
   );
   return { tweens, end: Math.max(0, ...ends) };
 }
@@ -399,16 +415,26 @@ function posesAt(base: Map<string, Pose>, tweens: Tween[], now: number): Map<str
       pose.angle = k >= 1 ? t.to : lerpAngle(pose.angle, t.to, k);
       continue;
     }
-    const u = Math.min(t.path.length, (now - t.start) / STEP_MS);
-    const i = Math.floor(u);
+    const n = t.path.length;
+    const u = walkProgress(now - t.start, n);
+    const i = Math.min(Math.floor(u), n - 1);
     const a = i === 0 ? t.from : (t.path[i - 1] as Point);
-    const b = t.path[Math.min(i, t.path.length - 1)] as Point;
+    const b = t.path[i] as Point;
     const k = u - i;
     pose.x = a.x + (b.x - a.x) * k;
     pose.y = a.y + (b.y - a.y) * k;
-    if (t.facing && (b.x !== a.x || b.y !== a.y)) pose.angle = Math.atan2(b.y - a.y, b.x - a.x);
+    if (t.facing) {
+      // Turn toward each tile's heading over turnMs at a corner, not in one snap.
+      const before = i === 0 ? pose.angle : headingOf(i === 1 ? t.from : (t.path[i - 2] as Point), a);
+      const into = Math.min(1, (k * MOTION.stepMs) / MOTION.turnMs);
+      pose.angle = lerpAngle(before, headingOf(a, b), into);
+    }
   }
   return out;
+}
+
+function headingOf(a: Point, b: Point): number {
+  return Math.atan2(b.y - a.y, b.x - a.x);
 }
 
 function lerpAngle(a: number, b: number, k: number): number {
@@ -460,18 +486,13 @@ function drawTerrain(g: CanvasRenderingContext2D, view: PlayerView, ts: number):
       } else if (t === 'ground') {
         g.fillStyle = ink(0.12);
         g.fillRect(px + ts * 0.48, py + ts * 0.48, ts * 0.06, ts * 0.06);
-      } else if (t === 'hedge') {
-        g.strokeStyle = ink(0.45);
-        g.lineWidth = 1;
-        g.beginPath();
-        g.arc(px + ts / 2, py + ts / 2, ts * 0.36, 0, Math.PI * 2);
-        g.stroke();
       } else if (t === 'van') {
         g.fillStyle = '#0b1830';
         g.fillRect(px, py, ts, ts);
       }
     }
   }
+  drawHedges(g, view, ts);
   // Walls: a pale poché with off-white outlines, the strongest linework on the sheet.
   const wall = (x: number, y: number) =>
     x < 0 || y < 0 || x >= map.width || y >= map.height || map.terrain[y * map.width + x] === 'wall';
@@ -506,11 +527,73 @@ function drawTerrain(g: CanvasRenderingContext2D, view: PlayerView, ts: number):
   }
 }
 
-function drawFixture(g: CanvasRenderingContext2D, f: Fixture, _view: PlayerView, ts: number, occupied: boolean): void {
+/** Lobes of foliage in each hedge tile, as fractions of a tile: x, y, radius. */
+const LEAVES = [
+  [0.28, 0.42, 0.3],
+  [0.72, 0.4, 0.3],
+  [0.5, 0.66, 0.32],
+  [0.5, 0.3, 0.24],
+] as const;
+
+/**
+ * Hedges are cover (sight stops at them), so they are drawn solid: one
+ * clump of foliage per run of hedge tiles, with an ink outline round the
+ * whole clump, and a margin note under it.
+ */
+function drawHedges(g: CanvasRenderingContext2D, view: PlayerView, ts: number): void {
+  const { map } = view;
+  const tiles = map.terrain.flatMap((t, i) => (t === 'hedge' ? [{ x: i % map.width, y: Math.floor(i / map.width) }] : []));
+  if (tiles.length === 0) return;
+  const lobes = (grow: number) => {
+    g.beginPath();
+    for (const p of tiles) {
+      for (const [lx, ly, r] of LEAVES) {
+        const cx = (p.x + lx) * ts;
+        const cy = (p.y + ly) * ts;
+        g.moveTo(cx + r * ts + grow, cy);
+        g.arc(cx, cy, r * ts + grow, 0, Math.PI * 2);
+      }
+    }
+  };
+  // The outline is the clump grown by a line's width, then the clump on top.
+  g.fillStyle = ink(0.75);
+  lobes(1.5);
+  g.fill();
+  g.fillStyle = PALETTE.hedge;
+  lobes(0);
+  g.fill();
+  // Leaf ticks so it reads as planting, not a blob.
+  g.strokeStyle = ink(0.35);
+  g.lineWidth = 1;
+  g.beginPath();
+  for (const p of tiles) {
+    for (const [lx, ly] of [[0.3, 0.38], [0.66, 0.5], [0.46, 0.68]] as const) {
+      const cx = (p.x + lx) * ts;
+      const cy = (p.y + ly) * ts;
+      g.moveTo(cx - ts * 0.08, cy + ts * 0.04);
+      g.quadraticCurveTo(cx, cy - ts * 0.06, cx + ts * 0.08, cy + ts * 0.04);
+    }
+  }
+  g.stroke();
+  // One note under each run of hedge in a row.
+  const at = new Set(tiles.map((p) => `${p.x},${p.y}`));
+  for (const p of tiles) {
+    if (at.has(`${p.x - 1},${p.y}`)) continue;
+    let end = p.x;
+    while (at.has(`${end + 1},${p.y}`)) end++;
+    label(g, 'HEDGE · COVER', ((p.x + end + 1) / 2) * ts, (p.y + 1) * ts + 2, ts, ink(0.6), 'center', 'top');
+  }
+}
+
+function drawFixture(g: CanvasRenderingContext2D, f: Fixture, view: PlayerView, ts: number, occupied: boolean): void {
   const px = f.pos.x * ts;
   const py = f.pos.y * ts;
   if (f.kind === 'door') {
-    // Doors sit in a wall line; draw the leaf across the gap.
+    // Doors sit in a wall line; draw the leaf along it, across the gap. A
+    // door with wall above and below is in a vertical wall.
+    const { map } = view;
+    const wallAt = (x: number, y: number) => y >= 0 && y < map.height && map.terrain[y * map.width + x] === 'wall';
+    const vertical = wallAt(f.pos.x, f.pos.y - 1) && wallAt(f.pos.x, f.pos.y + 1);
     g.fillStyle = PALETTE.seen;
     g.fillRect(px, py, ts, ts);
     if (occupied) {
@@ -522,7 +605,8 @@ function drawFixture(g: CanvasRenderingContext2D, f: Fixture, _view: PlayerView,
       return;
     }
     g.fillStyle = f.forced ? PALETTE.note : ink(0.9);
-    g.fillRect(px + 2, py + ts * 0.38, ts - 4, ts * 0.24);
+    if (vertical) g.fillRect(px + ts * 0.38, py + 2, ts * 0.24, ts - 4);
+    else g.fillRect(px + 2, py + ts * 0.38, ts - 4, ts * 0.24);
     if (f.locked) {
       // A padlock: body and shackle.
       g.fillStyle = PALETTE.sheet;
@@ -534,11 +618,17 @@ function drawFixture(g: CanvasRenderingContext2D, f: Fixture, _view: PlayerView,
       g.stroke();
     }
     if (f.forced) {
+      // A crack across the leaf.
       g.strokeStyle = PALETTE.sheet;
       g.lineWidth = 2;
       g.beginPath();
-      g.moveTo(px + ts * 0.45, py + ts * 0.34);
-      g.lineTo(px + ts * 0.55, py + ts * 0.66);
+      if (vertical) {
+        g.moveTo(px + ts * 0.34, py + ts * 0.45);
+        g.lineTo(px + ts * 0.66, py + ts * 0.55);
+      } else {
+        g.moveTo(px + ts * 0.45, py + ts * 0.34);
+        g.lineTo(px + ts * 0.55, py + ts * 0.66);
+      }
       g.stroke();
     }
     return;
@@ -581,11 +671,40 @@ function drawRoomNames(g: CanvasRenderingContext2D, view: PlayerView, ts: number
       rows.set(y, (rows.get(y) ?? 0) + 1);
     });
     if (n === 0) continue;
-    // The first full row, so a doorway that counts as part of the room does not pull the name into the wall.
-    const top = Math.min(...[...rows].filter(([, count]) => count > 1).map(([y]) => y));
     const text = surveyed.has(room.id) ? room.name.toUpperCase() : `${room.name.toUpperCase()} · NOT SURVEYED`;
-    label(g, text, (sx / n + 0.5) * ts, top * ts + 3, ts, ink(0.55), 'center', 'top');
+    const at = namePlace(view, room.id, [...rows].filter(([, count]) => count > 1).map(([y]) => y).sort((a, b) => a - b), text, ts, g);
+    label(g, text, at?.x ?? (sx / n + 0.5) * ts, (at?.y ?? Math.min(...rows.keys())) * ts + 3, ts, ink(0.55), 'center', 'top');
   }
+}
+
+/**
+ * Where a room's name fits: the first full row from the top with a run of
+ * clear tiles as wide as the name, centred on that run. Clear means no
+ * fixture, no target and not the target's label below it, so the name never
+ * covers what the player has to find. Null when no row has room; the caller
+ * then centres it on the top row as before.
+ */
+function namePlace(view: PlayerView, room: number, rows: number[], text: string, ts: number, g: CanvasRenderingContext2D): { x: number; y: number } | null {
+  const { map } = view;
+  const busy = new Set(view.fixtures.map((f) => `${f.pos.x},${f.pos.y}`));
+  const t = view.target.at;
+  if (t) busy.add(`${t.x},${t.y}`).add(`${t.x},${t.y + 1}`);
+  g.font = labelFont(ts);
+  const need = g.measureText(text).width + 6;
+  for (const y of rows) {
+    let start = -1;
+    let best: { x: number; w: number } | null = null;
+    for (let x = 0; x <= map.width; x++) {
+      const free = x < map.width && map.roomOf[y * map.width + x] === room && !busy.has(`${x},${y}`);
+      if (free && start < 0) start = x;
+      if (!free && start >= 0) {
+        if (!best || x - start > best.w) best = { x: start, w: x - start };
+        start = -1;
+      }
+    }
+    if (best && best.w * ts >= need) return { x: (best.x + best.w / 2) * ts, y };
+  }
+  return null;
 }
 
 function drawTarget(g: CanvasRenderingContext2D, view: PlayerView, ts: number): void {
@@ -881,9 +1000,13 @@ function label(
   align: CanvasTextAlign,
   baseline: CanvasTextBaseline,
 ): void {
-  g.font = `600 ${Math.max(9, Math.round(ts * 0.3))}px ${MONO}`;
+  g.font = labelFont(ts);
   g.fillStyle = colour;
   g.textAlign = align;
   g.textBaseline = baseline;
   g.fillText(text, x, y);
+}
+
+function labelFont(ts: number): string {
+  return `600 ${Math.max(9, Math.round(ts * 0.3))}px ${MONO}`;
 }

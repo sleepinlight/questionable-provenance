@@ -6,9 +6,10 @@
 // alarm red, guard slate and each thief's colour) come from src/ui/palette.ts
 // and are not repeated here.
 
-import { PALETTE, thiefColour } from '../ui/palette.ts';
+import { MOTION, PALETTE, thiefColour } from '../ui/palette.ts';
 
 export { thiefColour };
+export { MOTION, walkMs, walkProgress } from '../ui/palette.ts';
 
 /** Colours shared with the interface and the flat view. */
 export const SHARED = {
@@ -272,8 +273,8 @@ export const CAMERA = {
 
 /** Animation timings in seconds. */
 export const TIMING = {
-  /** One tile of a walk. */
-  step: 0.16,
+  /** One beat at walking pace: a guard turning in place, a knock, a lock giving. Walks follow MOTION. */
+  step: MOTION.stepMs / 1000,
   /** Pause between player actions in a played list. */
   gap: 0.05,
   /** A room's walls rising from the sheet. */
