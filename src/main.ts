@@ -1,6 +1,5 @@
-import { createFlatView } from './render2d/index.ts';
 import { SHEET_NAVY } from './look/index.ts';
-import { startHeist } from './ui/index.ts';
+import type { CreateBoardView } from './board-view.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#sheet');
 if (!canvas) throw new Error('missing #sheet canvas');
@@ -19,35 +18,66 @@ function paint(): void {
 paint();
 window.addEventListener('resize', paint);
 
-const params = new URLSearchParams(location.search);
+/** Takes down the screen on show. */
+let close: (() => void) | null = null;
+/** Counts screens shown, so a slow lazy load for an old screen does not show. */
+let shown = 0;
 
-// The collection wall opens at ?collection until the title screen (#11) links it.
-if (params.has('collection')) {
-  void import('./art/wall.ts').then(({ showCollectionWall }) =>
-    showCollectionWall(document.body.appendChild(document.createElement('div')), localStorage),
-  );
-} else if (params.has('crew-sheet')) {
-  // The six thieves' portraits and info cards, for review until the crew-pick screen (#11) shows them.
-  document.querySelector('h1')?.remove();
-  void import('./crew/sheet.ts').then(({ showCrewSheet }) => showCrewSheet(document.body.appendChild(document.createElement('div'))));
-} else if (params.has('seed') && !params.has('crew') && !params.has('replay')) {
-  // A museum with no crew yet: pick one (#66), then reload with ?crew=.
-  document.querySelector('h1')?.remove();
-  void import('./ui/picker.ts').then(({ showCrewPicker }) =>
-    showCrewPicker(document.body.appendChild(document.createElement('div')), { params, go: (next) => location.assign(`?${next}`) }),
-  );
-} else if (params.has('crew') || params.has('replay')) {
-  // The heist screen plays in the three.js view, loaded on its own chunk;
-  // ?view=2d forces the flat one (SPEC.md 9).
-  document.querySelector('h1')?.remove();
-  const root = document.body.appendChild(document.createElement('div'));
-  if (params.get('view') === '2d') startHeist(root, { params, createView: createFlatView });
-  else void import('./render3d/index.ts').then(({ createBoardView }) => startHeist(root, { params, createView: createBoardView }));
-} else {
-  // Until the title screen (#11) exists, link the one playable museum.
-  const play = document.createElement('a');
-  play.className = 'title-play';
-  play.href = '?seed=museum-1';
-  play.textContent = 'Case the Halloran Annexe';
-  document.body.append(play);
+/** Open the screen for these parameters in this page: the old one is taken down first. */
+const go = (next: URLSearchParams) => {
+  history.pushState(null, '', `?${next.toString().replace(/%7E/g, '~')}`);
+  show(next);
+};
+window.addEventListener('popstate', () => show(new URLSearchParams(location.search)));
+
+/** The board view: the three.js one by default, the flat one at ?view=2d (SPEC.md 9). Each loads on its own chunk. */
+function boardView(params: URLSearchParams): Promise<CreateBoardView> {
+  return params.get('view') === '2d'
+    ? import('./render2d/index.ts').then((m) => m.createFlatView)
+    : import('./render3d/index.ts').then((m) => m.createBoardView);
 }
+
+// Screens (SPEC.md section 7): ?collection the wall, ?crew-sheet the six
+// cards for review, ?seed alone case the joint, ?seed with ?crew or ?replay
+// the heist (which shows the debrief when it ends), nothing the title.
+function show(params: URLSearchParams): void {
+  close?.();
+  close = null;
+  const id = ++shown;
+  const root = document.body.appendChild(document.createElement('div'));
+  const mount = (open: () => () => void) => {
+    if (id === shown) close = open();
+    else root.remove();
+  };
+  document.querySelector('h1')!.hidden = params.size > 0;
+  if (params.has('collection')) {
+    void import('./art/wall.ts').then(({ showCollectionWall }) =>
+      mount(() => (showCollectionWall(root, localStorage), () => root.remove())),
+    );
+  } else if (params.has('crew-sheet')) {
+    void import('./crew/sheet.ts').then(({ showCrewSheet }) => mount(() => (showCrewSheet(root), () => root.remove())));
+  } else if (params.has('crew') || params.has('replay')) {
+    void Promise.all([import('./ui/heist.ts'), boardView(params)]).then(([{ startHeist }, createView]) =>
+      mount(() => {
+        const stop = startHeist(root, { params, createView });
+        return () => (stop(), root.remove());
+      }),
+    );
+  } else if (params.has('seed')) {
+    void Promise.all([import('./ui/case.ts'), boardView(params)]).then(([{ showCaseTheJoint }, createView]) =>
+      mount(() => {
+        const stop = showCaseTheJoint(root, { params, createView, go });
+        return () => (stop(), root.remove());
+      }),
+    );
+  } else {
+    void import('./ui/title.ts').then(({ showTitle }) =>
+      mount(() => {
+        const stop = showTitle(root, { go });
+        return () => (stop(), root.remove());
+      }),
+    );
+  }
+}
+
+show(new URLSearchParams(location.search));

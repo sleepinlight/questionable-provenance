@@ -1,0 +1,42 @@
+// Seeds (SPEC.md 6.3): the daily heist, random museums and the hand-made
+// tutorials, and which museum a seed plays. Until the generator (#10) lands,
+// every seed that is not a hand-made id plays a hand-made museum chosen from
+// the seed, and the size and difficulty in a random seed are carried but not
+// used yet. #10 replaces museumFor with the generator call.
+
+import { handMadeIds, handMadeMuseum, hashValue, type Museum } from '../sim/index.ts';
+
+/** Museum sizes and difficulties the title screen offers for a random museum (issue #11, 18 December). */
+export const SIZES = ['quick', 'afternoon', 'game night'] as const;
+export const DIFFICULTIES = ['easy', 'normal', 'hard'] as const;
+
+/** The first daily heist, number 1. */
+const FIRST_DAY = Date.UTC(2026, 11, 18);
+const DAY_MS = 86_400_000;
+
+/** Today's daily seed, from the UTC date: the same museum for everyone. */
+export function dailySeed(now = new Date()): string {
+  return `daily-${now.toISOString().slice(0, 10)}`;
+}
+
+/** The daily heist's number for the share line, or null for a seed that is not a daily one. */
+export function dailyNumber(seed: string): number | null {
+  const m = /^daily-(\d{4})-(\d{2})-(\d{2})$/.exec(seed);
+  if (!m) return null;
+  return Math.round((Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - FIRST_DAY) / DAY_MS) + 1;
+}
+
+/** A new random seed with the chosen size and difficulty, such as "quick-normal-k3x9qa". */
+export function randomSeed(size: string, difficulty: string, random = Math.random): string {
+  const tag = Array.from({ length: 6 }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(random() * 32)]).join('');
+  return `${size.replace(/\s+/g, '')}-${difficulty}-${tag}`;
+}
+
+/** The museum a seed plays, or null if the seed cannot be read. */
+export function museumFor(seed: string): Museum | null {
+  if (!/^[a-z0-9-]+$/i.test(seed)) return null;
+  if (handMadeIds.includes(seed)) return handMadeMuseum(seed);
+  if (handMadeIds.length === 0) return null;
+  const pick = parseInt(hashValue(seed), 16) % handMadeIds.length;
+  return handMadeMuseum(handMadeIds[pick]!);
+}
