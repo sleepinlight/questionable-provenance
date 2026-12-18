@@ -5,10 +5,10 @@
 
 import { add, manhattan, same } from '../grid.ts';
 import { moveOptions } from '../preview.ts';
-import { fixtureDef, register, thiefDef } from '../registry.ts';
+import { register, thiefDef } from '../registry.ts';
 import { ACTION_AP, HAND_AP, NOISE } from '../tuning.ts';
 import type { Point, ThiefKind } from '../types.ts';
-import { canEnter, fixturesAt, moveRange, sharesTile, terrainAt } from '../world.ts';
+import { canEnter, moveRange, targetNextTo, terrainAt, tileTaken } from '../world.ts';
 
 declare module '../types.ts' {
   interface EventKinds {
@@ -37,7 +37,7 @@ register({
           if (!canEnter(state, p, { type: 'thief', kind: thief.kind })) return `cannot enter ${p.x},${p.y}`;
         }
         if (same(p, thief.pos)) return 'a move must end on another tile';
-        if (!sharesTile(state, p) && state.crew.some((t) => t !== thief && same(t.pos, p))) return 'a move cannot end on another thief';
+        if (tileTaken(state, p, thief.kind)) return 'a move cannot end on another thief';
         return null;
       },
       apply(ctx, action, thief) {
@@ -69,10 +69,8 @@ register({
       cost: ACTION_AP,
       skill: false,
       check(state, _action, thief) {
-        const at = state.target.at;
-        if (!at) return 'the target is already taken';
-        if (manhattan(at, thief.pos) > 1) return 'not next to the target';
-        if (fixturesAt(state, at).some((f) => fixtureDef(f.kind).sealsTarget?.(state, f))) return 'the target is sealed';
+        const blocked = targetNextTo(state, thief.pos);
+        if (blocked) return blocked;
         if (state.map.target.weight === 'heavy' && thiefDef(thief.kind).heavy === 'none') {
           return `${thiefDef(thief.kind).name} cannot carry heavy loot`;
         }

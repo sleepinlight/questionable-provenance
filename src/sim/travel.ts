@@ -16,7 +16,7 @@ import { add, DIRS, same } from './grid.ts';
 import { step } from './step.ts';
 import type { Action, Dir, Point, SimEvent, State, ThiefKind } from './types.ts';
 import { playerView, visibleWatched } from './view.ts';
-import { canEnter, crewMember, fixtureBlocksSight, inBounds, moveRange, sharesTile, tileIndex } from './world.ts';
+import { canEnter, crewMember, fixtureBlocksSight, inBounds, moveRange, tileIndex, tileTaken } from './world.ts';
 
 export interface TravelOrder {
   thief: ThiefKind;
@@ -115,7 +115,7 @@ export function travel(start: State, orders: TravelOrder[]): TravelResult {
         // As far as the move range goes, stopping short of another thief outside the van.
         let path = route.slice(0, moveRange(state, thief));
         const endAt = (n: number) => path.slice(0, n).reduce((p, d) => add(p, d), thief.pos);
-        while (path.length > 0 && !sharesTile(state, endAt(path.length)) && state.crew.some((t) => t !== thief && same(t.pos, endAt(path.length)))) {
+        while (path.length > 0 && tileTaken(state, endAt(path.length), thief.kind)) {
           path = path.slice(0, -1);
         }
         if (path.length === 0) return { ...result, stop: 'blocked' };

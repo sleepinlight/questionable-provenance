@@ -12,7 +12,7 @@ import { adjacent, same } from '../grid.ts';
 import { fixture, register, type ActionDef } from '../registry.ts';
 import { PEEK_AP } from '../tuning.ts';
 import type { Point, State } from '../types.ts';
-import { fixtureOf } from '../world.ts';
+import { fixtureOf, guardAt, thiefAt } from '../world.ts';
 
 declare module '../types.ts' {
   interface FixtureKinds {
@@ -32,7 +32,7 @@ declare module '../types.ts' {
 
 /** True while a thief or a guard who is up stands in the doorway. */
 export function doorOpen(state: State, at: Point): boolean {
-  return state.crew.some((t) => same(t.pos, at)) || state.guards.some((g) => !g.subdued && same(g.pos, at));
+  return thiefAt(state, at) !== undefined || guardAt(state, at) !== undefined;
 }
 
 /** Check shared by picking and forcing: a locked door next to the thief. */
