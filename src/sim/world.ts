@@ -1,7 +1,7 @@
 // Read-only questions about a state: what is where, who can enter a tile,
 // what blocks sight, and what is watched. Mechanics and the core both use these.
 
-import { add, cone, DIRS, same } from './grid.ts';
+import { add, cone, DIRS, manhattan, same } from './grid.ts';
 import { allMechanics, fixtureDef, thiefDef, type FixtureOf, type Mover, type Watch } from './registry.ts';
 import { HEAVY_CARRY_MOVE } from './tuning.ts';
 import type { Dir, Fixture, FixtureKind, Guard, MuseumMap, Point, State, Terrain, Thief, ThiefKind } from './types.ts';
@@ -90,6 +90,24 @@ export function canEnter(state: State, p: Point, mover: Mover): boolean {
 /** True if a thief may end a move on p while another thief stands there: only in the van (3.1). */
 export function sharesTile(state: State, p: Point): boolean {
   return terrainAt(state.map, p) === 'van';
+}
+
+/** True if a move by this thief may not end on p: another thief stands there, outside the van (3.1). */
+export function tileTaken(state: State, p: Point, kind: ThiefKind): boolean {
+  return !sharesTile(state, p) && state.crew.some((t) => t.kind !== kind && same(t.pos, p));
+}
+
+/**
+ * Why a thief standing at `from` cannot reach the target, or null: it must lie
+ * next to the thief and nothing may seal it. `opens` is a fixture kind the
+ * action opens itself, such as the case the Forger's swap opens.
+ */
+export function targetNextTo(state: State, from: Point, opens?: FixtureKind): string | null {
+  const at = state.target.at;
+  if (!at) return 'the target is already taken';
+  if (manhattan(at, from) > 1) return 'not next to the target';
+  if (fixturesAt(state, at).some((f) => f.kind !== opens && fixtureDef(f.kind).sealsTarget?.(state, f))) return 'the target is sealed';
+  return null;
 }
 
 /** Shortest path for a mover from a to b by static passability, or null. Ties break N, E, S, W. */

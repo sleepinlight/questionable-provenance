@@ -31,6 +31,8 @@ export function moveScale(move: number): string {
 }
 
 interface Tile {
+  /** Which tile this is: the action kind, or a planned skill's kind or label. */
+  key: string;
   icon: IconName;
   label: string;
   note: string;
@@ -46,12 +48,12 @@ interface Tile {
 }
 
 function fromChoice(c: ActionChoice): Tile {
-  return { icon: ACTION_ICONS[c.kind] ?? FALLBACK_ICON, label: c.label, note: c.note, cost: c.cost, perTurn: false, passive: false, noise: c.noise, why: c.why };
+  return { key: c.kind, icon: ACTION_ICONS[c.kind] ?? FALLBACK_ICON, label: c.label, note: c.note, cost: c.cost, perTurn: false, passive: false, noise: c.noise, why: c.why };
 }
 
 function fromPlanned(p: PlannedSkill, state: State | null): Tile {
   const why = !state || p.kind === null ? null : state.status !== 'playing' ? 'the heist is over.' : 'not in this build yet.';
-  return { icon: p.icon, label: p.label, note: p.note, cost: p.cost, perTurn: p.perTurn ?? false, passive: p.kind === null, noise: null, why };
+  return { key: p.kind ?? p.label, icon: p.icon, label: p.label, note: p.note, cost: p.cost, perTurn: p.perTurn ?? false, passive: p.kind === null, noise: null, why };
 }
 
 function tilesFor(kind: ThiefKind, state: State | null): { skills: Tile[]; anyone: Tile[] } {
@@ -77,7 +79,7 @@ function bars(on: number, of: number, className = 'bars'): string {
 function tileButton(t: Tile, pressed: boolean): string {
   const label = `${t.label}, ${costText(t)}${t.noise ? ', loud' : ''}${t.why ? ', not possible now' : ''}`;
   return (
-    `<button type="button" class="card-tile${t.why ? ' off' : ''}" data-act="${t.icon}" aria-pressed="${pressed}" aria-label="${label}">` +
+    `<button type="button" class="card-tile${t.why ? ' off' : ''}" data-act="${t.key}" aria-pressed="${pressed}" aria-label="${label}">` +
     (t.noise ? `<span class="card-loud">${WAVE}</span>` : '') +
     `<span class="card-cost">${'<i></i>'.repeat(t.cost)}${t.perTurn ? '<b>/T</b>' : ''}</span>` +
     `${icon(t.icon)}${t.label}</button>`
@@ -89,12 +91,12 @@ function tileButton(t: Tile, pressed: boolean): string {
  * for a card with no position (crew pick). act is the tile shown in the
  * detail strip; the thief's first skill when null or not on this card.
  */
-export function infoCard(kind: ThiefKind, state: State | null, act: IconName | null): string {
+export function infoCard(kind: ThiefKind, state: State | null, act: string | null): string {
   const who = CREW[kind];
   if (!who) return '';
   const { skills, anyone } = tilesFor(kind, state);
   const all = [...skills, ...anyone];
-  const shown = all.find((t) => t.icon === act) ?? all[0]!;
+  const shown = all.find((t) => t.key === act) ?? all[0]!;
   const thief = state?.crew.find((t) => t.kind === kind);
   const ap = thief ? thief.ap : AP_PER_TURN;
   const move = state && thief ? moveRange(state, thief) : baseMove(kind);
