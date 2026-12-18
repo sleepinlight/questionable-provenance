@@ -2,7 +2,7 @@
 // desk nobody stands on; the security room's terminal also shows every guard
 // (hacker.ts). A museum wires each terminal to devices with a header line. A
 // device is any fixture that carries the Held fields: camera.ts and
-// electronic-door.ts today, so a new device needs no edit here.
+// electronic-door.ts and laser.ts today, so a new device needs no edit here.
 //
 // Holding: the Hacker pays to hold a device through one security phase and
 // the next player phase. A device lets go at the start of the first security

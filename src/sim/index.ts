@@ -21,4 +21,5 @@ export { nightClock, policeCountdown, exits } from './alarm.ts';
 export { travel, travelRoute, type TravelOrder, type TravelResult, type TravelStop } from './travel.ts';
 export { DIRS, DELTA, add, same, walk, chebyshev } from './grid.ts';
 /** The rules numbers (SPEC.md sections 3 and 4), for callers outside src/sim. */
+export { laserCut, laserLive } from './mechanics/laser.ts';
 export * as tuning from './tuning.ts';
