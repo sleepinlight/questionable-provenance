@@ -97,3 +97,14 @@ test('thieves sharing a van tile stand apart, and clicks there take turns select
   await expect(page.locator('.crew-button[data-thief="muscle"]')).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: 'screenshots/heist-shared-van.png' });
 });
+
+test('a click on a van tile a teammate holds moves the selected thief there', async ({ page }) => {
+  // The Safecracker steps one tile east off the van, then is sent back onto the Muscle's tile.
+  await page.goto('/?replay=qp1~museum-1~MS~Smove.pE&view=2d');
+  await settled(page);
+  await page.keyboard.press('2');
+  await clickTile(page, START.M!);
+  await settled(page);
+  expect(await page.evaluate(() => window.heist!.replay())).toBe('qp1~museum-1~MS~Smove.pE_Smove.pWW');
+  await expect(page.locator('.crew-button[data-thief="safecracker"]')).toHaveAttribute('aria-pressed', 'true');
+});
