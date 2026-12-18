@@ -26,6 +26,10 @@ const EXPOSED_COST = 20;
 const ALARM_COST = 60;
 /** Score lost per arrested thief. */
 const ARREST_COST = 40;
+/** Extra distance a tile with night staff on it costs: they walk on, but not soon (#156). */
+const STAFF_COST = 12;
+/** Score lost for each night staff member the crew stops in their tracks next security phase (#156). */
+const BLOCKING_COST = 20;
 
 
 export interface SearchOptions {
@@ -78,16 +82,18 @@ function distanceField(state: State, goals: Point[], openLocks: boolean): Int32A
   const { map } = state;
   const field = new Int32Array(map.width * map.height).fill(1 << 20);
   const mover = { type: 'thief', kind: state.crew[0]!.kind } as const;
+  const staff = new Set(state.npcs.map((n) => n.pos.y * map.width + n.pos.x));
   const cost = (p: Point): number | null => {
-    if (passable(state, p, mover)) return 1;
+    if (passable(state, p, mover)) return staff.has(p.y * map.width + p.x) ? 1 + STAFF_COST : 1;
     const lockedDoor = state.fixtures.some((f) => f.kind === 'door' && f.locked && same(f.pos, p));
     return lockedDoor && openLocks && terrainAt(map, p) === 'floor' ? 1 + LOCKED_DOOR_COST : null;
   };
   // Small integer costs: a bucket queue.
   const buckets: Point[][] = [[]];
   for (const g of goals) {
-    field[g.y * map.width + g.x] = 0;
-    buckets[0]!.push(g);
+    const d = staff.has(g.y * map.width + g.x) ? STAFF_COST : 0;
+    field[g.y * map.width + g.x] = d;
+    (buckets[d] ??= []).push(g);
   }
   for (let d = 0; d < buckets.length; d++) {
     for (const p of buckets[d] ?? []) {
@@ -124,7 +130,8 @@ class Scorer {
 
   private field(state: State, to: 'van' | Point): Int32Array {
     const locked = state.fixtures.filter((f) => f.kind === 'door' && f.locked).map((f) => f.id).join();
-    const key = `${to === 'van' ? to : `${to.x},${to.y}`}|${locked}`;
+    const staff = state.npcs.map((n) => `${n.pos.x},${n.pos.y}`).join();
+    const key = `${to === 'van' ? to : `${to.x},${to.y}`}|${locked}|${staff}`;
     let f = this.cache.get(key);
     if (!f) {
       f = distanceField(state, to === 'van' ? this.vans : this.besideTarget(state, to), this.openLocks);
@@ -174,13 +181,32 @@ class Scorer {
     if (state.status === 'lost') return -Infinity;
     const watches = forecast(state);
     const exposed = state.crew.filter((t) => watches.some((w) => !concealedFrom(state, t, w.by) && w.tiles.some((p) => same(p, t.pos)))).length;
-    return -this.remaining(state) - EXPOSED_COST * exposed - this.trouble(state);
+    return -this.remaining(state) - EXPOSED_COST * exposed - BLOCKING_COST * blocking(state, this.goal(state)) - this.trouble(state);
   }
 
   /** What the alarm and arrests cost a state. */
   trouble(state: State): number {
     return (state.alarm ? ALARM_COST : 0) + ARREST_COST * state.arrested.length;
   }
+}
+
+/**
+ * Night staff that a thief stops next security phase while they stand in that
+ * thief's way to its goal: neither can pass, so it lasts until the thief backs
+ * off. A thief that stops staff from somewhere off its own way, such as
+ * holding a cleaner in a cupboard, is not counted.
+ */
+function blocking(state: State, goal: Int32Array): number {
+  if (state.npcs.length === 0) return 0;
+  const w = state.map.width;
+  const free = forecast({ ...state, crew: [] });
+  let n = 0;
+  for (const npc of state.npcs) {
+    const path = free.find((f) => f.by === npc.id)?.path ?? [];
+    const thief = path.map((p) => state.crew.find((t) => same(t.pos, p))).find((t) => t !== undefined);
+    if (thief && goal[npc.pos.y * w + npc.pos.x]! < goal[thief.pos.y * w + thief.pos.x]!) n += 1;
+  }
+  return n;
 }
 
 /**
@@ -234,7 +260,7 @@ function planTurn(start: Node, scorer: Scorer, o: Required<SearchOptions>, count
       const ended = step(node.state, END).state;
       counter.steps += 1;
       if (ended.status === 'won') return [{ state: ended, actions: [...node.actions, END], score: Infinity }];
-      if (ended.status !== 'lost') results.push({ state: ended, actions: [...node.actions, END], score: -scorer.remaining(ended) - scorer.trouble(ended) });
+      if (ended.status !== 'lost') results.push({ state: ended, actions: [...node.actions, END], score: -scorer.remaining(ended) - scorer.trouble(ended) - BLOCKING_COST * blocking(ended, scorer.goal(ended)) });
       for (const a of candidates(node.state, scorer, o.moves, node.from ?? 0, o.exclude)) {
         const s = step(node.state, a).state;
         counter.steps += 1;
