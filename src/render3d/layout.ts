@@ -12,8 +12,9 @@
 // near walls), so the model reads as a cutaway. layout.test.ts checks every
 // walkable tile against everything this file places.
 
-import type { MuseumMap, Point, Room, Terrain } from '../sim/index.ts';
-import { FIXTURE, PROPS, SIZE } from './theme.ts';
+import type { Joins } from '../look/index.ts';
+import type { Fixture, MuseumMap, Point, Room, Terrain } from '../sim/index.ts';
+import { FEATURE, FIXTURE, PROPS, SIZE } from './theme.ts';
 
 /** An axis-aligned box on the board: x and z in tiles (z is the map's y), y up. */
 export interface Box {
@@ -323,6 +324,46 @@ export function caseBoxes(at: Point): { body: Box; posts: Box[] } {
     body: { x0: cx - w, x1: cx + w, z0: cz - w, z1: cz + w, h: c.plinth + c.glass },
     posts: [post(-p, -p), post(p, -p), post(-p, p), post(p, p)],
   };
+}
+
+/**
+ * A tall room feature's height, by the cutaway rule: full height only when
+ * nothing walkable lies behind it from the camera, that is on its north, west
+ * and north-west neighbours. Walls and tiles under other known tall features
+ * are never stood on, so a column in a corner or a partition along a wall
+ * stands tall. A sculpture's plinth group stands as one piece, so its own
+ * tiles do not count. Otherwise it drops to a wall stub, and its model
+ * outlines the full height.
+ */
+export function featureHeight(map: MuseumMap, f: Extract<Fixture, { kind: 'tall' }>, known: readonly Fixture[]): number {
+  const { x, y } = f.pos;
+  const solid = (tx: number, ty: number) =>
+    known.some((o) => o.kind === 'tall' && o.pos.x === tx && o.pos.y === ty && !(f.look === 'sculpture' && o.look === 'sculpture'));
+  const open = (tx: number, ty: number) => walkable(map, tx, ty) && !solid(tx, ty);
+  return open(x - 1, y) || open(x, y - 1) || open(x - 1, y - 1) ? SIZE.wallStub : FEATURE.tall;
+}
+
+/**
+ * A room feature's body on its tile: out to the tile's edge on sides where it
+ * joins a neighbour of the same kind and look, so a partition line or a 2 by 2
+ * sculpture reads as one piece, and inset elsewhere.
+ */
+export function featureBody(at: Point, j: Joins, h: number): Box {
+  const i = FEATURE.inset;
+  return { x0: at.x + (j.w ? 0 : i), x1: at.x + 1 - (j.e ? 0 : i), z0: at.y + (j.n ? 0 : i), z1: at.y + 1 - (j.s ? 0 : i), h };
+}
+
+/** A rope barrier on a tile: a brass post in the middle and the rope to each joined edge. */
+export function ropeBoxes(at: Point, j: Joins): { post: Box; ropes: Box[] } {
+  const { post, postW, at: y, thick } = FEATURE.rope;
+  const cx = at.x + 0.5, cz = at.y + 0.5, p = postW / 2, r = thick / 2;
+  const ropes: Box[] = [];
+  const h = y + thick;
+  if (j.n) ropes.push({ x0: cx - r, x1: cx + r, z0: at.y, z1: cz, h });
+  if (j.s) ropes.push({ x0: cx - r, x1: cx + r, z0: cz, z1: at.y + 1, h });
+  if (j.w) ropes.push({ x0: at.x, x1: cx, z0: cz - r, z1: cz + r, h });
+  if (j.e) ropes.push({ x0: cx, x1: at.x + 1, z0: cz - r, z1: cz + r, h });
+  return { post: { x0: cx - p, x1: cx + p, z0: cz - p, z1: cz + p, h: post }, ropes };
 }
 
 /**

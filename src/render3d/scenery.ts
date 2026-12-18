@@ -202,7 +202,7 @@ export class Scenery {
         this.root.add(model.object);
         model.object.scale.y = Math.max(0.0001, this.riseOf(model.owners));
       }
-      model.update(f, occupied.has(key));
+      model.update(f, occupied.has(key), fixtures);
     }
     for (const [key, f] of this.fixtures) f.object.visible = seen.has(key);
     for (const { prop, object } of this.props) object.visible = !seen.has(`${prop.tile.x},${prop.tile.y}`);
@@ -236,7 +236,11 @@ export class Scenery {
     this.walls.dispose();
     this.root.traverse((o) => {
       if (o instanceof Mesh && o.geometry !== unitBox && !Object.values(propGeo).flat().includes(o.geometry)) o.geometry.dispose();
-      if (o instanceof Mesh && o.material instanceof MeshBasicMaterial) o.material.dispose();
+      if (o instanceof Mesh && o.material instanceof MeshBasicMaterial) {
+        // Paintings fixtures hang, such as on partitions, own their textures.
+        o.material.map?.dispose();
+        o.material.dispose();
+      }
     });
     this.spot.dispose();
   }

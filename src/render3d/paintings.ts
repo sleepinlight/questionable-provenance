@@ -1,5 +1,6 @@
 // Generated paintings for the paper model: a canvas texture drawn by the
-// artwork generator, in a dark frame, as hung on gallery walls (scenery.ts).
+// artwork generator, in a dark frame. Hung on gallery walls (scenery.ts) and
+// on both faces of a full-height partition (fixtures/tall-feature.ts).
 
 import { CanvasTexture, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace } from 'three';
 import { drawArtwork, makeArtwork, type Artwork } from '../art/index.ts';
