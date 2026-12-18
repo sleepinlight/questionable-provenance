@@ -1,6 +1,6 @@
 // A stand-in for fog of war, for showing rooms rise. Until issue #6 narrows
 // playerView, every room is surveyed from the first turn, so no room ever
-// rises. With ?view=3d&survey=walk the 3D view is handed views in which a room
+// rises. With ?survey=walk the 3D view is handed views in which a room
 // counts as surveyed only once a thief has stood in it or next to it. It
 // changes only what this view draws, never the state. Delete it when #6 lands.
 

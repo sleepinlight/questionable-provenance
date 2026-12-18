@@ -5,7 +5,7 @@
 
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
 import { thiefDef, type Dir, type Fixture, type PlayerView, type Point, type SimEvent } from '../sim/index.ts';
-import { ink, MOTION, PALETTE, thiefColour, walkMs, walkProgress } from '../ui/palette.ts';
+import { crowdOffsets, ink, MOTION, PALETTE, thiefColour, walkMs, walkProgress } from '../ui/palette.ts';
 import { lookOf } from './fixtures/index.ts';
 
 const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
@@ -329,7 +329,12 @@ class FlatView implements BoardView {
 
 function posesOf(view: PlayerView): Map<string, Pose> {
   const out = new Map<string, Pose>();
-  for (const t of view.crew) out.set(`t:${t.kind}`, { x: t.pos.x, y: t.pos.y, angle: 0 });
+  // Thieves sharing a tile (the van) stand apart instead of on top of each other.
+  const crowd = crowdOffsets(view.crew);
+  for (const t of view.crew) {
+    const o = crowd.get(t.kind)!;
+    out.set(`t:${t.kind}`, { x: t.pos.x + o.dx, y: t.pos.y + o.dy, angle: 0 });
+  }
   for (const g of view.guards) out.set(`g:${g.id}`, { x: g.pos.x, y: g.pos.y, angle: ANGLE[g.facing] });
   return out;
 }
@@ -754,22 +759,24 @@ function drawPieces(g: CanvasRenderingContext2D, view: PlayerView, poses: Map<st
     if (!pose) continue;
     const cx = (pose.x + 0.5) * ts;
     const cy = (pose.y + 0.5) * ts;
+    const shared = view.crew.some((o) => o !== t && o.pos.x === t.pos.x && o.pos.y === t.pos.y);
+    const r = shared ? 0.22 : 0.33;
     if (t.kind === selected) {
       g.strokeStyle = ink(0.95);
       g.lineWidth = 2;
       g.beginPath();
-      g.arc(cx, cy, ts * 0.46, 0, Math.PI * 2);
+      g.arc(cx, cy, ts * (r + 0.1), 0, Math.PI * 2);
       g.stroke();
     }
     g.fillStyle = thiefColour(t.kind);
     g.strokeStyle = '#1a2238';
     g.lineWidth = 2;
     g.beginPath();
-    g.arc(cx, cy, ts * 0.33, 0, Math.PI * 2);
+    g.arc(cx, cy, ts * r, 0, Math.PI * 2);
     g.fill();
     g.stroke();
     g.fillStyle = '#1a2238';
-    g.font = `700 ${Math.round(ts * 0.36)}px ${MONO}`;
+    g.font = `700 ${Math.round(ts * r * 1.1)}px ${MONO}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.fillText(letterOf(t.kind), cx, cy + 1);

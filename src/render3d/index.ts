@@ -18,9 +18,13 @@ import { Overlay } from './overlay.ts';
 import { Scenery } from './scenery.ts';
 import { drawSheet, sheetBounds } from './sheet.ts';
 import { withWalkedSurvey } from './survey-stand-in.ts';
-import { CAMERA, COLOURS, FONT, LIGHT, MOTION, TIMING, walkMs, walkProgress } from './theme.ts';
+import { CAMERA, COLOURS, crowdOffsets, FONT, LIGHT, MOTION, TIMING, walkMs, walkProgress } from './theme.ts';
+
+/** No offset: a piece alone on its tile stands at its centre. */
+const NO_OFFSET: { dx: number; dy: number } = { dx: 0, dy: 0 };
 
 /** The 3D view, plus what the screenshot scripts need to aim the pointer. */
+
 export interface BoardView3D extends BoardView {
   /** Where a tile's centre is on screen, in pixels from the container's top left. */
   tileToScreen(tile: Point): { x: number; y: number };
@@ -69,7 +73,7 @@ class Board3D implements BoardView3D {
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   private readonly target = new Vector3();
-  private viewHeight: number = CAMERA.startHeight;
+  private viewHeight: number = CAMERA.maxHeight;
   private readonly key: DirectionalLight;
   private readonly raycaster = new Raycaster();
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
@@ -172,6 +176,9 @@ class Board3D implements BoardView3D {
 
     const tl = gsap.timeline({ paused: true });
     let t = 0;
+    // Where thieves stand on a shared tile before and after this step.
+    const crowdBefore = crowdOffsets(before.crew);
+    const crowdAfter = crowdOffsets(view.crew);
     let security: number | null = null;
     const guardCursor = new Map<string, number>();
     const moveStart = new Map<string, number>();
@@ -191,7 +198,7 @@ class Board3D implements BoardView3D {
           const piece = this.pieces.get(`t:${e.thief}`);
           if (!piece) break;
           moveStart.set(e.thief, t);
-          t = this.walk(tl, piece, e.from, e.path, t) + TIMING.gap;
+          t = this.walk(tl, piece, e.from, e.path, t, true, crowdBefore.get(e.thief), crowdAfter.get(e.thief)) + TIMING.gap;
           break;
         }
         case 'dragged': {
@@ -325,11 +332,13 @@ class Board3D implements BoardView3D {
     void this.scenery?.setSurveyed(new Set(view.surveyed), animate);
 
     const live = new Set<string>();
+    // Thieves sharing a tile (the van) stand side by side, not inside each other.
+    const crowd = crowdOffsets(view.crew);
     for (const t of view.crew) {
       const id = `t:${t.kind}`;
       live.add(id);
       const piece = this.pieces.get(id) ?? this.addPiece(id, thiefFigure(t.kind), 'S');
-      this.place3(piece, t.pos);
+      this.place3(piece, t.pos, crowd.get(t.kind));
       this.setMark(piece, null);
     }
     for (const g of view.guards) {
@@ -408,9 +417,18 @@ class Board3D implements BoardView3D {
     Object.assign(this.key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: reach * 3 });
     this.key.shadow.camera.updateProjectionMatrix();
 
-    // Start on the building.
-    const { x0, y0, x1, y1 } = layout.building;
-    this.target.set((x0 + x1 + 1) / 2, 0, (y0 + y1 + 1) / 2);
+    // Start on the whole map, street and van included, as large as fits the
+    // uncovered area: measure the map's corners from the camera, then zoom.
+    this.target.set(cx, 0, cz);
+    this.place();
+    const { width: mw, height: mh } = view.map;
+    const corners = [[0, 0], [mw, 0], [0, mh], [mw, mh]].map(([x, z]) =>
+      new Vector3(x, 0, z).applyMatrix4(this.camera.matrixWorldInverse),
+    );
+    const span = (k: 'x' | 'y') => Math.max(...corners.map((c) => c[k])) - Math.min(...corners.map((c) => c[k]));
+    const { w, h } = this.clear();
+    const fit = Math.max(span('y'), (span('x') * h) / w) * CAMERA.fitMargin;
+    this.viewHeight = Math.min(CAMERA.maxHeight, Math.max(CAMERA.minHeight, fit));
     this.place();
   }
 
@@ -449,9 +467,9 @@ class Board3D implements BoardView3D {
     return piece;
   }
 
-  private place3(piece: Piece, p: Point): void {
+  private place3(piece: Piece, p: Point, off = NO_OFFSET): void {
     gsap.killTweensOf(piece.figure.root.position);
-    piece.figure.root.position.set(p.x + 0.5, 0, p.y + 0.5);
+    piece.figure.root.position.set(p.x + 0.5 + off.dx, 0, p.y + 0.5 + off.dy);
     piece.figure.root.rotation.y = FACING[piece.facing];
     piece.figure.pose(0, 0);
   }
@@ -477,10 +495,19 @@ class Board3D implements BoardView3D {
    * last tile, turning at corners (MOTION in src/ui/palette.ts). Returns when
    * it ends on the timeline.
    */
-  private walk(tl: gsap.core.Timeline, piece: Piece, from: Point, path: readonly Point[], at: number, turn = true): number {
+  private walk(
+    tl: gsap.core.Timeline,
+    piece: Piece,
+    from: Point,
+    path: readonly Point[],
+    at: number,
+    turn = true,
+    startOff = NO_OFFSET,
+    endOff = NO_OFFSET,
+  ): number {
     const root = piece.figure.root;
     const n = path.length;
-    tl.call(() => root.position.set(from.x + 0.5, 0, from.y + 0.5), [], at);
+    tl.call(() => root.position.set(from.x + 0.5 + startOff.dx, 0, from.y + 0.5 + startOff.dy), [], at);
     if (n === 0) return at;
     const ms = walkMs(n);
     let start = 0;
@@ -496,7 +523,12 @@ class Board3D implements BoardView3D {
         const a = i === 0 ? from : path[i - 1]!;
         const b = path[i]!;
         const k = u - i;
-        root.position.set(a.x + 0.5 + (b.x - a.x) * k, 0, a.y + 0.5 + (b.y - a.y) * k);
+        // Step off a shared start tile's spot over the first tile, onto a shared end tile's spot over the last.
+        const o0 = i === 0 ? startOff : NO_OFFSET;
+        const o1 = i === n - 1 ? endOff : NO_OFFSET;
+        const ox = o0.dx + (o1.dx - o0.dx) * k;
+        const oz = o0.dy + (o1.dy - o0.dy) * k;
+        root.position.set(a.x + 0.5 + (b.x - a.x) * k + ox, 0, a.y + 0.5 + (b.y - a.y) * k + oz);
         if (turn) {
           const dir = dirBetween(a, b);
           const before = i === 0 ? start : FACING[dirBetween(i === 1 ? from : path[i - 2]!, a)];
@@ -552,14 +584,27 @@ class Board3D implements BoardView3D {
       this.target.x = Math.min(b.x0 + b.w, Math.max(b.x0, this.target.x));
       this.target.z = Math.min(b.z0 + b.d, Math.max(b.z0, this.target.z));
     }
-    const aspect = (this.element.clientWidth || 1) / (this.element.clientHeight || 1);
-    const h = this.viewHeight;
-    Object.assign(this.camera, { left: (-h * aspect) / 2, right: (h * aspect) / 2, top: h / 2, bottom: -h / 2 });
+    // The target sits at the centre of the part of the window the panels
+    // leave uncovered, and viewHeight tiles fill that part's height.
+    const w = this.element.clientWidth || 1, h = this.element.clientHeight || 1;
+    const clear = this.clear();
+    const s = this.viewHeight / clear.h;
+    const cx = CAMERA.panels.left + clear.w / 2, cy = CAMERA.panels.top + clear.h / 2;
+    Object.assign(this.camera, { left: -cx * s, right: (w - cx) * s, top: cy * s, bottom: (cy - h) * s });
     this.camera.position.copy(this.target).add(DIAGONAL);
     this.camera.lookAt(this.target);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
     this.markDirty();
+  }
+
+  /** The size of the part of the board the heist screen's panels leave uncovered, in CSS pixels. */
+  private clear(): { w: number; h: number } {
+    const p = CAMERA.panels;
+    return {
+      w: Math.max(1, (this.element.clientWidth || 1) - p.left - p.right),
+      h: Math.max(1, (this.element.clientHeight || 1) - p.top - p.bottom),
+    };
   }
 
   private ndc(e: { clientX: number; clientY: number }): Vector2 {

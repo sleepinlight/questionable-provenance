@@ -85,3 +85,15 @@ test('a replay in the URL loads and shows the finished heist', async ({ page }) 
   await expect(page.locator('.heist')).toHaveAttribute('data-status', 'won');
   await expect(page.locator('.heist')).toHaveAttribute('data-turn', '8');
 });
+
+test('thieves sharing a van tile stand apart, and clicks there take turns selecting them', async ({ page }) => {
+  // The Safecracker steps west onto the Muscle's van tile (SPEC.md 3.1: thieves share the van).
+  await page.goto('/?replay=qp1~museum-1~MS~Smove.pW&view=2d');
+  await settled(page);
+  await page.keyboard.press('1');
+  await clickTile(page, START.M!);
+  await expect(page.locator('.crew-button[data-thief="safecracker"]')).toHaveAttribute('aria-pressed', 'true');
+  await clickTile(page, START.M!);
+  await expect(page.locator('.crew-button[data-thief="muscle"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: 'screenshots/heist-shared-van.png' });
+});

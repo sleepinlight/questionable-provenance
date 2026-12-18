@@ -12,7 +12,8 @@
 
 import {
   BufferAttribute, BufferGeometry, CanvasTexture, CapsuleGeometry, Color, CylinderGeometry, Euler, Group, Matrix4, Mesh,
-  MeshLambertMaterial, Object3D, PointLight, Quaternion, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3, BoxGeometry,
+  MeshLambertMaterial, Object3D, Quaternion, SphereGeometry, SpotLight, SRGBColorSpace, TorusGeometry, Vector3, BoxGeometry,
+  AdditiveBlending, CircleGeometry, MeshBasicMaterial,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Dir } from '../sim/index.ts';
@@ -312,6 +313,54 @@ function kitFor(key: string, look: FigureLook): Kit {
   return kit;
 }
 
+// The torch's glow on the floor: a flat fan from the hand, brightest just
+// ahead of it and fading to nothing at its tip and sides. Every guard shares
+// one geometry and one material.
+let beamGeo: BufferGeometry | null = null;
+let beamMat: MeshBasicMaterial | null = null;
+
+function beamGeometry(): BufferGeometry {
+  if (beamGeo) return beamGeo;
+  const { reach, spread } = LIGHT.torch;
+  // A circle's sector in xy, centred on -y, laid flat so -y points along +z.
+  beamGeo = new CircleGeometry(reach, 24, -Math.PI / 2 - spread, spread * 2);
+  beamGeo.rotateX(-Math.PI / 2);
+  return beamGeo;
+}
+
+function beamMaterial(): MeshBasicMaterial {
+  if (beamMat) return beamMat;
+  const { spread, colour, beam } = LIGHT.torch;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+  const img = g.createImageData(size, size);
+  const smooth = (a: number, b: number, v: number) => {
+    const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  for (let py = 0; py < size; py++) {
+    for (let px = 0; px < size; px++) {
+      // CircleGeometry maps the circle onto the unit square; the canvas is
+      // drawn with y down and flipped on upload, so the beam is the bottom half.
+      const x = (px + 0.5) / size - 0.5, y = 0.5 - (py + 0.5) / size;
+      const r = Math.hypot(x, y) * 2;
+      const off = Math.abs(Math.atan2(x, -y));
+      const a = smooth(0, 0.18, r) * (1 - smooth(0.25, 1, r)) * (1 - smooth(spread * 0.35, spread, off));
+      const i = (py * size + px) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
+      img.data[i + 3] = Math.round(255 * a);
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const map = new CanvasTexture(canvas);
+  beamMat = new MeshBasicMaterial({
+    map, color: colour, opacity: beam, transparent: true, depthWrite: false, blending: AdditiveBlending,
+  });
+  return beamMat;
+}
+
 function build(kit: Kit): Figure {
   const { look } = kit;
   const root = new Group();
@@ -346,13 +395,20 @@ function build(kit: Kit): Figure {
   figure.add(back);
 
   const torch = look.prop === 'torch';
-  let light: PointLight | null = null;
+  let light: SpotLight | null = null;
+  let beam: Mesh | null = null;
   if (torch) {
     armR.rotation.x = -1.15;
     // The torch lights the floor ahead of the guard, not the guard.
-    light = new PointLight(LIGHT.torch.colour, LIGHT.torch.intensity, LIGHT.torch.distance, 1.6);
-    light.position.set(0, LIGHT.torch.height, LIGHT.torch.ahead);
-    root.add(light);
+    const t = LIGHT.torch;
+    light = new SpotLight(t.colour, t.intensity, t.distance, t.angle, t.penumbra, t.decay);
+    light.position.set(0, t.height, t.hand);
+    light.target.position.set(0, 0, t.ahead);
+    root.add(light, light.target);
+    beam = new Mesh(beamGeometry(), beamMaterial());
+    beam.position.set(0, 0.03, t.hand);
+    beam.renderOrder = 2;
+    root.add(beam);
   }
 
   return {
@@ -371,6 +427,7 @@ function build(kit: Kit): Figure {
       figure.position.z = down ? -0.42 * SCALE : 0;
       figure.position.y = down ? 0.1 * SCALE : 0;
       if (light) light.visible = !down;
+      if (beam) beam.visible = !down;
     },
     dispose() {
       light?.dispose();

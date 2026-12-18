@@ -217,17 +217,11 @@ class Heist {
     const choice = this.choices().find((c) => same(c.tile, tile));
     const pick = choice && (button === 'left' ? choice.left : choice.right);
     if (pick) return { kind: 'act', action: pick.action, text: pick.label };
-    const thief = state.crew.find((t) => same(t.pos, tile));
-    if (thief && button === 'left') {
-      return thief.kind === this.selected
-        ? { kind: 'none', why: `${name(thief.kind)} is selected.` }
-        : { kind: 'select', thief: thief.kind };
-    }
+    // A move wins over selecting whoever stands there: thieves share van
+    // tiles, and the carrier must be able to walk into an occupied one.
     const sel = this.selectedThief();
-    if (!sel) return { kind: 'none', why: 'Select a thief first: click one, or press 1 to 3.' };
-    if (sel.ap < 1) return { kind: 'none', why: `${name(sel.kind)} has no AP left. End the turn or pick another thief.` };
-    const option = this.moves().find((o) => same(o.to, tile));
-    if (option && button === 'left') {
+    const option = button === 'left' && sel && sel.ap >= 1 ? this.moves().find((o) => same(o.to, tile)) : undefined;
+    if (sel && option) {
       return {
         kind: 'act',
         action: { kind: 'move', thief: sel.kind, path: option.path },
@@ -236,6 +230,15 @@ class Heist {
           : `move ${option.path.length}, 1 AP`,
       };
     }
+    // Several thieves can share a van tile: each click selects the next one there.
+    const here = state.crew.filter((t) => same(t.pos, tile));
+    if (here.length > 0 && button === 'left') {
+      const i = here.findIndex((t) => t.kind === this.selected);
+      if (i >= 0 && here.length === 1) return { kind: 'none', why: `${name(here[0]!.kind)} is selected.` };
+      return { kind: 'select', thief: here[(i + 1) % here.length]!.kind };
+    }
+    if (!sel) return { kind: 'none', why: 'Select a thief first: click one, or press 1 to 3.' };
+    if (sel.ap < 1) return { kind: 'none', why: `${name(sel.kind)} has no AP left. End the turn or pick another thief.` };
     return { kind: 'none', why: `Out of ${name(sel.kind)}'s reach this move (${thiefDef(sel.kind).move} tiles).` };
   }
 
