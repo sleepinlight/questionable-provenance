@@ -1,7 +1,8 @@
-// Test museum for room features (#77): all six looks, for the fuzz, the text
-// rendering and both views' screenshots (#78). Not a tutorial. Columns in the
-// lobby cut the walking guard's cone into lanes; benches and a display island
-// lengthen the walk without hiding anything. In the hall a partition spine
+// Test museum for room features (#77): all six looks, for the unit tests, the
+// fuzz and the text rendering. Not a tutorial, and not shipped: run it with
+// `node tools/qp.mjs fuzz --museum src/sim/test-museums/room-features.txt`.
+// Columns in the lobby cut the walking guard's cone into lanes; benches and a
+// display island lengthen the walk without hiding anything. In the hall a partition spine
 // runs down the west side, a sculpture stands east, and the target sits inside
 // a rope ring with gaps west and east, while a second guard loops round it.
 // The service door on the east of the hall is locked.
