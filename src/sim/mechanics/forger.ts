@@ -1,0 +1,44 @@
+// The Forger (section 4): swaps the target for a fake over a whole turn. She
+// takes the target as anyone would and leaves the fake in the case, so the
+// empty case is not evidence (3.5) and fools every guard and camera for the
+// rest of the heist. There is one target and one fake, so one swap.
+
+import { manhattan } from '../grid.ts';
+import { fixtureDef, register } from '../registry.ts';
+import { MOVE, SWAP_AP } from '../tuning.ts';
+import type { Point, ThiefKind } from '../types.ts';
+import { fixtureOf, fixturesAt } from '../world.ts';
+
+declare module '../types.ts' {
+  interface EventKinds {
+    swapped: { thief: ThiefKind; at: Point };
+  }
+}
+
+register({
+  id: 'forger',
+  thief: { kind: 'forger', letter: 'F', name: 'Forger', move: MOVE.forger, heavy: 'slow' },
+  actions: [
+    {
+      kind: 'swap',
+      cost: SWAP_AP,
+      skill: true,
+      thieves: ['forger'],
+      check(state, _action, thief) {
+        const at = state.target.at;
+        if (!at) return 'the target is already taken';
+        if (manhattan(at, thief.pos) > 1) return 'not next to the target';
+        if (fixturesAt(state, at).some((f) => fixtureDef(f.kind).sealsTarget?.(state, f))) return 'the target is sealed';
+        return null;
+      },
+      apply(ctx, _action, thief) {
+        const at = ctx.state.target.at!;
+        const c = fixtureOf(ctx.state, at, 'case');
+        if (c) c.fake = true;
+        ctx.state.target = { at: null, holder: thief.kind };
+        ctx.emit({ type: 'swapped', thief: thief.kind, at: { ...at } });
+      },
+      options: (_state, thief) => [{ kind: 'swap', thief: thief.kind }],
+    },
+  ],
+});

@@ -44,6 +44,8 @@ export interface Ctx {
   walk(mover: Mover, path: readonly Dir[], onStep?: (from: Point) => void): Point[];
   /** Check every thief against everything watched now. Call after anything that changes what is watched without a walk, such as a guard turning. */
   sweep(): void;
+  /** Arrest a thief (3.6): it leaves the crew, and the heist is lost if it held the target or was the last one. */
+  arrest(thief: ThiefKind, by: string): void;
   /** True once the heist has been won or lost. */
   over(): boolean;
   /** Seeded random number in [0, 1). The only randomness the rules may use. */
@@ -115,6 +117,8 @@ export interface Mechanic {
   parse?: Record<string, (args: string, draft: MuseumDraft) => void>;
   /** Tiles watched right now. */
   watches?(state: State): Watch[];
+  /** Tiles holding evidence now (3.5): a guard or camera that sees one starts the alarm. */
+  evidence?(state: State): Point[];
   /** True if watcher `by` ignores this thief, as guards ignore a disguised Grifter. */
   concealed?(state: State, thief: Thief, by: string): boolean;
   /** React to a noise. Returns the ids of guards that heard it. */

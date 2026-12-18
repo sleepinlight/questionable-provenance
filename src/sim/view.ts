@@ -1,14 +1,16 @@
 // The player's view of a state (SPEC.md 3.10). Every renderer, preview and
-// interface reads this instead of the full state. Issue #2 has no fog of war
-// yet, so this returns the whole truth in the player's shape; issue #6 narrows
-// what it reveals without changing the shape.
+// interface reads this instead of the full state: rooms the crew has seen
+// into, fixtures on the plan or seen, guards only while a thief can see them,
+// a marker where each guard was last seen, and footstep ripples.
 
+import { allMechanics } from './registry.ts';
+import { crewSees, eyes, guardInView } from './sight.ts';
 import { forecast } from './step.ts';
-import type { Fixture, Guard, MuseumMap, Point, State, Thief, ThiefKind } from './types.ts';
-import { allWatches, tileIndex } from './world.ts';
+import type { Alarm, Fixture, Guard, MuseumMap, Point, State, Thief, ThiefKind } from './types.ts';
+import { allWatches, opaqueGrid, tileIndex } from './world.ts';
 
 /** A guard as the crew sees it: where it is and what it does, never its route. */
-export type GuardSighting = Pick<Guard, 'id' | 'pos' | 'facing' | 'mode' | 'investigate' | 'subdued'>;
+export type GuardSighting = Pick<Guard, 'id' | 'pos' | 'facing' | 'mode' | 'investigate' | 'subdued' | 'doubted'>;
 
 export interface PlayerView {
   map: MuseumMap;
@@ -21,7 +23,7 @@ export interface PlayerView {
   fixtures: Fixture[];
   /** Ids of rooms a thief has seen into. Unsurveyed rooms are only drawn on the sheet. */
   surveyed: number[];
-  /** Guards the crew can see now. */
+  /** Guards the crew can see now, up or subdued. investigate is where one is heading off its route. */
   guards: GuardSighting[];
   /** Where guards that left sight were last seen. */
   lastSeen: { guard: string; pos: Point }[];
@@ -29,35 +31,60 @@ export interface PlayerView {
   footsteps: Point[];
   /** Tiles watched now by guards and cameras the crew can see. */
   watched: Point[];
+  /** Turns left on the night clock (3.2). */
+  clock: number;
+  /** Null until the alarm starts; then the police countdown (3.6). */
+  alarm: Alarm | null;
+  /** Thieves arrested, off the board. */
+  arrested: ThiefKind[];
+  /** Evidence the crew can see (3.5): tiles a guard or camera must not see. */
+  evidence: Point[];
 }
 
 export function playerView(state: State): PlayerView {
-  const guards = state.guards.map(({ id, pos, facing, mode, investigate, subdued }) => ({
-    id,
-    pos: { ...pos },
-    facing,
-    mode,
-    investigate: investigate && { ...investigate },
-    subdued,
-  }));
+  const grid = opaqueGrid(state);
+  const from = eyes(state);
+  const guards = state.guards
+    .filter((g) => guardInView(state, grid, g, from))
+    .map(({ id, pos, facing, mode, investigate, subdued, doubted }) => ({
+      id,
+      pos: { ...pos },
+      facing,
+      mode,
+      investigate: investigate && { ...investigate },
+      subdued,
+      doubted,
+    }));
+  const shown = new Set(guards.map((g) => g.id));
+  const known = new Set(state.known);
   return {
     map: state.map,
     turn: state.turn,
     status: state.status,
     crew: structuredClone(state.crew),
     target: structuredClone(state.target),
-    fixtures: structuredClone(state.fixtures),
-    surveyed: state.map.rooms.map((r) => r.id),
+    fixtures: structuredClone(state.fixtures.filter((f) => known.has(f.id))),
+    surveyed: [...state.surveyed],
     guards,
-    lastSeen: [],
-    footsteps: [],
+    lastSeen: state.lastSeen.filter((l) => !shown.has(l.guard)).map((l) => ({ guard: l.guard, pos: { ...l.pos } })),
+    footsteps: state.footsteps.map((p) => ({ ...p })),
     watched: visibleWatched(state),
+    clock: state.clock,
+    alarm: state.alarm && { ...state.alarm },
+    arrested: [...state.arrested],
+    evidence: allMechanics()
+      .flatMap((m) => m.evidence?.(state) ?? [])
+      .filter((p) => from.some((e) => crewSees(state, grid, e, p))),
   };
 }
 
-/** Ids of the guards and cameras the crew can see now. Issue #2 has no fog yet: every one that is up. */
+/** Ids of the guards and cameras the crew can see now: guards in view, and watchers that are known fixtures. */
 export function visibleWatchers(state: State): Set<string> {
-  return new Set(state.guards.filter((g) => !g.subdued).map((g) => g.id));
+  const grid = opaqueGrid(state);
+  const from = eyes(state);
+  const out = new Set(state.known);
+  for (const g of state.guards) if (!g.subdued && guardInView(state, grid, g, from)) out.add(g.id);
+  return out;
 }
 
 /** PlayerView.watched without building the whole view, for move previews. */

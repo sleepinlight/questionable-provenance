@@ -1,9 +1,9 @@
 // Invariants the fuzz checks after every step (SPEC.md section 10). The list is
-// written from the rules in SPEC.md sections 3 and 4 as they stand in Layer 1;
+// written from the rules in SPEC.md sections 3 and 4, alarm included (#6);
 // INVARIANTS is the text the fuzz prints, and checkStep returns the id and a
 // short detail for every rule a step breaks.
 
-import { actionDef, allWatches, check, hashValue, passable, same, sharesTile, terrainAt } from '../sim/index.ts';
+import { actionDef, allMechanics, allWatches, check, hashValue, passable, same, sees, sharesTile, terrainAt } from '../sim/index.ts';
 import type { Action, Point, SimEvent, State } from '../sim/index.ts';
 
 export const INVARIANTS: Record<string, string> = {
@@ -14,12 +14,14 @@ export const INVARIANTS: Record<string, string> = {
   ap: 'AP stays between 0 and the per-turn allowance; every action but end spends at least 1 AP, and only from the thief acting.',
   turn: 'end either ends the heist or advances the turn by exactly 1 and refills every AP; no other action changes the turn.',
   paths: 'Every walk (moved, guardMoved, dragged) goes one tile at a time from where the walker stood.',
-  target: 'The target is in exactly one place: lying on a tile, or held by a thief in the crew.',
-  outcome: 'won only with the holder on a van tile and a won event; lost only with a seen event; a finished heist offers no actions.',
-  seen: 'While the heist is playing, no thief stands on a tile a guard watches (detection is checked on every tile walked).',
-  permanent: 'Subdued guards stay down, forced doors stay forced, opened or smashed cases stay open, unlocked doors stay unlocked.',
+  target: 'The target is in exactly one place: lying on a tile, or held by a thief in the crew (or by the arrested holder of a lost heist).',
+  outcome: 'won only with the holder on a van tile and a won event; lost only with a lost event, after the holder or the last thief was arrested or the police arrived; a finished heist offers no actions.',
+  detection: 'Before the alarm, no guard sees a thief within 2 tiles, and no guard or camera sees evidence (checked on every tile walked).',
+  alarm: 'The alarm never stops, and every guard who is up hunts while it runs. The night clock drops by 1 each turn until the alarm, which is on whenever the clock reaches 0; the police countdown drops by 1 each turn after.',
+  arrest: 'A thief leaves the crew only with an arrested event: never before the alarm, never from a van tile, and by a hunting guard next to them or the police.',
+  permanent: 'Subdued guards stay down, forced doors stay forced, opened or smashed cases stay open, unlocked doors stay unlocked, a guard that gave the benefit of the doubt never gives it again, arrested thieves stay arrested.',
   skills: 'A thief carrying the target uses no skill.',
-  ends: 'Every heist ends: won, lost, or the turn cap that stands in for the night clock until issue #6.',
+  ends: 'Every heist ends: won, or lost by the time the night clock and the police countdown have both run out.',
   determinism: 'Replaying the heist from its replay string gives the same final state hash.',
 };
 
@@ -55,14 +57,26 @@ export function checkState(state: State, fullAP: number): Violation[] {
   }
   const { at, holder } = state.target;
   if ((at === null) === (holder === null)) out.push({ rule: 'target', detail: `at ${JSON.stringify(at)}, holder ${holder}` });
-  if (holder !== null && !state.crew.some((t) => t.kind === holder)) out.push({ rule: 'target', detail: `held by ${holder}, who is not in the crew` });
-  if (state.status === 'playing') {
-    for (const w of allWatches(state)) {
+  const heldByArrested = holder !== null && state.status === 'lost' && state.arrested.includes(holder);
+  if (holder !== null && !heldByArrested && !state.crew.some((t) => t.kind === holder)) out.push({ rule: 'target', detail: `held by ${holder}, who is not in the crew` });
+  if (state.status === 'playing' && !state.alarm) {
+    const watches = allWatches(state);
+    for (const g of state.guards) {
+      if (g.subdued) continue;
       for (const t of state.crew) {
-        if (w.tiles.some((p) => same(p, t.pos))) out.push({ rule: 'seen', detail: `${t.kind} on ${key(t.pos)} is watched by ${w.by}` });
+        if (Math.max(Math.abs(g.pos.x - t.pos.x), Math.abs(g.pos.y - t.pos.y)) <= 2 && sees(state, g.id, t, watches)) {
+          out.push({ rule: 'detection', detail: `${g.id} sees ${t.kind} from within 2 tiles with no alarm` });
+        }
       }
     }
+    const evidence = allMechanics().flatMap((m) => m.evidence?.(state) ?? []);
+    for (const w of watches) {
+      for (const p of evidence) if (w.tiles.some((q) => same(q, p))) out.push({ rule: 'detection', detail: `${w.by} sees evidence on ${key(p)} with no alarm` });
+    }
   }
+  if (state.alarm) {
+    for (const g of state.guards) if (!g.subdued && g.mode !== 'hunt') out.push({ rule: 'alarm', detail: `guard ${g.id} is up and not hunting` });
+  } else if (state.clock <= 0 && state.status === 'playing') out.push({ rule: 'alarm', detail: 'the night clock is out and no alarm' });
   return out;
 }
 
@@ -87,6 +101,32 @@ export function checkStep(
 ): Violation[] {
   const out = checkState(after, fullAP);
   if (JSON.stringify(before) !== beforeText) out.push({ rule: 'pure', detail: `step changed its input on ${action.kind}` });
+
+  // The clocks.
+  if (before.alarm && !after.alarm) out.push({ rule: 'alarm', detail: 'the alarm stopped' });
+  if (action.kind === 'end' && after.status === 'playing') {
+    if (!before.alarm && after.clock !== before.clock - 1) out.push({ rule: 'alarm', detail: `night clock went from ${before.clock} to ${after.clock}` });
+    if (before.alarm && after.alarm!.police !== before.alarm.police - 1) out.push({ rule: 'alarm', detail: `police went from ${before.alarm.police} to ${after.alarm!.police}` });
+  } else if (action.kind !== 'end' && after.clock !== before.clock) out.push({ rule: 'alarm', detail: `${action.kind} changed the night clock` });
+
+  // Arrests.
+  const arrests = events.filter((e) => e.type === 'arrested');
+  for (const t of before.crew) {
+    if (after.crew.some((a) => a.kind === t.kind)) continue;
+    if (!arrests.some((e) => e.thief === t.kind)) out.push({ rule: 'arrest', detail: `${t.kind} left the crew with no arrest` });
+  }
+  for (const e of arrests) {
+    if (!before.alarm && !after.alarm) out.push({ rule: 'arrest', detail: `${e.thief} arrested with no alarm` });
+    if (terrainAt(after.map, e.at) === 'van') out.push({ rule: 'arrest', detail: `${e.thief} arrested in the van` });
+    if (e.by !== 'police') {
+      // The guard arrests from a tile it stood on during the step, not only where it stopped.
+      const g = after.guards.find((x) => x.id === e.by);
+      const stood = [g?.pos, ...events.flatMap((m) => (m.type === 'guardMoved' && m.guard === e.by ? [m.from, ...m.path] : []))];
+      if (!g || g.mode !== 'hunt' || !stood.some((p) => p && Math.abs(p.x - e.at.x) + Math.abs(p.y - e.at.y) === 1)) {
+        out.push({ rule: 'arrest', detail: `${e.thief} arrested by ${e.by}, not a hunting guard next to them` });
+      }
+    }
+  }
 
   // AP and turn.
   if (action.kind === 'end') {
@@ -126,14 +166,22 @@ export function checkStep(
     if (!holder || terrainAt(after.map, holder.pos) !== 'van') out.push({ rule: 'outcome', detail: 'won without the holder on the van' });
     if (!events.some((e) => e.type === 'won')) out.push({ rule: 'outcome', detail: 'won with no won event' });
   }
-  if (before.status === 'playing' && after.status === 'lost' && !events.some((e) => e.type === 'seen')) {
-    out.push({ rule: 'outcome', detail: 'lost with no seen event' });
+  if (before.status === 'playing' && after.status === 'lost') {
+    const lost = events.find((e) => e.type === 'lost');
+    const holderGone = after.target.holder !== null && after.arrested.includes(after.target.holder);
+    if (!lost) out.push({ rule: 'outcome', detail: 'lost with no lost event' });
+    else if (lost.reason === 'police' ? !events.some((e) => e.type === 'police') : !holderGone && after.crew.length > 0) {
+      out.push({ rule: 'outcome', detail: `lost (${lost.reason}) with the holder and some crew still free` });
+    }
   }
 
   // Things that stay done.
   for (const g of before.guards) {
-    if (g.subdued && !after.guards.find((a) => a.id === g.id)?.subdued) out.push({ rule: 'permanent', detail: `guard ${g.id} got up` });
+    const a = after.guards.find((x) => x.id === g.id);
+    if (g.subdued && !a?.subdued) out.push({ rule: 'permanent', detail: `guard ${g.id} got up` });
+    if (g.doubted && !a?.doubted) out.push({ rule: 'permanent', detail: `guard ${g.id} gave the benefit of the doubt again` });
   }
+  if (before.arrested.some((k, i) => after.arrested[i] !== k)) out.push({ rule: 'permanent', detail: 'an arrest was undone' });
   for (const f of before.fixtures) {
     const a = after.fixtures.find((x) => x.id === f.id);
     if (!a) {

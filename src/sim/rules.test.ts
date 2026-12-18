@@ -1,5 +1,7 @@
 // One test or more for every rule issue #2 covers: SPEC.md 3.1 to 3.4, 3.7,
 // 3.8, Muscle and Safecracker, guards, mechanical doors and display cases.
+// The alarm, evidence, the Forger and what the player knows (#6) are in
+// alarm.test.ts.
 
 import { describe, expect, it } from 'vitest';
 import { moveOptions } from './preview.ts';
@@ -97,32 +99,34 @@ describe('guard vision (3.3)', () => {
     expect(watched(s, { x: 7, y: 4 })).toBe(false);
   });
 
-  it('catches a thief on any tile of a move, not only where it ends (issue #2: seen loses)', () => {
-    // From 3,6 north to 3,2: only 3,5 is in the cone.
+  it('checks a thief on every tile of a move, not only where it ends', () => {
+    // From 3,6 north to 3,2: 3,5 is in the cone, 1 tile from the guard: a close look.
     const s = put(setup(['guard g1 E 2,4'], OPEN), 'safecracker', 3, 6);
     expect(watched(s, { x: 3, y: 2 })).toBe(false);
     const r = step(s, move('safecracker', 'NNNN'));
-    expect(r.state.status).toBe('lost');
-    expect(r.state.crew[1]!.pos).toEqual({ x: 3, y: 5 });
-    expect(r.events.map((e) => e.type)).toEqual(['moved', 'seen', 'lost']);
-    expect(check(r.state, end)).toMatch(/over/);
+    expect(r.state.crew[1]!.pos).toEqual({ x: 3, y: 2 });
+    expect(r.events.map((e) => e.type)).toEqual(['moved', 'seen', 'alarm']);
+    expect(r.events).toContainEqual({ type: 'seen', thief: 'safecracker', by: 'g1', at: { x: 3, y: 5 } });
+    expect(r.state.alarm).toMatchObject({ cause: 'close look' });
+    expect(r.state.status).toBe('playing');
   });
 
-  it('catches a thief on any tile a guard walks, stopping the guard there', () => {
-    // Patrolling east 2 tiles; 8,2 comes into the cone after the first step.
+  it('checks thieves on every tile a guard walks', () => {
+    // Patrolling east 2 tiles; 8,2 comes into the cone, 5 tiles off, after the first step: a glimpse.
     const s = put(setup(['guard g1 E 2,4 6,4'], OPEN), 'muscle', 8, 2);
     expect(watched(s, { x: 8, y: 2 })).toBe(false);
     const r = step(s, end);
-    expect(r.state.status).toBe('lost');
-    expect(guard(r.state).pos).toEqual({ x: 3, y: 4 });
     expect(r.events).toContainEqual({ type: 'seen', thief: 'muscle', by: 'g1', at: { x: 8, y: 2 } });
+    expect(r.events).toContainEqual({ type: 'glimpsed', thief: 'muscle', by: 'g1', at: { x: 8, y: 2 } });
+    expect(guard(r.state)).toMatchObject({ pos: { x: 4, y: 4 }, mode: 'investigate', investigate: { x: 8, y: 2 }, doubted: true });
+    expect(r.state.alarm).toBeNull();
   });
 
-  it('catches a thief who opens a door into a guard\'s view', () => {
+  it('sees a thief who opens a door into its view', () => {
     const s = put(setup(['guard g1 E 2,4'], DOORS('+')), 'safecracker', 8, 4);
     const r = step(s, move('safecracker', 'WW'));
-    expect(r.state.status).toBe('lost');
     expect(r.state.crew[1]!.pos).toEqual({ x: 6, y: 4 });
+    expect(r.events).toContainEqual({ type: 'seen', thief: 'safecracker', by: 'g1', at: { x: 6, y: 4 } });
   });
 });
 
@@ -151,7 +155,8 @@ describe('guard patrols', () => {
   });
 
   it('are forecast exactly for the next-turn toggle', () => {
-    const s = setup(['guard g1 E 2,4 6,4'], OPEN);
+    // The Safecracker stands where she sees the guard, out of its cone.
+    const s = put(setup(['guard g1 E 2,4 6,4'], OPEN), 'safecracker', 10, 7);
     const f = nextTurn(s);
     expect(f.guardPaths).toEqual([{ guard: 'g1', path: [{ x: 3, y: 4 }, { x: 4, y: 4 }] }]);
     expect(f.watched).toContainEqual({ x: 9, y: 4 }); // 5 ahead of where it stops
@@ -387,14 +392,13 @@ describe('the van (3.1)', () => {
     expect(() => setup(['guard g1 E 2,1'], STREET)).toThrow(/not walkable/);
   });
 
-  it('takes no bodies: the Muscle cannot drag a guard into it', () => {
+  it('takes bodies: the Muscle drags a guard into it, including out of it, onto a van tile (Chaya, after #35)', () => {
     let s = put(setup(['guard g1 N 3,2'], STREET), 'muscle', 3, 1);
     s = step(s, { kind: 'subdue', thief: 'muscle', at: { x: 3, y: 2 } }).state;
-    expect(check(s, { kind: 'drag', thief: 'muscle', at: { x: 3, y: 2 }, path: ['W', 'S'] })).toMatch(/into the van/);
-    // Leaving the van pulls the body onto the van tile the Muscle leaves, so that is refused too.
-    expect(check(s, { kind: 'drag', thief: 'muscle', at: { x: 3, y: 2 }, path: ['N'] })).toMatch(/into the van/);
-    put(s, 'muscle', 4, 2);
-    expect(check(s, { kind: 'drag', thief: 'muscle', at: { x: 3, y: 2 }, path: ['E'] })).toBeNull();
+    expect(check(s, { kind: 'drag', thief: 'muscle', at: { x: 3, y: 2 }, path: ['N'] })).toBeNull();
+    const r = step(s, { kind: 'drag', thief: 'muscle', at: { x: 3, y: 2 }, path: ['W', 'S'] });
+    expect(r.state.crew[0]!.pos).toEqual({ x: 2, y: 2 });
+    expect(guard(r.state).pos).toEqual({ x: 2, y: 1 });
   });
 });
 
