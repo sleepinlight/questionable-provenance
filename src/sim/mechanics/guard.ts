@@ -73,7 +73,7 @@ register({
     for (const g of ctx.state.guards) {
       if (ctx.over()) return;
       if (g.subdued) continue;
-      if (held(ctx, g)) continue;
+      if (heldInPlace(ctx, g)) continue;
       if (g.mode === 'patrol') patrol(ctx, g);
       else if (g.mode === 'investigate') investigate(ctx, g);
       else if (g.mode === 'hunt') hunt(ctx, g);
@@ -83,7 +83,7 @@ register({
 });
 
 /** True if a mechanic holds this guard in place this phase (registry holds hook): it faces the held way and does nothing else. */
-function held(ctx: Ctx, g: Guard): boolean {
+function heldInPlace(ctx: Ctx, g: Guard): boolean {
   let facing: Dir | null = null;
   for (const m of allMechanics()) {
     facing = m.holds?.(ctx.state, g) ?? null;
