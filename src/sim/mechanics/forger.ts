@@ -1,5 +1,6 @@
-// The Forger (section 4): swaps the target for a fake over a whole turn. She
-// takes the target as anyone would and leaves the fake in the case, so the
+// The Forger (section 4): swaps the target for a fake over a whole turn,
+// quietly opening a closed display case as part of it (Chaya, after #6). She
+// takes the target and leaves the fake in the case, so the
 // empty case is not evidence (3.5) and fools every guard and camera for the
 // rest of the heist. There is one target and one fake, so one swap.
 
@@ -28,13 +29,14 @@ register({
         const at = state.target.at;
         if (!at) return 'the target is already taken';
         if (manhattan(at, thief.pos) > 1) return 'not next to the target';
-        if (fixturesAt(state, at).some((f) => fixtureDef(f.kind).sealsTarget?.(state, f))) return 'the target is sealed';
+        // The swap opens a display case itself; anything else sealing the target still stops her.
+        if (fixturesAt(state, at).some((f) => f.kind !== 'case' && fixtureDef(f.kind).sealsTarget?.(state, f))) return 'the target is sealed';
         return null;
       },
       apply(ctx, _action, thief) {
         const at = ctx.state.target.at!;
         const c = fixtureOf(ctx.state, at, 'case');
-        if (c) c.fake = true;
+        if (c) Object.assign(c, { open: true, fake: true });
         ctx.state.target = { at: null, holder: thief.kind };
         ctx.emit({ type: 'swapped', thief: thief.kind, at: { ...at } });
       },

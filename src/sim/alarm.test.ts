@@ -300,6 +300,15 @@ describe('the alarm, hunting and arrests (3.6, 3.7)', () => {
     expect(r.events).toContainEqual({ type: 'arrested', thief: 'muscle', by: 'g1', at: at(2, 2) });
   });
 
+  it('a knock lures hunting guards: they keep hunting but head for the noise', () => {
+    const s = put(setup(['guard g1 W 9,4'], OPEN), 'safecracker', 6, 6);
+    s.alarm = { police: 9, cause: 'night clock' };
+    Object.assign(guard(s), { mode: 'hunt', investigate: at(11, 7) });
+    const r = step(s, { kind: 'knock', thief: 'safecracker' });
+    expect(r.events).toContainEqual({ type: 'guardAlerted', guard: 'g1', toward: at(6, 6) });
+    expect(guard(r.state)).toMatchObject({ mode: 'hunt', investigate: at(6, 6) });
+  });
+
   it('an arrested thief without the target leaves the board and the heist goes on', () => {
     const s = setup(['guard g1 W 6,4'], OPEN);
     s.alarm = { police: 9, cause: 'night clock' };
@@ -378,13 +387,12 @@ describe('hand-off (3.8) and the Forger (section 4)', () => {
     expect(r.events.at(-1)).toEqual({ type: 'won', thief: 'muscle' });
   });
 
-  it('swaps only an opened case, for a whole turn, and only the Forger', () => {
-    const s = put(put(setup([], OPEN, ['forger', 'safecracker']), 'forger', 11, 6), 'safecracker', 10, 7);
-    expect(check(s, { kind: 'swap', thief: 'forger' })).toMatch(/sealed/);
+  it('swaps for a whole turn, opening a closed case quietly herself, and only the Forger', () => {
+    const s = put(put(setup(['guard g1 N 2,7'], OPEN, ['forger', 'safecracker']), 'forger', 11, 6), 'safecracker', 10, 7);
     expect(check(s, { kind: 'swap', thief: 'safecracker' })).toMatch(/Safecracker cannot swap/);
-    const opened = step(s, crack).state;
-    expect(check(step(opened, { kind: 'knock', thief: 'forger' }).state, { kind: 'swap', thief: 'forger' })).toMatch(/needs 2 AP/);
-    const r = step(opened, { kind: 'swap', thief: 'forger' });
+    expect(check(step(s, { kind: 'knock', thief: 'forger' }).state, { kind: 'swap', thief: 'forger' })).toMatch(/needs 2 AP/);
+    const r = step(s, { kind: 'swap', thief: 'forger' });
+    expect(r.events.map((e) => e.type)).toEqual(['swapped']); // no noise
     expect(r.state.crew[0]!.ap).toBe(0);
     expect(r.state.target).toEqual({ at: null, holder: 'forger' });
     expect(r.state.fixtures.find((f) => f.kind === 'case')).toMatchObject({ open: true, fake: true });

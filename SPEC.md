@@ -72,6 +72,7 @@ A picked lock, a looped camera and a forged swap leave no evidence. A body hidde
 ### 3.6 Alarm
 - The alarm is global and does not reset. It starts when a guard or camera raises it (3.3, 3.5) or when the night clock runs out (3.2). Every trigger starts it the same way, so a new trigger is one more entry in the list, and anything that reacts to the alarm reacts to all of them.
 - All guards switch to **hunt**: move 4 tiles per turn toward the last place any guard or camera saw a thief. With no sighting they sweep toward the target room, then the doors to the outside.
+- Hunting guards still hear noise (3.4): they keep hunting but head for it, so a knock can lure them away.
 - A hunting guard that ends a step next to a thief it can see **arrests** that thief, who is removed.
 - **The police arrive** a set number of turns after the alarm starts. The count is shown on screen. It starts at 10 for a full-size museum and is tuned by map size. When it reaches zero, every thief not in the van is arrested.
 - Before the alarm, being seen never causes an arrest. It leads to a glimpse or to the alarm (3.3).
@@ -111,7 +112,7 @@ Pick 3 of 6. Every thief can move, knock, peek through a door (3.10), open unloc
 |---|---|---|---|
 | **Muscle** | 3 | Subdue an adjacent guard who cannot see them. Force a mechanical door (loud). Carry heavy loot at full speed. Drag a body at move 2. | Slow. Their solutions create noise and evidence. |
 | **Safecracker** | 4 | Pick a mechanical lock silently (2 AP, so a whole turn standing at the door). Open a display case silently. | Picking leaves them exposed at the door for a full security phase. No answer to anything electronic. |
-| **Forger** | 4 | Swap the target for a fake (2 AP). The frame is then not evidence. | The swap takes a whole turn at the frame. One fake per heist. |
+| **Forger** | 4 | Swap the target for a fake (2 AP), quietly opening a display case as part of the swap. The frame or case is then not evidence. | The swap takes a whole turn at the frame. One fake per heist. |
 | **Hacker** | 4 | At a terminal: loop one camera, open or lock one electronic door, or switch off one laser line, among devices wired to that terminal. At the security room terminal: show every guard on the map. | Effects last only while the Hacker stays at the terminal and spends 1 AP per turn. |
 | **Acrobat** | 5 | Pass through lasers. Travel through vents. Climb at a marked climb point to reach a skylight and drop in. | Cannot carry heavy loot. |
 | **Grifter** | 4 | In staff disguise: guards and cameras ignore them. Chat: an adjacent guard stays put and faces the Grifter through the next security phase. | Disguise ends for good if seen carrying loot, or when the alarm starts. Cannot open anything locked. |
@@ -129,7 +130,7 @@ Every obstacle has at least two clean answers from different thieves, plus a fal
 | Mechanical locked door | Safecracker picks it. | Muscle forces it: loud, and evidence. |
 | Electronic locked door | Hacker opens it. Acrobat bypasses by vent. | Go round. |
 | Guard | Muscle subdues. Grifter chats. | Knock to draw them off. |
-| Display case | Safecracker opens it. | Smash: loud, and evidence. |
+| Display case | Safecracker opens it. Forger's swap opens it. | Smash: loud, and evidence. |
 | Empty frame | Forger's fake. | Be gone before a patrol passes. |
 | Heavy target | Muscle carries. | Anyone else at move 2. |
 
