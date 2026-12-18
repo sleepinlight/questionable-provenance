@@ -306,6 +306,7 @@ class FlatView implements BoardView {
     drawRoomNames(g, view, ts);
     if (!this.playing) {
       for (const p of view.watched) tint(g, p, ts, 'rgba(245,165,36,0.42)');
+      for (const c of view.covered) coverMark(g, c.at, ts);
       drawOverlay(g, view, this.overlay, ts);
     }
     drawTarget(g, view, ts);
@@ -891,11 +892,29 @@ function drawNotes(g: CanvasRenderingContext2D, view: PlayerView, o: BoardOverla
     note(g, action.label.toUpperCase().split('\n'), h, ts);
     return;
   }
+  const lines: string[] = [];
   if (o.path) {
-    const lines = [`MOVE ${o.path.tiles.length} · ${o.path.cost} AP`];
+    lines.push(`MOVE ${o.path.tiles.length} · ${o.path.cost} AP`);
     if (o.path.exposed) lines.push(`SEEN ON ${o.path.exposed} TILE${o.path.exposed > 1 ? 'S' : ''}`);
-    note(g, lines, h, ts);
   }
+  const cover = view.covered.find((c) => c.at.x === h.x && c.at.y === h.y);
+  if (cover) lines.push(cover.note.toUpperCase());
+  if (lines.length > 0) note(g, lines, h, ts);
+}
+
+/** A closed eye on a tile only cover hides from the guards and cameras in view (3.3). */
+function coverMark(g: CanvasRenderingContext2D, at: Point, ts: number): void {
+  const cx = (at.x + 0.5) * ts, cy = (at.y + 0.38) * ts, r = ts * 0.22;
+  g.strokeStyle = ink(0.85);
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.arc(cx, cy, r, Math.PI * 0.2, Math.PI * 0.8);
+  for (const k of [-1, 0, 1]) {
+    const a = Math.PI / 2 + k * 0.42;
+    g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    g.lineTo(cx + Math.cos(a) * r * 1.4, cy + Math.sin(a) * r * 1.4);
+  }
+  g.stroke();
 }
 
 function note(g: CanvasRenderingContext2D, lines: string[], at: Point, ts: number): void {
