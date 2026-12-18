@@ -36,6 +36,7 @@ export const ACTION_ICONS: Readonly<Record<string, IconName>> = {
   crawl: 'vent',
   climb: 'climb',
   cut: 'lasers',
+  chat: 'chat',
 };
 
 /** The icon for an action with no entry above, so a new action still shows. */
@@ -157,13 +158,6 @@ export const CREW: Record<ThiefKind, Character> = {
     build: { legLen: 40, legW: 9, torsoH: 38, W: 40, w: 34, armW: 9, headR: 12.5 },
     planned: [
       { icon: 'disguise', label: 'Disguise', kind: null, cost: 0, note: 'Guards and cameras ignore you.' },
-      {
-        icon: 'chat',
-        label: 'Chat',
-        kind: 'chat',
-        cost: ACTION_AP,
-        note: 'An adjacent guard stays put and faces you through the next security phase.',
-      },
     ],
   },
 };
