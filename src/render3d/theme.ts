@@ -209,8 +209,13 @@ export const PROPS = {
 
 /** Fixtures and the van, in tiles. */
 export const FIXTURE = {
-  /** A doorway: jambs this wide either side, the leaf set back this much, the lintel strip above it. */
-  door: { jamb: 0.09, inset: 0.05, lintel: 0.1, handle: 0.05 },
+  /**
+   * A doorway: jambs this wide either side, the leaf set back this much, the
+   * lintel strip above it. A gallery door, which guards fling open when the
+   * alarm starts, wears a security shield this wide and tall, its centre at
+   * this share of the leaf's height.
+   */
+  door: { jamb: 0.09, inset: 0.05, lintel: 0.1, handle: 0.05, shield: { w: 0.26, h: 0.32, at: 0.6 } },
   /** The display case: plinth, glass and the rope barrier at the tile's corners. */
   case: { w: 0.44, plinth: 0.28, glass: 0.24, post: 0.3 },
   /** The van is drawn cut away: low rails and wheels just outside its tiles, so the crew in it shows. */
