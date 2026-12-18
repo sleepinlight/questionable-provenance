@@ -1,7 +1,10 @@
 # 141: fogged move preview and reach outline
 
-- `moveOptions` and `reachOptions` in `src/sim/preview.ts` now search the museum as the crew knows it: a private `asKnown(state, view)` keeps only the guards, night staff and fixtures in `playerView`, and the watched tiles come from the same view. The one-move search (`oneMove`, `canEnter`, `tileTaken`) is unchanged, so there is still one movement rule.
-- The move rule's own options (`legalActions`, the bots, `canWin`) must keep the full truth, or a hidden bench would hide real moves from `canWin` and the generator. They now call `legalMoves(state, thief)`, the same search on the true state; that is a one-line change in `mechanics/crew.ts`, outside the file the issue owns, so Chaya reviews it.
-- Proved by two rules tests with a three-thief crew, both failing on main: a guard behind a closed door (no hole in the outline, `check` still refuses walking into it, and with no door the hole comes back) and an off-plan bench (outline crosses it; on the plan it is a hole and the walk round puts the far side out of reach). 211 tests, build, and a 5,000-heist fuzz pass.
-- Surprise: `crew.ts` used `moveOptions` as its rules enumeration, so fogging the preview alone would have changed what the bots and `canWin` see.
-- Not done: travel routes (`travelRoute`) still read the full truth; the architecture doc gives `travel.ts` to #10. A click on a tile whose preview passes through an unseen guard is refused by `check`, as the issue allows.
+- What the crew knows is defined once: `knownState(state)` in `src/sim/view.ts` (guards and staff in sight, fixtures on the plan or seen). `playerView` is built from it.
+- The move rule in `mechanics/crew.ts` owns the movement search. It judges a player's path on what the crew knows: a path clear as far as they know is legal, and something unseen stops the thief on the last free tile, spends the AP and emits `moveBlocked` (Chaya's option A). Bots get the same rule's options on the full truth, so they never hit the stop.
+- `moveOptions` and `reachOptions` no longer search: they ask the move rule's options on `knownState`, so nothing unseen shapes the outline.
+- The heist screen's two-move hint no longer checks the real board (architecture's finding).
+- Chaya then asked that screens ask the sim "what can I see" and "what can I do here" instead of combining sim calls in `clickAt`. That half (one sim answer per tile, rendered by `heist.ts`) waits for #157, #153 and #159 to land, by the board's order.
+- Proved by rules tests with a three-thief crew (unseen guard, off-plan bench, a move stopped by an unseen guard), a Playwright hover test on a museum 1 replay, 224 unit tests, and fuzz runs of museum 1 (5,000, then 500) and the room-features museum (300).
+- Surprise: the move rule listed its legal moves through the preview, so fogging the preview alone would have changed what the bots and `canWin` see.
+- Not done: travel routes still read the full truth (#10 owns `travel.ts`). The watched tint uses real cones, so it can stop at a tall feature the crew has not seen; that needs its own issue.

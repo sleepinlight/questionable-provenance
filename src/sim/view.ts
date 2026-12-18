@@ -63,11 +63,27 @@ export interface PlayerView {
   evidence: Point[];
 }
 
+/**
+ * The state as the crew knows it (3.10): only the guards and night staff a
+ * thief can see now, and only fixtures on the plan or seen. Thieves, terrain
+ * and the target are always known. playerView is built from it, and the move
+ * rule judges a player's move on it, so both agree on what the crew knows.
+ */
+export function knownState(state: State, grid = sightMap(state), from = eyes(state)): State {
+  const known = new Set(state.known);
+  return {
+    ...state,
+    guards: state.guards.filter((g) => guardInView(state, grid, g, from)),
+    npcs: state.npcs.filter((n) => guardInView(state, grid, n, from)),
+    fixtures: state.fixtures.filter((f) => known.has(f.id)),
+  };
+}
+
 export function playerView(state: State): PlayerView {
   const grid = sightMap(state);
   const from = eyes(state);
-  const guards = state.guards
-    .filter((g) => guardInView(state, grid, g, from))
+  const seen = knownState(state, grid, from);
+  const guards = seen.guards
     .map(({ id, pos, facing, mode, investigate, subdued, doubted }) => ({
       id,
       pos: { ...pos },
@@ -78,19 +94,16 @@ export function playerView(state: State): PlayerView {
       doubted,
     }));
   const shown = new Set(guards.map((g) => g.id));
-  const known = new Set(state.known);
   return {
     map: state.map,
     turn: state.turn,
     status: state.status,
     crew: structuredClone(state.crew),
     target: structuredClone(state.target),
-    fixtures: structuredClone(state.fixtures.filter((f) => known.has(f.id))),
+    fixtures: structuredClone(seen.fixtures),
     surveyed: [...state.surveyed],
     guards,
-    npcs: state.npcs
-      .filter((n) => guardInView(state, grid, n, from))
-      .map(({ id, kind, pos, facing }) => ({ id, kind, pos: { ...pos }, facing })),
+    npcs: seen.npcs.map(({ id, kind, pos, facing }) => ({ id, kind, pos: { ...pos }, facing })),
     lastSeen: state.lastSeen.filter((l) => !shown.has(l.guard)).map((l) => ({ guard: l.guard, pos: { ...l.pos } })),
     footsteps: state.footsteps.map((p) => ({ ...p })),
     watched: visibleWatched(state),

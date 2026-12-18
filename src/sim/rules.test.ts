@@ -488,13 +488,28 @@ describe('move previews (3.3)', () => {
     expect(playerView(hidden).guards).toEqual([]);
     expect(reach(hidden, 'muscle')).toMatchObject({ '8,4': 1, '9,4': 2, '11,4': 2 });
     expect(moveOptions(hidden, 'muscle').map((o) => o.to)).toContainEqual({ x: 8, y: 4 });
-    // The rules still know: no legal move ends on or passes through the guard.
+    // The rules still know: no legal move the bots are offered ends on or passes through the guard.
     expect(legalEnds(hidden)).not.toContainEqual({ x: 8, y: 4 });
-    expect(check(hidden, move('muscle', 'EEE'))).toMatch(/cannot enter 8,4/);
     // With no door between, the guard is in sight and a hole again.
     const seen = behindDoor(['guard g1 E 8,4'], '.');
     expect(playerView(seen).guards.map((g) => g.id)).toEqual(['g1']);
     expect(reach(seen, 'muscle')['8,4']).toBeUndefined();
+  });
+
+  it('a move into a guard the crew has not seen stops before it, costs its AP and shows the guard (#141)', () => {
+    const hidden = behindDoor(['guard g1 E 8,4'], '+');
+    expect(check(hidden, move('muscle', 'EEE'))).toBeNull();
+    const r = step(hidden, move('muscle', 'EEE'));
+    const muscle = r.state.crew.find((t) => t.kind === 'muscle')!;
+    expect(muscle.pos).toEqual({ x: 7, y: 4 });
+    expect(muscle.ap).toBe(1);
+    expect(r.events).toContainEqual({ type: 'moveBlocked', thief: 'muscle', at: { x: 7, y: 4 } });
+    expect(playerView(r.state).guards.map((g) => g.id)).toEqual(['g1']);
+    // Once the crew knows the guard is there, the same order is refused, as any known blocker is.
+    expect(check(r.state, move('muscle', 'EEE'))).toMatch(/cannot enter/);
+    // A guard just past the doorway stops the thief in it, and the AP is still spent.
+    const door = step(behindDoor(['guard g1 E 7,4'], '+'), move('muscle', 'EE'));
+    expect(door.state.crew.find((t) => t.kind === 'muscle')).toMatchObject({ pos: { x: 6, y: 4 }, ap: 1 });
   });
 
   it('do not reveal an off-plan bench: the outline crosses it until it is seen (#141)', () => {
