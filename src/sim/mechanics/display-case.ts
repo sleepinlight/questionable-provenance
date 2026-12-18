@@ -68,6 +68,10 @@ register({
   actions: [
     {
       kind: 'smash',
+      label: 'Smash',
+      note: 'Break a display case open. Leaves evidence.',
+      noise: NOISE.smash,
+      needs: 'stand next to a closed display case.',
       cost: ACTION_AP,
       skill: false,
       check: (state, action, thief) => closedCaseNextTo(state, action.at, thief.pos),

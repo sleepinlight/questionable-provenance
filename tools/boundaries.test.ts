@@ -22,7 +22,10 @@ function files(dir: string): string[] {
 }
 
 /** Every module specifier in static imports, re-exports and dynamic import() calls. */
-function specifiers(source: string): string[] {
+function specifiers(code: string): string[] {
+  // Comments may quote imports; leave them out. Good enough for this repo's
+  // sources: no string literal contains // or /* before an import.
+  const source = code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   const out: string[] = [];
   for (const m of source.matchAll(/(?:^|[\s;])(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]/g)) out.push(m[1]!);
   for (const m of source.matchAll(/(?:^|[\s;])import\s*['"]([^'"]+)['"]/g)) out.push(m[1]!);
@@ -71,5 +74,9 @@ describe('import boundaries', () => {
     expect(crossing('src/sim/rules.test.ts', 'vitest', true)).toBeNull();
     expect(crossing('src/render3d/theme.ts', 'src/ui/heist.ts', false)).toMatch(/view/);
     expect(crossing('src/render2d/index.ts', 'src/look/index.ts', false)).toBeNull();
+  });
+
+  it('ignores imports quoted in comments', () => {
+    expect(specifiers(`// import { x } from '../sim/tuning.ts';\n/* import '../ui/x.ts' */\nimport { y } from './y.ts';`)).toEqual(['./y.ts']);
   });
 });

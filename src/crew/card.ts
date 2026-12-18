@@ -2,16 +2,17 @@
 // from Andy's approved "Selected thief info card" mockup. Paper look: an
 // off-white card with ink text, so it stands apart from the navy sheet.
 //
-// The card never decides a rule. Costs come from the simulation's action
-// definitions (which read src/sim/tuning.ts), move ranges from the tuning
-// file, and whether an action is possible from legalActions(). Without a
-// state, as on the crew-pick screen, the card shows no blocked actions.
+// The card never decides a rule. Every action it lists, with its name, cost,
+// loudness and why it is not possible now, comes from actionChoices() in the
+// simulation; this file only adds icons and the skills the simulation has not
+// built yet (roster.ts). Without a state, as on the crew-pick screen, nothing
+// is shown as blocked.
 
-import { actionDef, legalActions, moveRange, tuning, type ActionDef, type State, type Thief, type ThiefKind } from '../sim/index.ts';
+import { actionChoices, actionDef, moveRange, tuning, type ActionChoice, type State, type ThiefKind } from '../sim/index.ts';
 import { thiefColour } from '../look/index.ts';
 import { icon, WARN, WAVE, type IconName } from './icons.ts';
 import { portrait } from './portrait.ts';
-import { ANYONE, CREW, type CardAction } from './roster.ts';
+import { ACTION_ICONS, CREW, FALLBACK_ICON, type PlannedSkill } from './roster.ts';
 import './crew.css';
 
 const { AP_PER_TURN, MOVE } = tuning;
@@ -20,36 +21,42 @@ const { AP_PER_TURN, MOVE } = tuning;
 const MOST_MOVE = Math.max(...Object.values(MOVE));
 
 interface Tile {
-  action: CardAction;
+  icon: IconName;
+  label: string;
+  note: string;
   cost: number;
+  /** Paid every turn, marked "/T". */
+  perTurn: boolean;
+  /** Always on: no cost and nothing to click. */
+  passive: boolean;
+  /** Noise radius for a loud action, or null. */
+  noise: number | null;
   /** Why it is not possible now, or null. */
   why: string | null;
 }
 
-function tilesFor(kind: ThiefKind, state: State | null): { skills: Tile[]; anyone: Tile[] } {
-  const thief = state?.crew.find((t) => t.kind === kind);
-  const legal = state && thief ? new Set(legalActions(state).filter((a) => a.thief === kind).map((a) => a.kind)) : null;
-  const tile = (action: CardAction): Tile => {
-    const def = action.sim ? actionDef(action.sim) : undefined;
-    const cost = def?.cost ?? action.cost;
-    return { action, cost, why: state && thief && legal ? blocked(state, thief, action, def, cost, legal) : null };
-  };
-  return { skills: (CREW[kind]?.skills ?? []).map(tile), anyone: ANYONE.map(tile) };
+function fromChoice(c: ActionChoice): Tile {
+  return { icon: ACTION_ICONS[c.kind] ?? FALLBACK_ICON, label: c.label, note: c.note, cost: c.cost, perTurn: false, passive: false, noise: c.noise, why: c.why };
 }
 
-/** The reason the simulation offers no such action for this thief now. */
-function blocked(state: State, thief: Thief, a: CardAction, def: ActionDef | undefined, cost: number, legal: Set<string>): string | null {
-  if (!a.sim || legal.has(a.sim)) return null;
-  if (state.status !== 'playing') return 'the heist is over.';
-  if (!def) return 'not in this build yet.';
-  if (def.skill && state.target.holder === thief.kind) return 'not while carrying the piece.';
-  if (thief.ap < cost) return thief.ap === 0 ? 'no AP left this turn.' : `needs ${cost} AP, ${thief.ap} left.`;
-  return a.needs ?? 'nothing here to use it on.';
+function fromPlanned(p: PlannedSkill, state: State | null): Tile {
+  const why = !state || p.kind === null ? null : state.status !== 'playing' ? 'the heist is over.' : 'not in this build yet.';
+  return { icon: p.icon, label: p.label, note: p.note, cost: p.cost, perTurn: p.perTurn ?? false, passive: p.kind === null, noise: null, why };
+}
+
+function tilesFor(kind: ThiefKind, state: State | null): { skills: Tile[]; anyone: Tile[] } {
+  const choices = actionChoices(state, kind);
+  // A planned skill whose kind the simulation now registers is listed from the simulation instead.
+  const planned = (CREW[kind]?.planned ?? []).filter((p) => p.kind === null || !actionDef(p.kind));
+  return {
+    skills: [...choices.filter((c) => c.own).map(fromChoice), ...planned.map((p) => fromPlanned(p, state))],
+    anyone: choices.filter((c) => !c.own).map(fromChoice),
+  };
 }
 
 function costText(t: Tile): string {
-  if (t.action.sim === null) return 'Always on';
-  if (t.action.perTurn) return `${t.cost} AP every turn`;
+  if (t.passive) return 'Always on';
+  if (t.perTurn) return `${t.cost} AP every turn`;
   return `${t.cost} AP`;
 }
 
@@ -58,13 +65,12 @@ function bars(on: number, of: number, className = 'bars'): string {
 }
 
 function tileButton(t: Tile, pressed: boolean): string {
-  const a = t.action;
-  const label = `${a.label}, ${costText(t)}${a.noise ? ', loud' : ''}${t.why ? ', not possible now' : ''}`;
+  const label = `${t.label}, ${costText(t)}${t.noise ? ', loud' : ''}${t.why ? ', not possible now' : ''}`;
   return (
-    `<button type="button" class="card-tile${t.why ? ' off' : ''}" data-act="${a.icon}" aria-pressed="${pressed}" aria-label="${label}">` +
-    (a.noise ? `<span class="card-loud">${WAVE}</span>` : '') +
-    `<span class="card-cost">${'<i></i>'.repeat(t.cost)}${a.perTurn ? '<b>/T</b>' : ''}</span>` +
-    `${icon(a.icon)}${a.label}</button>`
+    `<button type="button" class="card-tile${t.why ? ' off' : ''}" data-act="${t.icon}" aria-pressed="${pressed}" aria-label="${label}">` +
+    (t.noise ? `<span class="card-loud">${WAVE}</span>` : '') +
+    `<span class="card-cost">${'<i></i>'.repeat(t.cost)}${t.perTurn ? '<b>/T</b>' : ''}</span>` +
+    `${icon(t.icon)}${t.label}</button>`
   );
 }
 
@@ -78,11 +84,10 @@ export function infoCard(kind: ThiefKind, state: State | null, act: IconName | n
   if (!who) return '';
   const { skills, anyone } = tilesFor(kind, state);
   const all = [...skills, ...anyone];
-  const shown = all.find((t) => t.action.icon === act) ?? all[0]!;
+  const shown = all.find((t) => t.icon === act) ?? all[0]!;
   const thief = state?.crew.find((t) => t.kind === kind);
   const ap = thief ? thief.ap : AP_PER_TURN;
   const move = state && thief ? moveRange(state, thief) : (MOVE[kind as keyof typeof MOVE] ?? 0);
-  const a = shown.action;
   const group = (title: string, list: Tile[]) =>
     `<div class="card-group"><h4>${title}</h4><div class="card-tiles">${list.map((t) => tileButton(t, t === shown)).join('')}</div></div>`;
   return (
@@ -99,10 +104,10 @@ export function infoCard(kind: ThiefKind, state: State | null, act: IconName | n
     `<div class="card-acts">` +
     group(who.role, skills) +
     group('Anyone', anyone) +
-    `<div class="card-detail"><div class="card-head"><b>${a.label}</b>` +
-    `<span class="card-c${a.noise ? ' loud' : ''}">${costText(shown)}${a.noise ? `, loud (noise ${a.noise})` : ''}</span>` +
+    `<div class="card-detail"><div class="card-head"><b>${shown.label}</b>` +
+    `<span class="card-c${shown.noise ? ' loud' : ''}">${costText(shown)}${shown.noise ? `, loud (noise ${shown.noise})` : ''}</span>` +
     (shown.why ? `<span class="card-why">Not now: ${shown.why}</span>` : '') +
-    `</div><span>${a.note}</span></div>` +
+    `</div><span>${shown.note}</span></div>` +
     `<div class="card-watch">${WARN}<span>${who.watch}</span></div>` +
     `</div>`
   );

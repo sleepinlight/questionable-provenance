@@ -1,36 +1,50 @@
 // The six thieves as people: name, tagline, the one thing to watch out for,
-// how they look, and the actions their info card shows. Approved by Andy on
-// 18 December (issue #25). Body colours live in src/look/palette.ts, so the
-// board views and the portraits share them; the face and outfit drawings are
-// in portrait.ts.
+// how they look, and the icon for each action on their info card. Approved
+// by Andy on 18 December (issue #25). Body colours live in src/look/palette.ts,
+// so the board views and the portraits share them; the face and outfit
+// drawings are in portrait.ts.
 //
-// Rules stay in src/sim: costs and noise radii here are read from the tuning
-// file, and the card asks the simulation whether an action is possible.
+// Rules stay in src/sim: an action's name, cost, loudness and why it is not
+// possible come from the simulation (actionChoices). The only actions written
+// here are skills the simulation has not built yet, so the crew sheet can show
+// every thief; tools/coverage.test.ts fails once one of them is registered, so
+// its entry here is deleted then.
 
 import { tuning, type ThiefKind } from '../sim/index.ts';
-
-const { ACTION_AP, DRAG_MOVE, NOISE, PICK_AP, SWAP_AP } = tuning;
 import type { IconName } from './icons.ts';
 
-/** One tile on the info card. */
-export interface CardAction {
+const { ACTION_AP } = tuning;
+
+/** The card icon for each action the simulation registers, by action kind. */
+export const ACTION_ICONS: Readonly<Record<string, IconName>> = {
+  move: 'move',
+  peek: 'peek',
+  knock: 'knock',
+  smash: 'smash',
+  take: 'take',
+  hand: 'hand',
+  subdue: 'subdue',
+  force: 'force',
+  drag: 'drag',
+  pick: 'pick',
+  crack: 'open',
+  swap: 'swap',
+};
+
+/** The icon for an action with no entry above, so a new action still shows. */
+export const FALLBACK_ICON: IconName = 'action';
+
+/** A skill the simulation has not built yet, or an ability that is always on. */
+export interface PlannedSkill {
   icon: IconName;
   label: string;
   /** What it does, one sentence for the detail strip. */
   note: string;
-  /**
-   * The simulation's action kind, which decides whether it is possible and
-   * what it costs once registered. null for an ability that is always on.
-   */
-  sim: string | null;
-  /** AP for an action the simulation has not registered yet, from the tuning file. */
+  /** The action kind it will be registered as, or null for an ability that is always on. */
+  kind: string | null;
   cost: number;
   /** Paid every turn to keep the effect going, marked "/T". */
   perTurn?: boolean;
-  /** Noise radius in tiles, for loud actions. */
-  noise?: number;
-  /** Why it is not possible when the simulation has nothing here to do it to. */
-  needs?: string;
 }
 
 /** Proportions of the full figure, in portrait units (see portrait.ts). */
@@ -57,39 +71,9 @@ export interface Character {
   trousers: string;
   shoes: string;
   build: Build;
-  /** This thief's own skills, first row of the card. */
-  skills: CardAction[];
+  /** Skills not in the simulation yet and always-on abilities, after the registered ones in the card's first row. */
+  planned: PlannedSkill[];
 }
-
-/** What every thief can do (SPEC.md section 4), second row of the card. */
-export const ANYONE: CardAction[] = [
-  { icon: 'move', label: 'Move', sim: 'move', cost: ACTION_AP, note: 'Walk up to your move range. Routes avoid watched tiles where they can.', needs: 'every tile in reach is taken.' },
-  {
-    icon: 'peek',
-    label: 'Peek',
-    sim: 'peek',
-    cost: ACTION_AP,
-    note: 'Look through a closed door without opening it. Never exposes you.',
-    needs: 'stand next to a closed door.',
-  },
-  {
-    icon: 'knock',
-    label: 'Knock',
-    sim: 'knock',
-    cost: ACTION_AP,
-    noise: NOISE.knock,
-    note: `Make a noise here. Guards within ${NOISE.knock} tiles come to look.`,
-  },
-  {
-    icon: 'smash',
-    label: 'Smash',
-    sim: 'smash',
-    cost: ACTION_AP,
-    noise: NOISE.smash,
-    note: 'Break a display case open. Leaves evidence.',
-    needs: 'stand next to a closed display case.',
-  },
-];
 
 export const CREW: Record<ThiefKind, Character> = {
   muscle: {
@@ -102,33 +86,7 @@ export const CREW: Record<ThiefKind, Character> = {
     trousers: '#33384a',
     shoes: '#1a1c24',
     build: { legLen: 34, legW: 12, torsoH: 42, W: 56, w: 42, armW: 13, headR: 13 },
-    skills: [
-      {
-        icon: 'subdue',
-        label: 'Subdue',
-        sim: 'subdue',
-        cost: ACTION_AP,
-        note: 'Put an adjacent guard down for the night. Only works if they cannot see you.',
-        needs: 'no guard next to you.',
-      },
-      {
-        icon: 'force',
-        label: 'Force door',
-        sim: 'force',
-        cost: ACTION_AP,
-        noise: NOISE.force,
-        note: 'Break a locked mechanical door open. Leaves evidence.',
-        needs: 'stand next to a locked door.',
-      },
-      {
-        icon: 'drag',
-        label: 'Drag',
-        sim: 'drag',
-        cost: ACTION_AP,
-        note: `Move a subdued guard out of sight, at move ${DRAG_MOVE}.`,
-        needs: 'nobody to drag yet.',
-      },
-    ],
+    planned: [],
   },
   safecracker: {
     role: 'Safecracker',
@@ -140,24 +98,7 @@ export const CREW: Record<ThiefKind, Character> = {
     trousers: '#2d2a38',
     shoes: '#3a2a22',
     build: { legLen: 40, legW: 9, torsoH: 36, W: 38, w: 32, armW: 9, headR: 12.5 },
-    skills: [
-      {
-        icon: 'pick',
-        label: 'Pick lock',
-        sim: 'pick',
-        cost: PICK_AP,
-        note: 'Open a locked mechanical door silently. You stay at the door while you work.',
-        needs: 'stand next to a locked door.',
-      },
-      {
-        icon: 'open',
-        label: 'Open case',
-        sim: 'crack',
-        cost: ACTION_AP,
-        note: 'Open a display case silently.',
-        needs: 'stand next to a closed display case.',
-      },
-    ],
+    planned: [],
   },
   forger: {
     role: 'Forger',
@@ -169,16 +110,7 @@ export const CREW: Record<ThiefKind, Character> = {
     trousers: '#2c3140',
     shoes: '#6b2430',
     build: { legLen: 40, legW: 8.5, torsoH: 36, W: 34, w: 36, armW: 8, headR: 12.5 },
-    skills: [
-      {
-        icon: 'swap',
-        label: 'Swap fake',
-        sim: 'swap',
-        cost: SWAP_AP,
-        note: 'Hang the fake in place of the target, so the frame is not evidence. One fake per heist.',
-        needs: 'stand at the target.',
-      },
-    ],
+    planned: [],
   },
   hacker: {
     role: 'Hacker',
@@ -190,25 +122,23 @@ export const CREW: Record<ThiefKind, Character> = {
     trousers: '#262b36',
     shoes: '#e9e4d8',
     build: { legLen: 38, legW: 9.5, torsoH: 38, W: 40, w: 38, armW: 10, headR: 12.5 },
-    skills: [
-      { icon: 'loop', label: 'Loop cam', sim: 'loop', cost: ACTION_AP, perTurn: true, note: 'Loop one camera wired to this terminal.', needs: 'stand at a terminal.' },
+    planned: [
+      { icon: 'loop', label: 'Loop cam', kind: 'loop', cost: ACTION_AP, perTurn: true, note: 'Loop one camera wired to this terminal.' },
       {
         icon: 'terminal',
         label: 'Door/laser',
-        sim: 'terminal',
+        kind: 'terminal',
         cost: ACTION_AP,
         perTurn: true,
         note: 'Open or lock an electronic door, or switch off a laser line, wired to this terminal.',
-        needs: 'stand at a terminal.',
       },
       {
         icon: 'radar',
         label: 'Guards',
-        sim: 'radar',
+        kind: 'radar',
         cost: ACTION_AP,
         perTurn: true,
         note: 'Show every guard on the map.',
-        needs: 'only at the security room terminal.',
       },
     ],
   },
@@ -222,10 +152,10 @@ export const CREW: Record<ThiefKind, Character> = {
     trousers: '#1f8f82',
     shoes: '#e9e4d8',
     build: { legLen: 46, legW: 7.5, torsoH: 34, W: 32, w: 24, armW: 7, headR: 12 },
-    skills: [
-      { icon: 'lasers', label: 'Lasers', sim: null, cost: 0, note: 'Walk through laser lines.' },
-      { icon: 'vent', label: 'Vents', sim: null, cost: 0, note: 'Travel through vents.' },
-      { icon: 'climb', label: 'Climb', sim: 'climb', cost: ACTION_AP, note: 'Climb to the skylight at a marked climb point.', needs: 'no climb point here.' },
+    planned: [
+      { icon: 'lasers', label: 'Lasers', kind: null, cost: 0, note: 'Walk through laser lines.' },
+      { icon: 'vent', label: 'Vents', kind: null, cost: 0, note: 'Travel through vents.' },
+      { icon: 'climb', label: 'Climb', kind: 'climb', cost: ACTION_AP, note: 'Climb to the skylight at a marked climb point.' },
     ],
   },
   grifter: {
@@ -238,15 +168,14 @@ export const CREW: Record<ThiefKind, Character> = {
     trousers: '#2b2f3c',
     shoes: '#1a1c24',
     build: { legLen: 40, legW: 9, torsoH: 38, W: 40, w: 34, armW: 9, headR: 12.5 },
-    skills: [
-      { icon: 'disguise', label: 'Disguise', sim: null, cost: 0, note: 'Guards and cameras ignore you.' },
+    planned: [
+      { icon: 'disguise', label: 'Disguise', kind: null, cost: 0, note: 'Guards and cameras ignore you.' },
       {
         icon: 'chat',
         label: 'Chat',
-        sim: 'chat',
+        kind: 'chat',
         cost: ACTION_AP,
         note: 'An adjacent guard stays put and faces you through the next security phase.',
-        needs: 'no guard next to you.',
       },
     ],
   },

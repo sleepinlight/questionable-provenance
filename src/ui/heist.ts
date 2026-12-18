@@ -10,6 +10,7 @@
 
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
 import {
+  actionChoices,
   actionDef,
   allThieves,
   check,
@@ -17,7 +18,6 @@ import {
   encodeReplay,
   handMadeIds,
   handMadeMuseum,
-  legalActions,
   moveOptions,
   newState,
   nextTurn,
@@ -410,11 +410,14 @@ class Heist {
       byTile.set(key, e);
       return e;
     };
-    for (const action of legalActions(state)) {
-      if (action.thief !== sel.kind || action.kind === 'move') continue;
-      // A dry run says where it acts, what on, and whether it is loud. step() is pure.
+    // The simulation lists what this thief can do and which actions are loud;
+    // it leaves out anything aimed at a guard or fixture the crew has not seen.
+    const offered = actionChoices(state, sel.kind)
+      .filter((c) => c.kind !== 'move')
+      .flatMap((c) => c.actions.map((action) => ({ action, loud: c.noise !== null })));
+    for (const { action, loud } of offered) {
+      // A dry run says where it acts and what on. step() is pure.
       const { events } = step(state, action);
-      const loud = events.some((e) => e.type === 'noise');
       if (action.path) {
         const tile = walk(sel.pos, action.path).at(-1) ?? sel.pos;
         const e = entry(tile);
