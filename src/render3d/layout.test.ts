@@ -105,14 +105,13 @@ describe('cutaway', () => {
   });
 
   it('notices a wall that would hide a tile', () => {
-    // A control for the check itself: a full-height block on a wall tile with
-    // a room to its north must hide that room's edge.
+    // A control for the check itself: a full-height block filling a wall tile
+    // with a room to its north must hide that room's edge.
     const museum = handMadeMuseum('museum-1');
-    const layout = buildLayout(museum.map);
-    const wall = layout.walls.find((w) => w.kind === 'base' && museum.map.terrain[(w.z0 - 1) * museum.map.width + w.x0] === 'floor');
-    expect(wall).toBeDefined();
-    const block: Box = { ...wall!, h: SIZE.wallTall };
-    const [x, y] = [wall!.x0, wall!.z0 - 1];
+    const { map } = museum;
+    const i = map.terrain.findIndex((t, i) => t === 'wall' && map.terrain[i - map.width] === 'floor');
+    const [x, y] = [i % map.width, Math.floor(i / map.width) - 1];
+    const block: Box = { x0: x, x1: x + 1, z0: y + 1, z1: y + 2, h: SIZE.wallTall };
     expect(samples(x, y).some(([px, py, pz]) => blocked(px, py, pz, block))).toBe(true);
   });
 

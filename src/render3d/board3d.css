@@ -1,5 +1,5 @@
-/* The 3D board. Colours come from src/ui/style.css (--ink) and from theme.ts,
-   which sets --board-note and --board-hand on the container. */
+/* The 3D board. Its colours come from theme.ts, which sets --board-note,
+   --board-hand and --board-page on the container. */
 
 .board3d {
   position: absolute;
@@ -29,7 +29,7 @@
   font: italic 18px var(--board-hand);
   white-space: nowrap;
   transform: translate(-50%, -100%);
-  text-shadow: 0 1px 2px var(--page);
+  text-shadow: 0 1px 2px var(--board-page);
 }
 
 .board3d-note[hidden] {

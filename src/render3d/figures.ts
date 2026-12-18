@@ -87,9 +87,9 @@ function hair(look: FigureLook): BufferGeometry[] {
       return [cap(), part(sphere(0.075, 8, 6), c, [0, y + 0.12, -0.11])];
     case 'ponytail':
       return [cap(), part(capsule(0.045, 0.16), c, [0, y - 0.02, -0.19], [0.45, 0, 0])];
-    case 'braid':
-      // A braid down one side, in beads.
-      return [cap(), ...[0, 1, 2, 3, 4].map((i) => part(sphere(0.042 - i * 0.003, 6, 5), c, [-0.15 * hw, y - 0.04 - i * 0.065, -0.07]))];
+    case 'curls':
+      // Curls round the face, under a hood when there is one.
+      return [cap(), ...[-1, 1].flatMap((side) => [0, 1].map((i) => part(sphere(0.05, 6, 5), c, [side * (HEAD_R * hw + 0.005), y - 0.02 - i * 0.07, -0.02 - i * 0.02])))];
     case 'bob':
       // A cap plus a shell over the back and sides down to the jaw.
       return [cap(), part(sphere(r + 0.006, 10, 6, Math.PI * 0.75, Math.PI * 1.5, 0, Math.PI * 0.62), c, [0, y, -0.005], [0, 0, 0], [hw, hh, hw])];
@@ -169,6 +169,7 @@ function bodyGeometry(look: FigureLook): BufferGeometry {
     part(sphere(HEAD_R, 12, 9), look.skin, [0, f.head, 0], [0, 0, 0], [hw, hh, hw]),
     ...hair(look),
     ...props(look),
+    ...(look.scarf ? [part(torus(0.07, 0.03), look.scarf, [0, f.neck - 0.02, 0], [Math.PI / 2, 0, 0]), part(box(0.05, 0.16, 0.025), look.scarf, [0.04, f.torso + 0.12, 0.11], [0, 0, 0.15])] : []),
   ]);
 }
 
@@ -250,6 +251,15 @@ function drawFace(look: FigureLook): HTMLCanvasElement {
       else { g.moveTo(x - 9, eyeY - 15 - (f.brows === 'heavy' ? side * 1.5 : 0)); g.lineTo(x + 9, eyeY - 15 + (f.brows === 'heavy' ? side * 1.5 : 0)); }
       g.stroke();
     }
+  }
+  if (has('beard')) {
+    // A full beard round the jaw, leaving the mouth.
+    g.fillStyle = f.moustache ?? look.hair;
+    g.beginPath(); g.ellipse(64, 64, 40, 18, 0, 0, Math.PI); g.ellipse(64, 56, 14, 4, 0, 0, Math.PI * 2); g.fill();
+  }
+  if (has('goatee')) {
+    g.fillStyle = f.moustache ?? look.hair;
+    g.beginPath(); g.ellipse(64, 74, 7, 6, 0, 0, Math.PI * 2); g.ellipse(64, 56, 11, 3, 0, 0, Math.PI * 2); g.fill();
   }
   if (has('moustache')) {
     g.fillStyle = f.moustache ?? look.hair;
@@ -339,9 +349,10 @@ function build(kit: Kit): Figure {
   let light: PointLight | null = null;
   if (torch) {
     armR.rotation.x = -1.15;
+    // The torch lights the floor ahead of the guard, not the guard.
     light = new PointLight(LIGHT.torch.colour, LIGHT.torch.intensity, LIGHT.torch.distance, 1.6);
-    light.position.set(0, -0.5, 0.2);
-    armR.add(light);
+    light.position.set(0, LIGHT.torch.height, LIGHT.torch.ahead);
+    root.add(light);
   }
 
   return {

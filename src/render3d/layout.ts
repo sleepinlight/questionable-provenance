@@ -25,12 +25,11 @@ export interface Box {
   h: number;
 }
 
-/** A wall face or base, with the rooms that raise it when surveyed. */
+/** A wall face, with the rooms that raise it when surveyed. */
 export interface WallPiece extends Box {
   /** Rooms whose survey raises this piece. Empty: always standing (outside, or between no rooms). */
   owners: number[];
-  /** face: a vertical face on a tile edge; base: the low plinth under a wall tile. */
-  kind: 'face' | 'base';
+  kind: 'face';
 }
 
 export interface Painting {
@@ -197,15 +196,14 @@ export function buildLayout(map: MuseumMap): Layout {
         const r = roomAt(map, x + dx, y + dy);
         if (r >= 0) near.add(r);
       }
-      const baseOwners = [...near].sort((a, b) => a - b);
-      walls.push({ kind: 'base', x0: x, x1: x + 1, z0: y, z1: y + 1, h: SIZE.wallBase, owners: baseOwners });
+      const nearby = [...near].sort((a, b) => a - b);
       if (!isWall(map, x, y + 1)) {
         const owners = roomsAround(map, x, y + 1);
-        walls.push({ kind: 'face', x0: x, x1: x + 1, z0: y + 1 - t, z1: y + 1, h: southFace(map, x, y), owners: owners.length ? owners : baseOwners });
+        walls.push({ kind: 'face', x0: x, x1: x + 1, z0: y + 1 - t, z1: y + 1, h: southFace(map, x, y), owners: owners.length ? owners : nearby });
       }
       if (!isWall(map, x + 1, y)) {
         const owners = roomsAround(map, x + 1, y);
-        walls.push({ kind: 'face', x0: x + 1 - t, x1: x + 1, z0: y, z1: y + 1, h: eastFace(map, x, y), owners: owners.length ? owners : baseOwners });
+        walls.push({ kind: 'face', x0: x + 1 - t, x1: x + 1, z0: y, z1: y + 1, h: eastFace(map, x, y), owners: owners.length ? owners : nearby });
       }
     }
   }

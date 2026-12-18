@@ -2,42 +2,38 @@
 // timings. Change the look here; no other file in src/render3d holds a colour
 // or a dimension.
 //
-// The page and ink colours are shared with the rest of the interface, so they
-// are read from src/ui (SHEET_NAVY) and from the CSS variables in
-// src/ui/style.css at runtime instead of being repeated here.
+// Colours the interface and both views share (the sheet, page, ink, amber,
+// alarm red, guard slate and each thief's colour) come from src/ui/palette.ts
+// and are not repeated here.
 
-import { SHEET_NAVY } from '../ui/index.ts';
+import { PALETTE, thiefColour } from '../ui/palette.ts';
 
-/** Colours shared with the HTML interface. Read once when a view is created. */
-export interface SharedColours {
+export { thiefColour };
+
+/** Colours shared with the interface and the flat view. */
+export const SHARED = {
   /** The navy blueprint sheet. */
-  paper: string;
+  paper: PALETTE.sheet,
   /** The page around the sheet. */
-  page: string;
+  page: PALETTE.page,
   /** Off-white linework, labels and the paper model. */
-  ink: string;
-}
-
-export function sharedColours(root: Element = document.documentElement): SharedColours {
-  const css = getComputedStyle(root);
-  const read = (name: string): string => {
-    const value = css.getPropertyValue(name).trim();
-    if (!value) throw new Error(`CSS variable ${name} is missing; load src/ui/style.css`);
-    return value;
-  };
-  return { paper: SHEET_NAVY, page: read('--page'), ink: read('--ink') };
-}
+  ink: `rgb(${PALETTE.ink})`,
+  /** Ink at an opacity, for linework on the sheet. */
+  inkAt: (alpha: number) => `rgba(${PALETTE.ink},${alpha})`,
+  /** Floor of a surveyed room. */
+  surveyed: PALETTE.seen,
+  /** The crew's notes, watched tiles and warnings (SPEC.md 8). */
+  note: PALETTE.note,
+  /** Red is only for lasers and the alarm. */
+  alarm: PALETTE.alarm,
+  guard: PALETTE.guard,
+} as const;
 
 /** Colours used only by the 3D view. */
 export const COLOURS = {
-  /** Rooms the crew has surveyed, drawn lighter than the sheet. */
-  surveyed: '#1d3a6b',
-  /** The crew's handwritten notes, watched tiles and warnings (SPEC.md 8). */
-  note: '#f5a524',
-  /** Red is only for lasers and the alarm. */
-  alarm: '#ff4b4b',
-  /** The paper model: walls, doors and stone. */
-  wall: '#e9e4d8',
+  ...SHARED,
+  /** The paper model: walls, doors and stone, in the ink's off-white. */
+  wall: SHARED.ink,
   /** Props and furniture. */
   prop: '#34507f',
   /** Dark details: frames, wheels, hair, caps. */
@@ -77,25 +73,26 @@ export interface FaceLook {
   iris?: string;
   brows: 'flat' | 'arched' | 'heavy' | 'none';
   mouth: 'line' | 'smile' | 'smirk' | 'open' | 'lips';
-  extras: readonly ('moustache' | 'stubble' | 'freckles' | 'lashes' | 'glasses')[];
-  /** Moustache colour when it differs from the hair. */
+  extras: readonly ('moustache' | 'beard' | 'goatee' | 'stubble' | 'freckles' | 'lashes' | 'glasses')[];
+  /** Moustache or beard colour when it differs from the hair. */
   moustache?: string;
 }
 
 /**
  * How one character looks (SPEC.md 8, with Andy's "middle ground" for the
- * board: rounded limbs and heads, flat shading, a painted face). Faces,
- * hair, genders and props follow the crew portraits mockup from the artwork
- * thread; they are proposals, so change them here. Body shapes are in figure
+ * board: rounded limbs and heads, flat shading, a painted face). The crew
+ * follow the portraits Andy settled on in the artwork thread on 18 December
+ * ("let's proceed with these for now and come back later"), so expect to
+ * change them here. Body shapes are in figure
  * units, where a figure is about 1.2 tall before it is scaled to SIZE.person.
  */
 export interface FigureLook {
-  /** Clothing: torso and arms. */
+  /** Clothing: torso and arms. Thieves wear their colour from src/ui/palette.ts. */
   body: string;
   trousers: string;
   skin: string;
   hair: string;
-  hairStyle: 'crop' | 'bun' | 'ponytail' | 'bob' | 'braid' | 'bald';
+  hairStyle: 'crop' | 'bun' | 'ponytail' | 'bob' | 'curls' | 'bald';
   /** Head width and height, times a round head. */
   head: readonly [number, number];
   /** Torso width at the shoulders and at the hips. */
@@ -111,52 +108,60 @@ export interface FigureLook {
   prop: 'duffel' | 'stethoscope' | 'beret' | 'laptop' | 'rope' | 'lanyard' | 'torch' | 'none';
   /** Thieves wear the eye mask. */
   mask: boolean;
+  /** A scarf round the neck, in this colour. */
+  scarf?: string;
 }
 
 const thief = (look: Omit<FigureLook, 'mask'>): FigureLook => ({ ...look, mask: true });
 
 export const THIEVES: Record<string, FigureLook> = {
+  // Hollis Brack: big, pale, ginger beard, beanie and duffel.
   muscle: thief({
-    body: '#ff6f5c', trousers: '#33384a', skin: '#c98e64', hair: '#2b211c', hairStyle: 'braid', head: [0.96, 1.02],
-    shoulders: 0.46, hips: 0.36, legLength: 0.38, height: 1.04, stride: 0.35,
-    face: { eyes: 'dot', brows: 'heavy', mouth: 'smirk', extras: ['lashes'] }, prop: 'duffel',
+    body: thiefColour('muscle'), trousers: '#33384a', skin: '#f0c8a8', hair: '#c2562b', hairStyle: 'crop', head: [1, 1],
+    shoulders: 0.48, hips: 0.38, legLength: 0.4, height: 1.08, stride: 0.35,
+    face: { eyes: 'dot', brows: 'heavy', mouth: 'line', extras: ['beard'] }, prop: 'duffel',
   }),
+  // Augustin Pell: older, grey moustache, flat cap and stethoscope.
   safecracker: thief({
-    body: '#a98bff', trousers: '#2d2a38', skin: '#f1caa5', hair: '#9a9aa2', hairStyle: 'crop', head: [0.84, 1.1],
-    shoulders: 0.33, hips: 0.3, legLength: 0.42, height: 1, stride: 0.45,
+    body: thiefColour('safecracker'), trousers: '#2d2a38', skin: '#f1caa5', hair: '#9a9aa2', hairStyle: 'crop', head: [0.84, 1.1],
+    shoulders: 0.33, hips: 0.3, legLength: 0.42, height: 0.98, stride: 0.4,
     face: { eyes: 'sleepy', brows: 'flat', mouth: 'line', extras: ['moustache'], moustache: '#c4c4cc' }, prop: 'stethoscope',
   }),
+  // Odile Vance: red scarf, painter's smock, beret and poster tube.
   forger: thief({
-    body: '#f3b83d', trousers: '#2c3140', skin: '#e8b98f', hair: '#5a2e1e', hairStyle: 'bob', head: [0.9, 0.98],
-    shoulders: 0.29, hips: 0.33, legLength: 0.42, height: 0.97, stride: 0.45,
+    body: thiefColour('forger'), trousers: '#2c3140', skin: '#e8b98f', hair: '#5a2e1e', hairStyle: 'bob', head: [0.9, 0.98],
+    shoulders: 0.29, hips: 0.33, legLength: 0.42, height: 0.97, stride: 0.45, scarf: '#c8382c',
     face: { eyes: 'wide', iris: '#3a7d44', brows: 'arched', mouth: 'lips', extras: ['lashes'] }, prop: 'beret',
   }),
+  // June Okafor: young, curls under a hood, glasses, a laptop.
   hacker: thief({
-    body: '#5b9dff', trousers: '#262b36', skin: '#8d5a3b', hair: '#15120f', hairStyle: 'crop', head: [0.98, 1],
-    shoulders: 0.34, hips: 0.33, legLength: 0.4, height: 1, stride: 0.45,
-    face: { eyes: 'dot', brows: 'flat', mouth: 'line', extras: ['glasses'] }, prop: 'laptop',
+    body: thiefColour('hacker'), trousers: '#262b36', skin: '#8d5a3b', hair: '#15120f', hairStyle: 'curls', head: [0.92, 1],
+    shoulders: 0.29, hips: 0.32, legLength: 0.42, height: 0.95, stride: 0.45,
+    face: { eyes: 'wide', brows: 'flat', mouth: 'smile', extras: ['glasses', 'lashes'] }, prop: 'laptop',
   }),
+  // Priya Lark: ponytail, freckles, headband and rope.
   acrobat: thief({
-    body: '#3cc9b6', trousers: '#1f8f82', skin: '#d9a27a', hair: '#1f1a16', hairStyle: 'ponytail', head: [0.86, 1],
+    body: thiefColour('acrobat'), trousers: '#1f8f82', skin: '#d9a27a', hair: '#1f1a16', hairStyle: 'ponytail', head: [0.86, 1],
     shoulders: 0.26, hips: 0.27, legLength: 0.48, height: 1, stride: 0.6,
     face: { eyes: 'wide', brows: 'arched', mouth: 'open', extras: ['freckles', 'lashes'] }, prop: 'rope',
   }),
+  // Desmond Quayle: round friendly face, goatee, darker skin, tie and clipboard.
   grifter: thief({
-    body: '#e98fc0', trousers: '#2b2f3c', skin: '#a8714a', hair: '#2a1d15', hairStyle: 'crop', head: [0.92, 1.06],
-    shoulders: 0.34, hips: 0.31, legLength: 0.42, height: 1.02, stride: 0.45,
-    face: { eyes: 'sleepy', brows: 'arched', mouth: 'smirk', extras: ['moustache', 'stubble'] }, prop: 'lanyard',
+    body: thiefColour('grifter'), trousers: '#2b2f3c', skin: '#7a4a2e', hair: '#1d1612', hairStyle: 'crop', head: [1.04, 0.98],
+    shoulders: 0.35, hips: 0.33, legLength: 0.41, height: 1.02, stride: 0.45,
+    face: { eyes: 'dot', brows: 'arched', mouth: 'smile', extras: ['goatee'] }, prop: 'lanyard',
   }),
 };
 /** A thief kind with no entry above. */
 export const DEFAULT_THIEF: FigureLook = thief({
-  body: '#cccccc', trousers: '#2b2f3c', skin: '#d9a27e', hair: '#3b2a20', hairStyle: 'crop', head: [0.92, 1],
+  body: SHARED.ink, trousers: '#2b2f3c', skin: '#d9a27e', hair: '#3b2a20', hairStyle: 'crop', head: [0.92, 1],
   shoulders: 0.32, hips: 0.3, legLength: 0.42, height: 1, stride: 0.45,
   face: { eyes: 'dot', brows: 'flat', mouth: 'line', extras: [] }, prop: 'none',
 });
 
 /** Guards: slate blue with a cap and a torch. Each guard id picks one of these faces. */
 const guard = (look: Pick<FigureLook, 'skin' | 'hair' | 'hairStyle' | 'head' | 'shoulders' | 'hips' | 'height' | 'face'>): FigureLook => ({
-  ...look, body: '#5a6c98', trousers: '#34436b', legLength: 0.42, stride: 0.4, prop: 'torch', mask: false,
+  ...look, body: SHARED.guard, trousers: '#34436b', legLength: 0.42, stride: 0.4, prop: 'torch', mask: false,
 });
 export const GUARDS: readonly FigureLook[] = [
   guard({ skin: '#d9a27e', hair: '#4a3626', hairStyle: 'crop', head: [0.96, 1.04], shoulders: 0.38, hips: 0.34, height: 1.02, face: { eyes: 'dot', brows: 'heavy', mouth: 'line', extras: ['moustache'] } }),
@@ -178,8 +183,6 @@ export const SIZE = {
   wallStub: 0.2,
   /** Thickness of a wall face. */
   wallFace: 0.12,
-  /** The low plinth every drawn wall tile sits on. */
-  wallBase: 0.1,
   hedge: 0.22,
   /** A person from feet to the top of the head. */
   person: 0.8,
@@ -218,7 +221,8 @@ export const LIGHT = {
   key: { colour: '#fff4e2', intensity: 1.9, shadowMap: 2048 },
   /** The sheet glows a little so the navy stays readable under the key light. */
   sheetGlow: 0.5,
-  torch: { colour: '#ffb347', intensity: 3, distance: 3.5 },
+  /** A guard's torch: a warm pool on the floor this far ahead of the guard, in tiles. */
+  torch: { colour: '#ffb347', intensity: 2.2, distance: 3, height: 0.35, ahead: 1.3 },
   target: { colour: '#fff0cf', intensity: 14, distance: 4 },
 } as const;
 

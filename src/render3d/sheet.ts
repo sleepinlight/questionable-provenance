@@ -5,7 +5,7 @@
 
 import type { Fixture, MuseumMap, Point } from '../sim/index.ts';
 import type { Layout } from './layout.ts';
-import { COLOURS, FONT, SIZE, type SharedColours } from './theme.ts';
+import { COLOURS, FONT, SIZE } from './theme.ts';
 
 export interface SheetInput {
   layout: Layout;
@@ -19,11 +19,6 @@ export interface SheetInput {
 export function sheetBounds(map: MuseumMap): { x0: number; z0: number; w: number; d: number } {
   const m = SIZE.margin;
   return { x0: -m, z0: -m, w: map.width + 2 * m, d: map.height + 2 * m };
-}
-
-function rgba(hex: string, alpha: number): string {
-  const n = parseInt(hex.replace('#', ''), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
 /** Text in capitals with letter spacing, as on a drafting sheet. */
@@ -41,7 +36,7 @@ function spaced(g: CanvasRenderingContext2D, text: string, x: number, y: number,
   g.textAlign = align;
 }
 
-export function drawSheet(canvas: HTMLCanvasElement, input: SheetInput, colours: SharedColours): void {
+export function drawSheet(canvas: HTMLCanvasElement, input: SheetInput): void {
   const { layout, surveyed, fixtures } = input;
   const { map } = layout;
   const P = SIZE.sheetPx;
@@ -52,10 +47,10 @@ export function drawSheet(canvas: HTMLCanvasElement, input: SheetInput, colours:
   if (!g) return;
   const X = (x: number) => (x - b.x0) * P;
   const Z = (z: number) => (z - b.z0) * P;
-  const ink = (a: number) => rgba(colours.ink, a);
+  const ink = COLOURS.inkAt;
   const t = (x: number, y: number) => map.terrain[y * map.width + x];
 
-  g.fillStyle = colours.paper;
+  g.fillStyle = COLOURS.paper;
   g.fillRect(0, 0, canvas.width, canvas.height);
 
   // Drafting grid, stronger every five tiles, aligned with the board.
@@ -168,12 +163,11 @@ export function drawSheet(canvas: HTMLCanvasElement, input: SheetInput, colours:
     if (f.kind !== 'door') continue;
     const { x, y } = f.pos;
     const horizontal = t(x - 1, y) === 'wall' && t(x + 1, y) === 'wall';
-    g.fillStyle = colours.paper;
     g.strokeStyle = ink(f.locked ? 0.95 : 0.7);
     g.beginPath();
     if (horizontal) { g.moveTo(X(x), Z(y + 1)); g.arc(X(x), Z(y + 1), P, -Math.PI / 2, 0); }
     else { g.moveTo(X(x + 1), Z(y)); g.arc(X(x + 1), Z(y), P, Math.PI / 2, Math.PI); }
-    g.closePath(); g.fill(); g.stroke();
+    g.closePath(); g.stroke();
   }
 
   // Room names, drawn after the walls so they sit on top.
@@ -229,7 +223,7 @@ export function drawSheet(canvas: HTMLCanvasElement, input: SheetInput, colours:
   // Title block, bottom right.
   const tw = P * 8.6, th = P * 2.4;
   const tx = canvas.width - P * 0.6 - tw - P * 0.4, tz = canvas.height - P * 0.6 - th - P * 0.4;
-  g.fillStyle = colours.paper; g.fillRect(tx, tz, tw, th);
+  g.fillStyle = COLOURS.paper; g.fillRect(tx, tz, tw, th);
   g.strokeStyle = ink(0.95); g.lineWidth = 2; g.strokeRect(tx, tz, tw, th);
   g.lineWidth = 1; g.beginPath();
   g.moveTo(tx, tz + th * 0.45); g.lineTo(tx + tw, tz + th * 0.45);

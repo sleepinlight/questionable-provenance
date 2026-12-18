@@ -7,7 +7,7 @@
 import './board3d.css';
 import gsap from 'gsap';
 import {
-  CanvasTexture, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, Object3D, OrthographicCamera, PCFSoftShadowMap,
+  CanvasTexture, DirectionalLight, HemisphereLight, Mesh, MeshStandardMaterial, Object3D, OrthographicCamera, PCFShadowMap,
   Plane, PlaneGeometry, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Sprite,
 } from 'three';
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
@@ -17,7 +17,8 @@ import { buildLayout, type Layout } from './layout.ts';
 import { Overlay } from './overlay.ts';
 import { Scenery } from './scenery.ts';
 import { drawSheet, sheetBounds } from './sheet.ts';
-import { CAMERA, COLOURS, FONT, LIGHT, TIMING, sharedColours, type SharedColours } from './theme.ts';
+import { withWalkedSurvey } from './survey-stand-in.ts';
+import { CAMERA, COLOURS, FONT, LIGHT, TIMING } from './theme.ts';
 
 /** The 3D view, plus what the screenshot scripts need to aim the pointer. */
 export interface BoardView3D extends BoardView {
@@ -39,14 +40,29 @@ interface Piece {
 const key = (p: Point) => `${p.x},${p.y}`;
 const dirBetween = (a: Point, b: Point): Dir => (b.x > a.x ? 'E' : b.x < a.x ? 'W' : b.y < a.y ? 'N' : 'S');
 
+declare global {
+  interface Window {
+    /** Test hook: the client pixel at the centre of a tile in the 3D view. */
+    board3d?: {
+      tileCenter(tile: Point): { x: number; y: number };
+      /** Draw calls and triangles in the last frame, and the time to render one frame now, in ms. */
+      stats(): { calls: number; triangles: number; renderMs: number; gpu: string };
+    };
+  }
+}
+
 export const createBoardView: CreateBoardView = (container) => createBoardView3d(container);
 
 export function createBoardView3d(container: HTMLElement): BoardView3D {
   return new Board3D(container);
 }
 
+/** The view for the heist screen's URL: ?survey=walk adds the fog stand-in (survey-stand-in.ts). */
+export function boardViewFor(params: URLSearchParams): CreateBoardView {
+  return params.get('survey') === 'walk' ? withWalkedSurvey(createBoardView) : createBoardView;
+}
+
 class Board3D implements BoardView3D {
-  private readonly colours: SharedColours;
   private readonly element = document.createElement('div');
   private readonly note = document.createElement('div');
   private readonly renderer: WebGLRenderer;
@@ -81,25 +97,26 @@ class Board3D implements BoardView3D {
   private readonly listeners: [EventTarget, string, EventListener, AddEventListenerOptions | undefined][] = [];
 
   constructor(private readonly container: HTMLElement) {
-    this.colours = sharedColours();
     this.element.className = 'board3d';
     this.element.style.setProperty('--board-note', COLOURS.note);
     this.element.style.setProperty('--board-hand', FONT.hand);
+    this.element.style.setProperty('--board-page', COLOURS.page);
     this.note.className = 'board3d-note';
     this.note.hidden = true;
     this.renderer = new WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFSoftShadowMap;
+    this.renderer.shadowMap.type = PCFShadowMap;
     this.element.append(this.renderer.domElement, this.note);
     container.append(this.element);
 
-    this.renderer.setClearColor(this.colours.page);
+    this.renderer.setClearColor(COLOURS.page);
     this.scene.add(new HemisphereLight(LIGHT.hemi.sky, LIGHT.hemi.ground, LIGHT.hemi.intensity));
     this.key = new DirectionalLight(LIGHT.key.colour, LIGHT.key.intensity);
     this.key.castShadow = true;
     this.key.shadow.mapSize.set(LIGHT.key.shadowMap, LIGHT.key.shadowMap);
     this.key.shadow.bias = -0.0006;
+    this.key.shadow.radius = 3;
     this.scene.add(this.key, this.key.target);
 
     this.listen(this.element, 'pointerdown', (e) => this.onPointerDown(e as PointerEvent));
@@ -112,6 +129,23 @@ class Board3D implements BoardView3D {
     this.listen(window, 'keyup', (e) => this.onKey(e as KeyboardEvent, false));
     this.listen(window, 'blur', () => this.keys.clear());
 
+    window.board3d = {
+      tileCenter: (p) => {
+        const s = this.tileToScreen(p);
+        const r = this.element.getBoundingClientRect();
+        return { x: r.left + s.x, y: r.top + s.y };
+      },
+      stats: () => {
+        const gl = this.renderer.getContext();
+        const t0 = performance.now();
+        this.renderer.render(this.scene, this.camera);
+        gl.finish();
+        const renderMs = performance.now() - t0;
+        const debug = gl.getExtension('WEBGL_debug_renderer_info');
+        const { calls, triangles } = this.renderer.info.render;
+        return { calls, triangles, renderMs, gpu: debug ? String(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)) : 'unknown' };
+      },
+    };
     this.resize = new ResizeObserver(() => this.fit());
     this.resize.observe(this.element);
     this.fit();
@@ -272,6 +306,7 @@ class Board3D implements BoardView3D {
     this.clearMuseum();
     this.renderer.dispose();
     this.element.remove();
+    delete window.board3d;
   }
 
   tileToScreen(tile: Point): { x: number; y: number } {
@@ -337,7 +372,7 @@ class Board3D implements BoardView3D {
     const fixtures = view.fixtures.filter((f) => f.kind === 'door');
     const drawn = JSON.stringify([view.surveyed, fixtures.map((f) => [f.pos, f.kind === 'door' && f.locked]), target]);
     if (drawn === this.sheet.drawn) return Promise.resolve();
-    drawSheet(this.sheet.canvas, { layout: this.layout, surveyed: new Set(view.surveyed), fixtures, target }, this.colours);
+    drawSheet(this.sheet.canvas, { layout: this.layout, surveyed: new Set(view.surveyed), fixtures, target });
     this.sheet.texture.needsUpdate = true;
     this.sheet.drawn = drawn;
     this.markDirty();

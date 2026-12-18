@@ -1,7 +1,7 @@
 // The paper model standing on the sheet: walls, hedges, the van, doors, the
 // display case and its target, the prop kit and the paintings. Built once per
 // museum from the layout; rooms rise from the sheet when first surveyed.
-// Geometry and materials are shared: every wall face and base is one
+// Geometry and materials are shared: every wall face is one
 // instanced mesh, and props reuse one geometry per shape.
 
 import gsap from 'gsap';
