@@ -115,26 +115,19 @@ export function playerView(state: State): PlayerView {
   };
 }
 
-/** Ids of the guards and cameras the crew can see now: guards in view, and watchers that are known fixtures. */
-export function visibleWatchers(state: State): Set<string> {
-  const grid = sightMap(state);
-  const from = eyes(state);
-  const out = new Set(state.known);
-  for (const g of state.guards) if (!g.subdued && guardInView(state, grid, g, from)) out.add(g.id);
-  return out;
-}
-
-/** PlayerView.watched without building the whole view, for move previews. */
+/**
+ * PlayerView.watched without building the whole view, for move previews:
+ * the cones of watchers the crew can see, as far as the crew knows the
+ * museum, so a cone never stops at a wall or feature they have not seen.
+ */
 export function visibleWatched(state: State): Point[] {
-  const visible = visibleWatchers(state);
-  return unique(state, allWatches(state).filter((w) => visible.has(w.by)).flatMap((w) => w.tiles));
+  return unique(state, allWatches(knownState(state)).flatMap((w) => w.tiles));
 }
 
-/** PlayerView.covered: one entry per tile, only behind fixtures the crew knows of. */
+/** PlayerView.covered: one entry per tile, only behind fixtures the crew knows of, in cones as the crew knows them. */
 function visibleCovered(state: State): CoveredTile[] {
-  const visible = visibleWatchers(state);
   const known = new Set(state.known);
-  const watches = allWatches(state).filter((w) => visible.has(w.by));
+  const watches = allWatches(knownState(state));
   const seen = new Set(watches.flatMap((w) => w.tiles.map((p) => tileIndex(state.map, p))));
   const out = new Map<number, CoveredTile>();
   for (const w of watches) {
@@ -158,18 +151,20 @@ export interface NextTurn {
   npcPaths: { npc: string; from: Point; path: Point[] }[];
 }
 
-/** What the next security phase will do if the turn ends now, for watchers and staff the crew can see. */
+/**
+ * What the next security phase will do if the turn ends now, for watchers and
+ * staff the crew can see, played out on the museum as the crew knows it: a
+ * guard or feature they have not seen shapes no path and stops no cone.
+ */
 export function nextTurn(state: State): NextTurn {
-  const visible = visibleWatchers(state);
-  const grid = sightMap(state);
-  const eye = eyes(state);
-  const staff = new Set(state.npcs.filter((n) => guardInView(state, grid, n, eye)).map((n) => n.id));
-  const all = forecast(state);
-  const from = (id: string): Point => ({ ...[...state.guards, ...state.npcs].find((p) => p.id === id)!.pos });
-  const f = all.filter((w) => visible.has(w.by));
+  const known = knownState(state);
+  const staff = new Set(known.npcs.map((n) => n.id));
+  const all = forecast(known);
+  const from = (id: string): Point => ({ ...[...known.guards, ...known.npcs].find((p) => p.id === id)!.pos });
+  const watchers = all.filter((w) => !staff.has(w.by));
   return {
-    watched: unique(state, f.flatMap((w) => w.tiles)),
-    guardPaths: f.filter((w) => w.path.length > 0).map((w) => ({ guard: w.by, from: from(w.by), path: w.path })),
+    watched: unique(state, watchers.flatMap((w) => w.tiles)),
+    guardPaths: watchers.filter((w) => w.path.length > 0).map((w) => ({ guard: w.by, from: from(w.by), path: w.path })),
     npcPaths: all.filter((w) => staff.has(w.by) && w.path.length > 0).map((w) => ({ npc: w.by, from: from(w.by), path: w.path })),
   };
 }

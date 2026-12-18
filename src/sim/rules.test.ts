@@ -525,3 +525,50 @@ describe('move previews (3.3)', () => {
     expect(reach(onPlan, 'muscle')['10,4']).toBeUndefined();
   });
 });
+
+describe('the watched tint, as the crew knows the museum (3.3, 3.10, #141)', () => {
+  // A guard at 5,4 inside a hall no thief has seen into faces south, where a
+  // column at 5,6 stands in his way. The crew sees him on the security
+  // monitors (3.10), not the hall itself.
+  const hall = (header: string[]) => {
+    const s = setup(
+      ['room a Hall', 'guard g1 S 5,4', ...header],
+      [
+        '=VVV=========',
+        ',,,,,,,,,,,,,',
+        ',,,,,,,,,,,,,',
+        '#############',
+        '#aaaaaaaaaaa#',
+        '#aaaaaaaaaaa#',
+        '#aaaaIaaaaaa#',
+        '#aaaaaaaaaaa#',
+        '#aaaaaaaaaaT#',
+        '#############',
+      ],
+      ['hacker', 'muscle', 'safecracker'],
+    );
+    s.monitors = s.turn;
+    return s;
+  };
+  const has = (tiles: Point[], x: number, y: number) => tiles.some((p) => p.x === x && p.y === y);
+
+  it('runs past a column the crew has not seen, now and next turn', () => {
+    const s = hall(['offplan 5,6']);
+    const view = playerView(s);
+    expect(view.guards.map((g) => g.id)).toEqual(['g1']);
+    expect(view.surveyed).toEqual([]);
+    expect(view.fixtures.some((f) => f.pos.x === 5 && f.pos.y === 6)).toBe(false);
+    // The guard really cannot see past the column...
+    expect(watched(s, { x: 5, y: 7 })).toBe(false);
+    // ...but the crew does not know it is there, so the tint does not stop at it.
+    expect(has(view.watched, 5, 7)).toBe(true);
+    expect(has(nextTurn(s).watched, 5, 7)).toBe(true);
+  });
+
+  it('stops at the column once it is on the plan', () => {
+    const s = hall([]);
+    expect(has(playerView(s).watched, 5, 5)).toBe(true);
+    expect(has(playerView(s).watched, 5, 7)).toBe(false);
+    expect(has(nextTurn(s).watched, 5, 7)).toBe(false);
+  });
+});
