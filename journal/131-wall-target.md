@@ -13,7 +13,7 @@
   "Horizon, Pell Island"; with the fix it reads "Quiet Arithmetic No. 4,
   Ines Marchetti, 1971". Plus a unit test for the label in storage, `npm test`,
   `npm run build` and a clean 500-heist fuzz.
-- Surprised: the existing debrief Playwright test already fails on main, since
-  the Acrobat made four thieves (#138).
+- Surprised: the debrief Playwright test failed on my first checkout because
+  the Acrobat made four thieves; #119 fixed it on main meanwhile.
 - Not finished: the frame shape still follows the generated kind, not the
   target's weight; they agree for museum 1.
