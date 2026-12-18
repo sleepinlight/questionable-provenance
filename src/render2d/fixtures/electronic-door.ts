@@ -2,6 +2,7 @@
 // locked; dashed while someone stands in it.
 
 import { ink, PALETTE } from '../../look/index.ts';
+import { doorLocked } from '../../sim/index.ts';
 import { look } from './look.ts';
 
 look({
@@ -27,7 +28,7 @@ look({
     }
     g.stroke();
     g.setLineDash([]);
-    if (f.locked && !occupied) {
+    if (doorLocked(f) && !occupied) {
       g.fillStyle = ink(0.95);
       g.fillRect(px + ts * 0.4, py + ts * 0.4, ts * 0.2, ts * 0.2);
     }
