@@ -4,7 +4,7 @@
 
 export type * from './types.ts';
 export { step, check, legalActions, forecast, type WatcherForecast } from './step.ts';
-export { newState, parseMuseum, type Museum, type MuseumDraft } from './museum.ts';
+export { crewSize, newState, parseMuseum, type Museum, type MuseumDraft } from './museum.ts';
 export { handMadeIds, handMadeMuseum } from './museums/index.ts';
 export { playerView, nextTurn, type PlayerView, type GuardSighting, type NpcSighting, type NextTurn } from './view.ts';
 export { moveOptions, type MoveOption } from './preview.ts';

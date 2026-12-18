@@ -2,7 +2,7 @@
 // play run with invariants checked every step.
 
 import { describe, expect, it } from 'vitest';
-import { newState } from './museum.ts';
+import { crewSize, newState } from './museum.ts';
 import { handMadeIds, handMadeMuseum } from './museums/index.ts';
 import { decodeReplay, encodeReplay } from './replay.ts';
 import { hashValue, nextRandom } from './rng.ts';
@@ -155,5 +155,15 @@ describe('text rendering', () => {
     expect(rows[2]).toBe('===MSV====================');
     expect(rows[9]).toBe(',,#.....+........^....#,,,');
     expect(rows.join('\n')).toContain('*');
+  });
+});
+
+describe('crew size (section 4)', () => {
+  it('is CREW_SIZE, or fewer when the van has fewer tiles', () => {
+    const museum = handMadeMuseum('museum-1');
+    expect(crewSize(museum)).toBe(3);
+    // More van tiles than the crew size do not ask for more thieves; fewer cap it.
+    expect(crewSize({ ...museum, start: [...museum.start, { x: 6, y: 1 }] })).toBe(3);
+    expect(crewSize({ ...museum, start: museum.start.slice(0, 2) })).toBe(2);
   });
 });

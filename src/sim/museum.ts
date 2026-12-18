@@ -27,7 +27,7 @@ import { allFixtureDefs, allMechanics, thiefDef } from './registry.ts';
 import { hashString } from './rng.ts';
 import { observe } from './sight.ts';
 import { nightClock } from './alarm.ts';
-import { AP_PER_TURN } from './tuning.ts';
+import { AP_PER_TURN, CREW_SIZE } from './tuning.ts';
 import type { Fixture, Guard, MuseumMap, Npc, Point, State, Terrain, ThiefKind } from './types.ts';
 
 /** A museum as parsed: the fixed map plus the movable things at the start. */
@@ -162,6 +162,11 @@ export function parseMuseum(id: string, text: string): Museum {
     if (t === 'van') start.push({ x: i % width, y: Math.floor(i / width) });
   });
   return { map: draft.map, fixtures: draft.fixtures, guards: draft.guards, npcs: draft.npcs, targetAt: draft.targetAt, start, offPlan: hidden };
+}
+
+/** How many thieves the player picks for this museum: the crew size (section 4), or fewer if the van has fewer tiles. */
+export function crewSize(museum: Museum): number {
+  return Math.min(CREW_SIZE, museum.start.length);
 }
 
 /** The state at the start of turn 1: the crew stands on the van tiles in crew order. */
