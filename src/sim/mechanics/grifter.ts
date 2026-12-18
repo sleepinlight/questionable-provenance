@@ -57,7 +57,7 @@ register({
     name: 'Grifter',
     move: MOVE.grifter,
     heavy: 'slow',
-    abilities: [{ key: 'disguise', label: 'Disguise', note: 'Guards and cameras ignore you.', off: disguiseOff }],
+    abilities: [{ key: 'disguise', label: 'Disguise', note: 'While disguised, guards and cameras ignore you.', off: disguiseOff }],
   },
   actions: [
     {
