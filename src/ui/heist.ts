@@ -133,6 +133,7 @@ class Heist {
     private readonly history: Entry[],
     note: string,
   ) {
+    this.loaded = history.length;
     const screen = el('div', 'heist');
     const board = el('div', 'heist-board');
     const top = el('header', 'heist-top');
@@ -195,6 +196,8 @@ class Heist {
   }
 
   private readonly onKey = (e: KeyboardEvent): void => this.key(e);
+  /** How many history entries came from the address: a heist that ends within them was replayed, not played. */
+  private readonly loaded: number;
   /** Takes down the debrief once the heist ends. */
   private closeDebrief: (() => void) | null = null;
 
@@ -550,6 +553,7 @@ class Heist {
           crew: first.crew.map((t) => t.kind),
           story: won ? wonText(view) : lostText(view, this.history[this.history.length - 1]!.events),
           replay: this.replay(),
+          played: this.history.length > this.loaded,
           view: this.opts.params.get('view'),
           store: localStorage,
         });

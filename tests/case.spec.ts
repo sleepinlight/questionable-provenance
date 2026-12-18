@@ -73,15 +73,38 @@ test('the heist needs a crew from the picker', async ({ page }) => {
   await expect(page.locator('.heist-error')).toHaveText(/No crew picked/);
 });
 
-test('a won heist ends on the debrief: score, other crews, the share line, and the piece in the collection', async ({ page }) => {
-  await page.goto(`/?replay=${MUSEUM_1_WIN}&view=2d`);
+/** MUSEUM_1_WIN without its last move: the Safecracker stands at 7,2 with the piece, one move from the van. */
+const ONE_MOVE_LEFT = MUSEUM_1_WIN.replace(/_Smove\.pWWN$/, '');
+
+/** Play the winning move by hand: select the Safecracker and click the van tile at 5,1. */
+async function playLastMove(page: import('@playwright/test').Page): Promise<void> {
+  await page.goto(`/?replay=${ONE_MOVE_LEFT}&view=2d`);
+  await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
+  await page.keyboard.press('2');
+  const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 5, y: 1 }));
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.click(c.x, c.y);
+}
+
+test('a heist won here ends on the debrief: score, other crews, the share line, and the piece in the collection', async ({ page }) => {
+  await playLastMove(page);
   const debrief = page.locator('.debrief');
   await expect(debrief).toBeVisible();
   await expect(debrief.locator('.debrief-score .total')).toContainText('1340');
+  await expect(debrief.locator('.debrief-best')).toHaveText('First win for this crew here.');
+  // Three thieves are built, so there is one crew to pick.
+  await expect(debrief.locator('.debrief-others')).toHaveText('Yours is the only crew there is to pick for now.');
   await expect(debrief.locator('.debrief-share code')).toHaveText('Questionable Provenance museum-1 · Muscle / Safecracker / Forger · 8 turns · ghost');
   await page.screenshot({ path: 'screenshots/debrief.png' });
   await page.goto('/?collection');
   await expect(page.locator('.wall-piece')).toHaveCount(1);
+});
+
+test('a finished replay loaded from a link shows the debrief but records nothing', async ({ page }) => {
+  await page.goto(`/?replay=${MUSEUM_1_WIN}&view=2d`);
+  await expect(page.locator('.debrief-best')).toHaveText(/A replay: watched, not stolen/);
+  expect(await page.evaluate(() => [localStorage.getItem('questionable-provenance.collection.v1'), localStorage.getItem('questionable-provenance.best.v1')])).toEqual([null, null]);
+  await page.screenshot({ path: 'screenshots/debrief-replay.png' });
 });
 
 test('the debrief still shows when storage refuses the write', async ({ page }) => {
@@ -90,7 +113,7 @@ test('the debrief still shows when storage refuses the write', async ({ page }) 
       throw new DOMException('full', 'QuotaExceededError');
     };
   });
-  await page.goto(`/?replay=${MUSEUM_1_WIN}&view=2d`);
+  await playLastMove(page);
   await expect(page.locator('.debrief-best')).toHaveText(/Could not save this win/);
   await expect(page.locator('.debrief-share code')).toContainText('8 turns · ghost');
 });

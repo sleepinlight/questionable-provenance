@@ -3,7 +3,7 @@
 // heist adds its piece to the collection (src/art) and records the team's best.
 // Score, winnable crews and wording of the rules come from the simulation.
 
-import { score, thiefDef, winningCrews, type State, type ThiefKind } from '../sim/index.ts';
+import { allThieves, score, thiefDef, winningCrews, type State, type ThiefKind } from '../sim/index.ts';
 import { artworkCanvas, makeArtwork } from '../art/index.ts';
 import { addToCollection } from '../art/collection.ts';
 import { CREW } from '../crew/index.ts';
@@ -21,6 +21,8 @@ export interface DebriefOptions {
   /** One or two sentences on how it went. */
   story: string;
   replay: string;
+  /** The player played the heist's end here. A replay loaded from a link is shown but never recorded. */
+  played: boolean;
   /** The ?view= the heist used, kept on links. */
   view: string | null;
   store: Store;
@@ -39,6 +41,20 @@ export function shareLine(state: State, crew: readonly ThiefKind[]): string {
   return parts.join(' · ');
 }
 
+/** Crews of this size the registered thieves can make. */
+function crewCount(size: number): number {
+  let n = 1;
+  for (let i = 0; i < size; i++) n = (n * (allThieves().length - i)) / (i + 1);
+  return n;
+}
+
+/** "N other crews can pull this off" (SPEC section 7), worded for when there is no other crew to pick. */
+function othersLine(others: number, crews: number): string {
+  if (crews <= 1) return 'Yours is the only crew there is to pick for now.';
+  if (others === 0) return `None of the other ${crews - 1} crews could pull this off.`;
+  return `${others} other crew${others === 1 ? '' : 's'} can pull this off.`;
+}
+
 /** Shows the debrief over the heist screen; returns a function that removes it. */
 export function showDebrief(host: HTMLElement, o: DebriefOptions): () => void {
   const { state, crew } = o;
@@ -47,7 +63,7 @@ export function showDebrief(host: HTMLElement, o: DebriefOptions): () => void {
   let best: number | null = null;
   // Storage can be full or blocked; the win screen shows either way.
   let saved = true;
-  if (won && points) {
+  if (won && points && o.played) {
     try {
       best = recordScore(o.store, state.seed, crew, points.total);
       addToCollection(o.store, {
@@ -82,9 +98,9 @@ export function showDebrief(host: HTMLElement, o: DebriefOptions): () => void {
     (points
       ? `<table class="debrief-score">${points.parts.map((p) => `<tr><td>${p.label}</td><td>${p.points > 0 ? '+' : ''}${p.points}</td></tr>`).join('')}` +
         `<tr class="total"><td>Score</td><td>${points.total}</td></tr></table>` +
-        `<p class="debrief-best">${!saved ? 'Could not save this win: the browser refused the storage.' : best === null ? 'First win for this crew here.' : best >= points.total ? `This crew's best here: ${best}.` : `New best for this crew. The old one was ${best}.`}</p>`
+        `<p class="debrief-best">${!o.played ? 'A replay: watched, not stolen. Nothing goes on your wall.' : !saved ? 'Could not save this win: the browser refused the storage.' : best === null ? 'First win for this crew here.' : best >= points.total ? `This crew's best here: ${best}.` : `New best for this crew. The old one was ${best}.`}</p>`
       : '') +
-    `<p class="debrief-others">${others === 0 ? 'No other crew could pull this off.' : `${others} other crew${others === 1 ? '' : 's'} can pull this off.`}</p>` +
+    `<p class="debrief-others">${othersLine(others, crewCount(crew.length))}</p>` +
     `<div class="debrief-share"><code></code><button type="button" class="debrief-copy">Copy</button></div>` +
     `<nav class="debrief-links"><a href="${link({ seed: state.seed })}">Case it again</a><a href="./">Title</a>` +
     (won ? `<a href="?collection">The collection</a>` : '') +
