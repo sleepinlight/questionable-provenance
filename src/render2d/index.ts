@@ -892,7 +892,7 @@ function drawNotes(g: CanvasRenderingContext2D, view: PlayerView, o: BoardOverla
     return;
   }
   if (o.path) {
-    const lines = [`MOVE ${o.path.tiles.length} · 1 AP`];
+    const lines = [`MOVE ${o.path.tiles.length} · ${o.path.cost} AP`];
     if (o.path.exposed) lines.push(`SEEN ON ${o.path.exposed} TILE${o.path.exposed > 1 ? 'S' : ''}`);
     note(g, lines, h, ts);
   }

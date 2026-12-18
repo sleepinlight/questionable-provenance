@@ -73,7 +73,13 @@ export interface BoardOverlay {
    * with the step direction into each tile so arrows can be drawn. Null when
    * the hovered tile is not a move.
    */
-  path: { tiles: Point[]; dirs: Dir[]; exposed: number } | null;
+  path: {
+    tiles: Point[];
+    dirs: Dir[];
+    exposed: number;
+    /** The move's AP cost from the sim. */
+    cost: number;
+  } | null;
 
   /**
    * Tiles where a click would do something other than move, with a short
