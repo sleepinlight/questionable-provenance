@@ -18,7 +18,7 @@ import { parsePoint, same } from '../grid.ts';
 import { fixture, register, thiefDef, type FixtureOf, type Mover } from '../registry.ts';
 import type { Fixture, State } from '../types.ts';
 import { terrainAt } from '../world.ts';
-import { hold, lapse, type Held } from './terminal.ts';
+import { held, hold, lapse, type Held } from './terminal.ts';
 
 declare module '../types.ts' {
   interface FixtureKinds {
@@ -33,8 +33,6 @@ declare module '../types.ts' {
       lit: boolean;
       /** Turns left in the current phase, counting this one: 1 means it toggles in the next security phase. */
       left: number;
-      /** Switched off at a terminal (the Hacker): dark whatever the cycle says. Set only by the hold (terminal.ts). */
-      cut: boolean;
     };
   }
   interface EventKinds {
@@ -48,9 +46,14 @@ declare module '../types.ts' {
 
 type Laser = FixtureOf<'laser'>;
 
+/** True while the Hacker holds this line switched off at a terminal: dark whatever the cycle says. */
+export function laserCut(f: Laser): boolean {
+  return held(f);
+}
+
 /** True while this laser tile's beam is live: lit on its cycle and not switched off. */
 export function laserLive(f: Laser): boolean {
-  return f.lit && !f.cut;
+  return f.lit && !laserCut(f);
 }
 
 /**
@@ -93,7 +96,7 @@ register({
         if (terrainAt(draft.map, pos) !== 'floor') throw new Error(`laser ${pos.x},${pos.y} is not on the floor`);
         if (draft.fixtures.some((f) => same(f.pos, pos))) throw new Error(`laser ${pos.x},${pos.y} is on another fixture`);
         const lit = start === 'lit';
-        draft.fixtures.push({ id: `laser-${pos.x}-${pos.y}`, kind: 'laser', pos, line, axis, ...cycle, lit, left: lit ? cycle.on : cycle.off, cut: false, hacked: 0 });
+        draft.fixtures.push({ id: `laser-${pos.x}-${pos.y}`, kind: 'laser', pos, line, axis, ...cycle, lit, left: lit ? cycle.on : cycle.off, hacked: 0 });
       }
     },
   },

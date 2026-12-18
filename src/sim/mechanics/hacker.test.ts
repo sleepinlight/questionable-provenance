@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { actionChoices } from '../choices.ts';
+import { laserCut } from './laser.ts';
 import { newState, parseMuseum } from '../museum.ts';
 import { decodeReplay } from '../replay.ts';
 import { check, legalActions, step } from '../step.ts';
@@ -281,7 +282,7 @@ describe('the Hacker switches off a laser line (#100)', () => {
     expect(canEnter(s, BEAM, sc)).toBe(false);
     expect(actionChoices(s, 'hacker').find((c) => c.kind === 'cut')).toMatchObject({ cost: 1, perTurn: true, actions: [cut] });
     s = step(s, cut).state;
-    expect(beam(s).every((f) => f.kind === 'laser' && f.cut && f.hacked === 1)).toBe(true);
+    expect(beam(s).every((f) => f.kind === 'laser' && laserCut(f) && f.hacked === 1)).toBe(true);
     expect(canEnter(s, BEAM, sc)).toBe(true);
     expect(check(s, cut)).toMatch(/already held this turn/);
   });
@@ -290,19 +291,34 @@ describe('the Hacker switches off a laser line (#100)', () => {
     let s = step(ready(), cut).state;
     const left = (beam(s)[0] as { left: number }).left;
     s = step(s, end).state;
-    expect(beam(s).every((f) => f.kind === 'laser' && f.cut)).toBe(true);
+    expect(beam(s).every((f) => f.kind === 'laser' && laserCut(f))).toBe(true);
     expect((beam(s)[0] as { left: number }).left).toBe(left - 1);
     // Standing in the beam when it comes back trips the alarm.
     s = step(s, move('safecracker', 'S')).state;
     const r = step(s, end);
-    expect(beam(r.state).every((f) => f.kind === 'laser' && !f.cut)).toBe(true);
+    expect(beam(r.state).every((f) => f.kind === 'laser' && !laserCut(f))).toBe(true);
     expect(r.state.alarm).toMatchObject({ cause: 'laser' });
+  });
+
+  it('trips the alarm when a cut lapses under a thief who is not acrobatic, but not under the Acrobat', () => {
+    const lapseUnder = (crew: string[], kind: string) => {
+      let s = put(newState(museum, crew, 'laser-cut'), 'hacker', 4, 4);
+      s = step(s, cut).state;
+      s = put(s, kind, BEAM.x, BEAM.y);
+      s = step(s, end).state;
+      expect(s.alarm).toBeNull();
+      return step(s, end).state;
+    };
+    expect(lapseUnder(['hacker', 'safecracker', 'muscle'], 'safecracker').alarm).toMatchObject({ cause: 'laser' });
+    const acrobat = lapseUnder(['hacker', 'acrobat', 'muscle'], 'acrobat');
+    expect(beam(acrobat).every((f) => f.kind === 'laser' && !laserCut(f))).toBe(true);
+    expect(acrobat.alarm).toBeNull();
   });
 
   it('comes back the moment she moves away from the terminal', () => {
     let s = step(ready(), cut).state;
     s = step(s, move('hacker', 'E')).state;
-    expect(beam(s).every((f) => f.kind === 'laser' && !f.cut && f.hacked === 0)).toBe(true);
+    expect(beam(s).every((f) => f.kind === 'laser' && !laserCut(f) && f.hacked === 0)).toBe(true);
     expect(canEnter(s, BEAM, sc)).toBe(false);
   });
 

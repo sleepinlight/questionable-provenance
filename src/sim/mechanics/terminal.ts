@@ -39,8 +39,6 @@ export interface Held {
   /** A lock as it rests; while held, `locked` is the other way round. Only on devices with a lock. */
   resting?: boolean;
   locked?: boolean;
-  /** A beam switched off: true exactly while held. Only on laser lines. */
-  cut?: boolean;
 }
 
 type Terminal = Extract<Fixture, { kind: 'terminal' }>;
@@ -59,7 +57,6 @@ export function held(f: Held): boolean {
 export function hold(state: State, f: Held): void {
   f.hacked = state.turn;
   if (f.resting !== undefined) f.locked = !f.resting;
-  if (f.cut !== undefined) f.cut = true;
 }
 
 /**
@@ -76,7 +73,6 @@ export function lapse(state: State, f: Held): boolean {
 function letGo(f: Held): void {
   f.hacked = 0;
   if (f.resting !== undefined) f.locked = f.resting;
-  if (f.cut !== undefined) f.cut = false;
 }
 
 /** Let go of every held device but `keep`, and switch the monitors off. */
