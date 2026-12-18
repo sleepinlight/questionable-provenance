@@ -6,7 +6,7 @@
 // keywords) and fills in only the hooks it needs. The core calls hooks in
 // order of mechanic id, so results never depend on load order.
 
-import type { Action, AlarmCause, Dir, Fixture, FixtureKind, Point, SimEvent, State, Thief, ThiefKind } from './types.ts';
+import type { Action, AlarmCause, Dir, Fixture, FixtureKind, Guard, Point, SimEvent, State, Thief, ThiefKind } from './types.ts';
 import type { MuseumDraft } from './museum.ts';
 
 /** Something that moves on the board: fixtures use this to decide what blocks whom. npc is night staff and the like (State.npcs). */
@@ -176,6 +176,13 @@ export interface Mechanic {
   onSighting?(ctx: Ctx, sighting: { by: string; thief: Thief; fresh: boolean }): void;
   /** True if watcher `by` ignores this thief, as guards ignore a disguised Grifter. */
   concealed?(state: State, thief: Thief, by: string): boolean;
+  /**
+   * Keep this guard in place for this security phase, facing the returned
+   * way, as the Grifter's chat does; null leaves it to its usual business.
+   * guard.ts asks every mechanic in id order before moving each guard, and
+   * the first answer that is not null wins.
+   */
+  holds?(state: State, guard: Guard): Dir | null;
   /** React to a noise. Returns the ids of guards that heard it. */
   onNoise?(ctx: Ctx, noise: Noise): string[];
   /**

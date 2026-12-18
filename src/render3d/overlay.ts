@@ -11,6 +11,7 @@ import {
 } from 'three';
 import type { BoardOverlay } from '../board-view.ts';
 import type { Dir, MuseumMap, Point } from '../sim/index.ts';
+import { thiefColour } from '../look/index.ts';
 import { COLOURS, FONT, OVERLAY, TIMING } from './theme.ts';
 
 /** A tile-sized plane lying on the sheet; textures point east (+x) and north is up. */
@@ -44,13 +45,13 @@ const TEX = {
     g.lineWidth = 5;
     g.strokeRect(6, 6, s - 12, s - 12);
   }),
-  /** A filled tile with a solid border, so a run of tiles still shows each one. */
-  tile: texture((g, s) => {
-    g.globalAlpha = 0.3;
-    g.fillRect(4, 4, s - 8, s - 8);
-    g.globalAlpha = 1;
-    g.lineWidth = 3;
-    g.strokeRect(5, 5, s - 10, s - 10);
+  /** A dashed line along the tile's east-west middle, for the line between one and two moves. */
+  dash: texture((g, s) => {
+    for (let x = 4; x < s; x += 16) g.fillRect(x, s / 2 - 2, 8, 4);
+  }),
+  /** A solid line along the tile's east-west middle, for the edge of everything in reach. */
+  line: texture((g, s) => {
+    g.fillRect(0, s / 2 - 3, s, 6);
   }),
   /** Diagonal hatching: tiles watched at some point next turn. */
   hatch: texture((g, s) => {
@@ -100,6 +101,9 @@ function glyph(ch: string, colour: string): SpriteMaterial {
 interface Mark {
   p: Point;
   turn?: number;
+  /** Where the mark's middle sits on the tile, in tiles from its centre; default the centre. */
+  dx?: number;
+  dz?: number;
 }
 
 class Layer {
@@ -114,8 +118,8 @@ class Layer {
   set(marks: readonly Mark[]): void {
     const n = Math.min(marks.length, this.mesh.instanceMatrix.count);
     for (let i = 0; i < n; i++) {
-      const { p, turn = 0 } = marks[i] as Mark;
-      this.m.compose(new Vector3(p.x + 0.5, this.y, p.y + 0.5), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn), new Vector3(this.size, 1, this.size));
+      const { p, turn = 0, dx = 0, dz = 0 } = marks[i] as Mark;
+      this.m.compose(new Vector3(p.x + 0.5 + dx, this.y, p.y + 0.5 + dz), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), turn), new Vector3(this.size, 1, this.size));
       this.mesh.setMatrixAt(i, this.m);
     }
     this.mesh.count = n;
@@ -138,6 +142,38 @@ export interface ViewMarks {
   evidence: readonly Point[];
 }
 
+const key = (p: Point) => `${p.x},${p.y}`;
+const SIDES = [
+  { d: { x: 0, y: -1 }, turn: 0 },
+  { d: { x: 0, y: 1 }, turn: 0 },
+  { d: { x: 1, y: 0 }, turn: Math.PI / 2 },
+  { d: { x: -1, y: 0 }, turn: Math.PI / 2 },
+] as const;
+
+/**
+ * The lines round the reachable floor: `edge` where a reachable tile meets one
+ * out of reach, `split` where a tile one move away meets one two moves away.
+ * The selected thief's own tile counts as one move away, so the area has no
+ * hole under them.
+ */
+function reachLines(reachable: BoardOverlay['reachable'], origin: Point | null) {
+  const moves = new Map(reachable.map((r) => [key(r.tile), r.moves]));
+  if (origin && moves.size > 0) moves.set(key(origin), 1);
+  const edge: Mark[] = [];
+  const split: Mark[] = [];
+  for (const [k, m] of moves) {
+    const [x, y] = k.split(',').map(Number) as [number, number];
+    for (const { d, turn } of SIDES) {
+      const other = moves.get(key({ x: x + d.x, y: y + d.y }));
+      const mark = { p: { x, y }, turn, dx: d.x / 2, dz: d.y / 2 };
+      if (other === undefined) edge.push(mark);
+      // Each shared side once, from the nearer tile.
+      else if (other > m) split.push(mark);
+    }
+  }
+  return { edge, split };
+}
+
 /** Chevrons along each next-turn walk, each pointing the way that step goes, the first from where the walker stands. */
 function chevrons(walks: readonly { from: Point; path: Point[] }[]): Mark[] {
   const out: Mark[] = [];
@@ -155,8 +191,14 @@ export class Overlay {
   readonly root = new Group();
   private readonly watched: Layer;
   private readonly nextTurn: Layer;
-  private readonly reachSafe: Layer;
+  private readonly reachOne: Layer;
+  private readonly reachTwo: Layer;
+  private readonly reachEdge: Layer;
+  private readonly reachSplit: Layer;
   private readonly reachExposed: Layer;
+  /** The number of moves on the hovered tile, flat on the floor. */
+  private readonly moves: Mesh;
+  private readonly digits = new Map<number, CanvasTexture>();
   private readonly actions: Layer;
   private readonly path: Layer;
   private readonly pathExposed: Layer;
@@ -178,7 +220,10 @@ export class Overlay {
     // Heights keep layers apart; later layers draw over earlier ones.
     this.nextTurn = new Layer(n, flat(TEX.hatch, note, OVERLAY.nextTurn), 0.008, 1);
     this.watched = new Layer(n, flat(TEX.fill, note, OVERLAY.watched), 0.01, 1);
-    this.reachSafe = new Layer(n, flat(TEX.tile, overlay, OVERLAY.reachableEdge), 0.012, 0.9);
+    this.reachOne = new Layer(n, flat(TEX.fill, overlay, OVERLAY.reach.one), 0.011, 1.12);
+    this.reachTwo = new Layer(n, flat(TEX.fill, overlay, OVERLAY.reach.two), 0.011, 1.12);
+    this.reachSplit = new Layer(2 * n, flat(TEX.dash, overlay, OVERLAY.reach.split), 0.0115, 1);
+    this.reachEdge = new Layer(2 * n, flat(TEX.line, overlay, OVERLAY.reach.edge), 0.0118, 1);
     this.reachExposed = new Layer(n, flat(TEX.outline, note, 0.95), 0.012, 0.9);
     this.lastSeen = new Layer(64, flat(TEX.ghost, wall, OVERLAY.lastSeen * 2), 0.014, 0.9);
     this.heading = new Layer(64, flat(TEX.diamond, note, 1), 0.016, 0.6);
@@ -190,13 +235,18 @@ export class Overlay {
     this.path = new Layer(n, flat(TEX.chevron, overlay, 1), 0.022, 0.7);
     this.pathExposed = new Layer(n, flat(TEX.chevron, note, 1), 0.022, 0.7);
     this.hover = new Layer(1, flat(TEX.hover, overlay, OVERLAY.hover), 0.024, 1);
-    for (const l of [this.nextTurn, this.watched, this.reachSafe, this.reachExposed, this.lastSeen, this.heading, this.evidence, this.actions, this.guardPaths, this.staffPaths, this.path, this.pathExposed, this.hover]) {
+    for (const l of [this.nextTurn, this.watched, this.reachOne, this.reachTwo, this.reachSplit, this.reachEdge, this.reachExposed, this.lastSeen, this.heading, this.evidence, this.actions, this.guardPaths, this.staffPaths, this.path, this.pathExposed, this.hover]) {
       this.root.add(l.mesh);
     }
     this.selection = new Mesh(ring, new MeshBasicMaterial({ color: overlay, transparent: true, depthWrite: false, toneMapped: false }));
     this.selection.position.y = 0.026;
     this.selection.visible = false;
-    this.root.add(this.selection, this.footsteps);
+    this.moves = new Mesh(plane, flat(TEX.fill, overlay, OVERLAY.reach.number));
+    this.moves.position.y = 0.025;
+    this.moves.scale.setScalar(0.8);
+    this.moves.visible = false;
+    this.moves.renderOrder = 2;
+    this.root.add(this.selection, this.footsteps, this.moves);
     this.question = glyph('?', note);
     this.alert = glyph('!', note);
   }
@@ -215,11 +265,46 @@ export class Overlay {
     }
   }
 
-  setOverlay(o: BoardOverlay): void {
-    this.reachSafe.set(o.reachable.filter((r) => r.exposed === 0).map((r) => ({ p: r.tile })));
+  /** A digit drawn to lie flat on the floor, read from the camera's side (south). */
+  private digit(n: number): CanvasTexture {
+    let t = this.digits.get(n);
+    if (!t) {
+      t = texture((g, s) => {
+        g.font = `700 ${s * 0.78}px ${FONT.mono}`;
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText(String(n), s / 2, s * 0.54);
+      }, 128);
+      this.digits.set(n, t);
+    }
+    return t;
+  }
+
+  /** `origin` is where the selected thief stands, or null. */
+  setOverlay(o: BoardOverlay, origin: Point | null): void {
+    // The reachable floor wears the selected thief's colour, so it reads apart from the plan's white linework.
+    const tint = o.selected ? thiefColour(o.selected) : COLOURS.overlay;
+    for (const l of [this.reachOne, this.reachTwo, this.reachEdge, this.reachSplit]) l.material.color.set(tint);
+    this.reachOne.set(o.reachable.filter((r) => r.moves === 1).map((r) => ({ p: r.tile })));
+    this.reachTwo.set(o.reachable.filter((r) => r.moves > 1).map((r) => ({ p: r.tile })));
+    const lines = reachLines(o.reachable, origin);
+    this.reachEdge.set(lines.edge);
+    this.reachSplit.set(lines.split);
+    const hovered = o.hover && o.reachable.find((r) => r.tile.x === o.hover!.x && r.tile.y === o.hover!.y);
+    this.moves.visible = !!hovered;
+    if (hovered) {
+      const m = this.moves.material as MeshBasicMaterial;
+      m.map = this.digit(hovered.moves);
+      m.color.set(hovered.exposed > 0 ? COLOURS.note : COLOURS.overlay);
+      this.moves.position.x = hovered.tile.x + 0.5;
+      this.moves.position.z = hovered.tile.y + 0.5;
+    }
     this.reachExposed.set(o.reachable.filter((r) => r.exposed > 0).map((r) => ({ p: r.tile })));
     this.actions.set(o.actions.map((a) => ({ p: a.tile, turn: Math.PI / 4 })));
-    const steps = o.path ? o.path.tiles.map((p, i) => ({ p, turn: TURN[o.path!.dirs[i] as Dir] })) : [];
+    // The hovered tile shows its number of moves instead of a chevron.
+    const steps = o.path
+      ? o.path.tiles.map((p, i) => ({ p, turn: TURN[o.path!.dirs[i] as Dir] })).filter((s) => !(o.hover && s.p.x === o.hover.x && s.p.y === o.hover.y))
+      : [];
     (o.path && o.path.exposed > 0 ? this.pathExposed : this.path).set(steps);
     (o.path && o.path.exposed > 0 ? this.path : this.pathExposed).set([]);
     this.hover.set(o.hover ? [{ p: o.hover }] : []);
@@ -270,6 +355,7 @@ export class Overlay {
       if (o instanceof Mesh || o instanceof InstancedMesh) (o.material as MeshBasicMaterial).dispose();
     });
     this.footMaterial.dispose();
+    for (const t of this.digits.values()) t.dispose();
     this.question.map?.dispose();
     this.alert.map?.dispose();
     this.question.dispose();

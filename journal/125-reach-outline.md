@@ -1,0 +1,8 @@
+# 125: reach outline
+
+- Built `reachOptions` in `src/sim/preview.ts` (Chaya approved putting it in the rules). It returns every tile the selected thief can end on this turn, with the fewest moves it takes and the watched tiles crossed. Each later move starts only where an earlier one may end, using the same one-move search as `moveOptions`, so doors, room features and the Acrobat stepping over benches come from `canEnter`.
+- `BoardOverlay.reachable` carries `moves`. The 3D view fills the reachable floor in the selected thief's colour, stronger for one move and fainter for two. It draws a solid line round the area, a dashed line between the one- and two-move zones, and a white 1 or 2 on the hovered tile (amber when watched). The flat view draws two-move tiles fainter and the number on hover.
+- Proved by two rules tests with a three-thief crew: a teammate blocking where the first move could end, which stops the second move short; 1 AP left and 0 AP left; and a row of benches only the Acrobat crosses. I also took screenshots in both views.
+- Surprise: in white, the outline merged with the plan's white linework on unsurveyed rooms, so the area now wears the thief's colour. Andy has the final say.
+- Playtest fix: a click on a "2" tile used to start a travel order, which avoids closed doors, so a "2" in museum 1's lobby gave a dead click. Now the click makes the first move along the outline's own route (`ReachOption.first`), the hover draws that move, and the hint says to click again. Travel orders still cover tiles beyond this turn. The legend swatch now matches the area.
+- Not done: reach reads the full state, like `moveOptions`, so it can route round a guard or an off-plan feature the crew has not seen. #141 fixes all the previews together.

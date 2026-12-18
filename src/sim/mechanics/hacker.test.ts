@@ -4,6 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { actionChoices } from '../choices.ts';
+import { doorLocked } from './electronic-door.ts';
 import { laserCut } from './laser.ts';
 import { newState, parseMuseum } from '../museum.ts';
 import { decodeReplay } from '../replay.ts';
@@ -131,7 +132,9 @@ describe('electronic doors (3.1, section 5)', () => {
     expect(canEnter(s, DOOR, { type: 'thief', kind: 'safecracker' })).toBe(true);
     s = step(s, move('safecracker', 'E')).state;
     // A thief in the doorway holds it open for sight, and it never locks on her.
-    expect(playerView(s).fixtures.find((f) => f.kind === 'edoor')).toMatchObject({ resting: true, locked: false, hacked: 1 });
+    const seen = playerView(s).fixtures.find((f) => f.kind === 'edoor')!;
+    expect(seen).toMatchObject({ resting: true, hacked: 1 });
+    expect(doorLocked(seen)).toBe(false);
     s = step(step(s, end).state, end).state;
     expect(edoor(s).hacked).toBe(0);
     expect(passable(s, DOOR, { type: 'thief', kind: 'safecracker' })).toBe(true);
@@ -153,7 +156,7 @@ describe('electronic doors (3.1, section 5)', () => {
   it('never lock on night staff standing in the doorway (#98 review)', () => {
     let s = put(TWO_ROOMS('U', ['staff m1 maintenance W 5,3']), 'hacker', 1, 3);
     s = step(s, override).state;
-    expect(edoor(s).locked).toBe(true);
+    expect(doorLocked(edoor(s))).toBe(true);
     expect(passable(s, DOOR, { type: 'npc', id: 'm1' })).toBe(true);
     expect(passable(s, DOOR, { type: 'thief', kind: 'safecracker' })).toBe(false);
   });
