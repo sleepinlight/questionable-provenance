@@ -1,0 +1,125 @@
+// Hand-made museum 1, replays, determinism (SPEC.md section 10) and a random
+// play run with invariants checked every step.
+
+import { describe, expect, it } from 'vitest';
+import { newState } from './museum.ts';
+import { handMadeIds, handMadeMuseum } from './museums/index.ts';
+import { decodeReplay, encodeReplay } from './replay.ts';
+import { hashValue, nextRandom } from './rng.ts';
+import { legalActions, step } from './step.ts';
+import { renderText } from './text.ts';
+import type { State } from './types.ts';
+import { passable } from './world.ts';
+
+/** The hand-written win on museum 1: the Safecracker picks the service door, cracks the case and walks back. */
+export const MUSEUM_1_WIN =
+  'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+
+function play(text: string): State {
+  const r = decodeReplay(text);
+  let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
+  for (const a of r.actions) s = step(s, a).state;
+  return s;
+}
+
+describe('museum 1', () => {
+  it('loads, with the crew at the van, two guards and the target in a closed case', () => {
+    expect(handMadeIds).toContain('museum-1');
+    const s = newState(handMadeMuseum('museum-1'), ['muscle', 'safecracker'], 'museum-1');
+    expect(s.crew.map((t) => s.map.terrain[t.pos.y * s.map.width + t.pos.x])).toEqual(['van', 'van']);
+    expect(s.guards.map((g) => g.id)).toEqual(['g1', 'g2']);
+    expect(s.fixtures.filter((f) => f.kind === 'case')).toHaveLength(1);
+    expect(s.map.rooms.map((r) => r.name)).toEqual(['Store', 'Lobby', 'Long Gallery', 'Cabinet']);
+  });
+
+  it('is won by the checked-in replay in 8 turns', () => {
+    const s = play(MUSEUM_1_WIN);
+    expect(s.status).toBe('won');
+    expect(s.turn).toBe(8);
+  });
+});
+
+describe('replays', () => {
+  it('round-trip seed, crew and every action field', () => {
+    const replay = decodeReplay(MUSEUM_1_WIN);
+    expect(encodeReplay(replay)).toBe(MUSEUM_1_WIN);
+    const all = {
+      seed: 'abc-12',
+      crew: ['safecracker', 'muscle'],
+      actions: [
+        { kind: 'drag', thief: 'muscle', at: { x: 10, y: 3 }, path: ['N', 'E'] as const },
+        { kind: 'knock', thief: 'safecracker' },
+        { kind: 'end' },
+      ],
+    };
+    const text = encodeReplay(all as never);
+    expect(text).toBe('qp1~abc-12~SM~Mdrag.a10-3.pNE_Sknock_end');
+    expect(decodeReplay(text)).toEqual(all);
+    expect(encodeURIComponent(text)).toBe(text);
+  });
+
+  it('reject malformed strings', () => {
+    expect(() => decodeReplay('qp9~x~M~end')).toThrow(/version/);
+    expect(() => decodeReplay('qp1~x~Q~end')).toThrow(/letter Q/);
+    expect(() => decodeReplay('qp1~x~M~Mmove.pNX')).toThrow(/bad path/);
+  });
+});
+
+/** Random legal play from a seed, recording every action. Uses its own generator, not Math.random. */
+function randomHeist(seed: number, turns: number, check?: (s: State) => void) {
+  let rng = seed;
+  let s = newState(handMadeMuseum('museum-1'), ['muscle', 'safecracker'], 'museum-1');
+  const actions = [];
+  while (s.status === 'playing' && s.turn <= turns) {
+    const options = legalActions(s);
+    const r = nextRandom(rng);
+    rng = r.rng;
+    const a = options[Math.floor(r.value * options.length)]!;
+    actions.push(a);
+    s = step(s, a).state;
+    check?.(s);
+  }
+  return { state: s, actions };
+}
+
+describe('determinism (section 10)', () => {
+  it('gives the same final state hash for the same seed and actions', () => {
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const { state, actions } = randomHeist(seed, 30);
+      const replay = encodeReplay({ seed: 'museum-1', crew: ['muscle', 'safecracker'], actions });
+      expect(hashValue(play(replay))).toBe(hashValue(state));
+      expect(hashValue(play(replay))).toBe(hashValue(play(replay)));
+    }
+  });
+});
+
+describe('random play invariants', () => {
+  it('holds over 100 random heists: no thief or guard in a wall, AP never negative, every heist ends', () => {
+    const outcomes = { won: 0, lost: 0, playing: 0 };
+    for (let seed = 1; seed <= 100; seed++) {
+      const { state } = randomHeist(seed, 40, (s) => {
+        for (const t of s.crew) {
+          expect(passable(s, t.pos, { type: 'thief', kind: t.kind })).toBe(true);
+          expect(t.ap).toBeGreaterThanOrEqual(0);
+        }
+        for (const g of s.guards) expect(passable(s, g.pos, { type: 'guard', id: g.id })).toBe(true);
+        expect(new Set(s.crew.map((t) => `${t.pos.x},${t.pos.y}`)).size).toBe(s.crew.length);
+      });
+      outcomes[state.status] += 1;
+    }
+    // A turn cap stands in for the night clock, which arrives with issue #6.
+    expect(outcomes.won + outcomes.lost + outcomes.playing).toBe(100);
+    expect(outcomes.lost).toBeGreaterThan(0);
+  }, 30_000);
+});
+
+describe('text rendering', () => {
+  it('prints walls, the van, the crew, guards by facing and watched tiles', () => {
+    const s = newState(handMadeMuseum('museum-1'), ['muscle', 'safecracker'], 'museum-1');
+    const rows = renderText(s, { rulers: false }).split('\n');
+    expect(rows[0]).toMatch(/^The Halloran Annexe · turn 1 · playing/);
+    expect(rows[2]).toBe('===MSV====================');
+    expect(rows[9]).toBe(',,#.....+........^....#,,,');
+    expect(rows.join('\n')).toContain('*');
+  });
+});

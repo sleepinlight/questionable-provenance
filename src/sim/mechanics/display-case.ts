@@ -1,0 +1,75 @@
+// Display cases (section 5). A case is furniture: nobody stands on it. The
+// target inside cannot be taken until the case is opened, silently by the
+// Safecracker (safecracker.ts) or loudly by anyone who smashes it (3.4).
+//
+// Map character: T, a closed case holding the target.
+
+import { adjacent } from '../grid.ts';
+import { fixture, register } from '../registry.ts';
+import { ACTION_AP, NOISE } from '../tuning.ts';
+import type { Point, State, ThiefKind } from '../types.ts';
+import { fixtureOf } from '../world.ts';
+
+declare module '../types.ts' {
+  interface FixtureKinds {
+    case: {
+      open: boolean;
+      /** Smashed cases are evidence (3.5). */
+      smashed: boolean;
+    };
+  }
+  interface EventKinds {
+    caseOpened: { thief: ThiefKind; at: Point };
+    caseSmashed: { thief: ThiefKind; at: Point };
+  }
+}
+
+/** Check shared by opening and smashing: a closed case next to the thief. */
+export function closedCaseNextTo(state: State, at: Point | undefined, from: Point): string | null {
+  if (!at) return 'no case given';
+  const c = fixtureOf(state, at, 'case');
+  if (!c) return `no case at ${at.x},${at.y}`;
+  if (c.open || c.smashed) return 'the case is already open';
+  if (!adjacent(at, from)) return 'not next to the case';
+  return null;
+}
+
+export function closedCaseOptions(kind: string, state: State, thief: { kind: ThiefKind; pos: Point }) {
+  return state.fixtures
+    .filter((f) => f.kind === 'case' && !f.open && !f.smashed && adjacent(f.pos, thief.pos))
+    .map((f) => ({ kind, thief: thief.kind, at: { ...f.pos } }));
+}
+
+register({
+  id: 'display-case',
+  fixtures: [
+    fixture({
+      kind: 'case',
+      glyphs: {
+        T: (draft, pos) => {
+          if (draft.targetAt) throw new Error('museum has two targets');
+          draft.targetAt = { ...pos };
+          return { open: false, smashed: false };
+        },
+      },
+      glyph: (f) => (f.smashed ? 'X' : f.open ? 'O' : 'C'),
+      blocksMove: () => true,
+      sealsTarget: (_state, f) => !f.open && !f.smashed,
+    }),
+  ],
+  actions: [
+    {
+      kind: 'smash',
+      cost: ACTION_AP,
+      skill: false,
+      check: (state, action, thief) => closedCaseNextTo(state, action.at, thief.pos),
+      apply(ctx, action, thief) {
+        const c = fixtureOf(ctx.state, action.at!, 'case')!;
+        c.smashed = true;
+        ctx.emit({ type: 'caseSmashed', thief: thief.kind, at: { ...c.pos } });
+        ctx.noise({ at: { ...c.pos }, radius: NOISE.smash, cause: 'smash' });
+      },
+      options: (state, thief) => closedCaseOptions('smash', state, thief),
+    },
+  ],
+});
