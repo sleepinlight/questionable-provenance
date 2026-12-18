@@ -1,0 +1,261 @@
+// The search bot (SPEC.md 6.2 step 6 and section 10): tries to win a museum
+// with a given crew. A beam search over whole turns: each turn it keeps the
+// best few states, and from each one a smaller beam over single actions
+// (moves and skills) builds candidate turns that end with "end". States are
+// scored by distance to the target, distance from there to the van, and
+// exposure to tiles guards will watch next turn. Lost states are dropped.
+//
+// It plays from the full truth (SPEC.md 3.10 lets bots use either view).
+// The weights below are the bot's own, not rules, so they live here and not
+// in tuning.ts.
+
+import { DIRS, add, allWatches, forecast, inBounds, legalActions, passable, same, step, terrainAt, thiefDef, walk } from '../sim/index.ts';
+import type { Action, Point, State } from '../sim/index.ts';
+
+/** Extra distance a locked door costs, roughly a turn spent picking or forcing it. */
+const LOCKED_DOOR_COST = 4;
+/** Actions left before the target is out: open the case, take it. */
+const CASE_COST = 1;
+const TAKE_COST = 1;
+/** Score lost for each thief standing on a tile watched during the next security phase. */
+const EXPOSED_COST = 20;
+
+export interface SearchOptions {
+  /** States kept per turn. */
+  beam?: number;
+  /** Partial states kept per action within a turn. */
+  turnBeam?: number;
+  /** Moves tried per thief per action: this many toward the goal and this many toward the van. */
+  moves?: number;
+  /** Give up after this turn. */
+  maxTurns?: number;
+}
+
+export interface SearchResult {
+  won: boolean;
+  actions: Action[];
+  /** The state at the end: won, or the best state when the search gave up. */
+  state: State;
+  /** Turns searched. */
+  turns: number;
+  msPerTurn: number;
+  /** States step() produced. */
+  steps: number;
+}
+
+interface Node {
+  state: State;
+  actions: Action[];
+  score: number;
+  /** Within a turn, thieves act in crew order: the first crew index that may still act. */
+  from?: number;
+}
+
+const END: Action = { kind: 'end' };
+
+/** A key for states that are the same for the rest of the heist. */
+function stateKey(s: State): string {
+  return JSON.stringify([s.turn, s.crew, s.guards, s.fixtures, s.target]);
+}
+
+/** Distances in tiles to the nearest goal tile for a thief, through locked doors at a price. */
+function distanceField(state: State, goals: Point[], openLocks: boolean): Int32Array {
+  const { map } = state;
+  const field = new Int32Array(map.width * map.height).fill(1 << 20);
+  const mover = { type: 'thief', kind: state.crew[0]!.kind } as const;
+  const cost = (p: Point): number | null => {
+    if (passable(state, p, mover)) return 1;
+    const lockedDoor = state.fixtures.some((f) => f.kind === 'door' && f.locked && same(f.pos, p));
+    return lockedDoor && openLocks && terrainAt(map, p) === 'floor' ? 1 + LOCKED_DOOR_COST : null;
+  };
+  // Small integer costs: a bucket queue.
+  const buckets: Point[][] = [[]];
+  for (const g of goals) {
+    field[g.y * map.width + g.x] = 0;
+    buckets[0]!.push(g);
+  }
+  for (let d = 0; d < buckets.length; d++) {
+    for (const p of buckets[d] ?? []) {
+      if (field[p.y * map.width + p.x] !== d) continue;
+      for (const dir of DIRS) {
+        const q = add(p, dir);
+        if (!inBounds(map, q)) continue;
+        const c = cost(q);
+        if (c === null) continue;
+        const i = q.y * map.width + q.x;
+        if (d + c < field[i]!) {
+          field[i] = d + c;
+          (buckets[d + c] ??= []).push(q);
+        }
+      }
+    }
+  }
+  return field;
+}
+
+/** Distance fields to the target and to the van, cached by which doors are still locked. */
+class Scorer {
+  private cache = new Map<string, Int32Array>();
+  private readonly openLocks: boolean;
+  private readonly vans: Point[] = [];
+
+  constructor(start: State) {
+    this.openLocks = start.crew.some((t) => t.kind === 'safecracker' || t.kind === 'muscle');
+    const { map } = start;
+    for (let i = 0; i < map.terrain.length; i++) {
+      if (map.terrain[i] === 'van') this.vans.push({ x: i % map.width, y: Math.floor(i / map.width) });
+    }
+  }
+
+  private field(state: State, to: 'van' | Point): Int32Array {
+    const locked = state.fixtures.filter((f) => f.kind === 'door' && f.locked).map((f) => f.id).join();
+    const key = `${to === 'van' ? to : `${to.x},${to.y}`}|${locked}`;
+    let f = this.cache.get(key);
+    if (!f) {
+      f = distanceField(state, to === 'van' ? this.vans : this.besideTarget(state, to), this.openLocks);
+      this.cache.set(key, f);
+    }
+    return f;
+  }
+
+  private besideTarget(state: State, at: Point): Point[] {
+    const mover = { type: 'thief', kind: state.crew[0]!.kind } as const;
+    return DIRS.map((d) => add(at, d)).filter((p) => inBounds(state.map, p) && passable(state, p, mover));
+  }
+
+  /** Field a thief walks down now: to the target, or to the van once anyone holds it. */
+  goal(state: State): Int32Array {
+    return state.target.at ? this.field(state, state.target.at) : this.field(state, 'van');
+  }
+
+  van(state: State): Int32Array {
+    return this.field(state, 'van');
+  }
+
+  /** Estimated tiles and actions left to win. Lower is better. */
+  remaining(state: State): number {
+    const w = state.map.width;
+    const toVan = this.van(state);
+    const { holder, at } = state.target;
+    if (holder) {
+      const t = state.crew.find((c) => c.kind === holder)!;
+      return toVan[t.pos.y * w + t.pos.x]!;
+    }
+    const toTarget = this.field(state, at!);
+    const heavy = state.map.target.weight === 'heavy';
+    const sealed = state.fixtures.some((x) => x.kind === 'case' && same(x.pos, at!) && !x.open && !x.smashed);
+    let best = 1 << 20;
+    for (const t of state.crew) {
+      if (heavy && thiefDef(t.kind).heavy === 'none') continue;
+      best = Math.min(best, toTarget[t.pos.y * w + t.pos.x]!);
+    }
+    const fromTarget = Math.min(...this.besideTarget(state, at!).map((p) => toVan[p.y * w + p.x]!));
+    return best + (sealed ? CASE_COST : 0) + TAKE_COST + fromTarget;
+  }
+
+  /** Score of a state at the start of a turn. Higher is better. */
+  score(state: State): number {
+    if (state.status === 'won') return Infinity;
+    if (state.status === 'lost') return -Infinity;
+    const watched = new Set<string>();
+    for (const w of forecast(state)) for (const p of w.tiles) watched.add(`${p.x},${p.y}`);
+    const exposed = state.crew.filter((t) => watched.has(`${t.pos.x},${t.pos.y}`)).length;
+    return -this.remaining(state) - EXPOSED_COST * exposed;
+  }
+}
+
+/**
+ * Actions to try from a state mid-turn: every legal action but moves and end,
+ * and per thief the few moves that cross no watched tile and end nearest the
+ * goal or nearest the van.
+ */
+function candidates(state: State, scorer: Scorer, moves: number, from: number): Action[] {
+  const allowed = new Set(state.crew.slice(from).map((t) => t.kind));
+  const w = state.map.width;
+  const goal = scorer.goal(state);
+  const van = scorer.van(state);
+  const watched = new Set<number>();
+  for (const watch of allWatches(state)) for (const p of watch.tiles) watched.add(p.y * w + p.x);
+  const out: Action[] = [];
+  const byThief = new Map<string, { action: Action; end: number }[]>();
+  for (const a of legalActions(state)) {
+    if (a.kind === 'end' || !allowed.has(a.thief!)) continue;
+    if (a.kind !== 'move') {
+      out.push(a);
+      continue;
+    }
+    const tiles = walk(state.crew.find((t) => t.kind === a.thief)!.pos, a.path!);
+    if (tiles.some((p) => watched.has(p.y * w + p.x))) continue;
+    const end = tiles.at(-1)!;
+    byThief.set(a.thief!, [...(byThief.get(a.thief!) ?? []), { action: a, end: end.y * w + end.x }]);
+  }
+  for (const list of byThief.values()) {
+    const toGoal = [...list].sort((x, y) => goal[x.end]! - goal[y.end]!).slice(0, moves);
+    const toVan = [...list].sort((x, y) => van[x.end]! - van[y.end]!).slice(0, moves);
+    for (const m of new Set([...toGoal, ...toVan])) out.push(m.action);
+  }
+  return out;
+}
+
+/** Candidate whole turns from a state at the start of a turn: the states after "end", best first. */
+function planTurn(start: Node, scorer: Scorer, o: Required<SearchOptions>, counter: { steps: number }): Node[] {
+  const results: Node[] = [];
+  const seen = new Set<string>([stateKey(start.state)]);
+  let layer: Node[] = [start];
+  while (layer.length > 0) {
+    const next: Node[] = [];
+    for (const node of layer) {
+      const ended = step(node.state, END).state;
+      counter.steps += 1;
+      if (ended.status !== 'lost') results.push({ state: ended, actions: [...node.actions, END], score: -scorer.remaining(ended) });
+      for (const a of candidates(node.state, scorer, o.moves, node.from ?? 0)) {
+        const s = step(node.state, a).state;
+        counter.steps += 1;
+        if (s.status === 'lost') continue;
+        const actions = [...node.actions, a];
+        if (s.status === 'won') return [{ state: s, actions, score: Infinity }];
+        const key = stateKey(s);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        next.push({ state: s, actions, score: -scorer.remaining(s), from: s.crew.findIndex((t) => t.kind === a.thief) });
+      }
+    }
+    next.sort((a, b) => b.score - a.score);
+    layer = next.slice(0, o.turnBeam);
+  }
+  // Forecasting exposure costs a security phase, so only the best few turns get it.
+  results.sort((a, b) => b.score - a.score);
+  return results.slice(0, o.beam).map((r) => ({ state: r.state, actions: r.actions, score: scorer.score(r.state) }));
+}
+
+export function searchHeist(start: State, options: SearchOptions = {}): SearchResult {
+  const o: Required<SearchOptions> = { beam: 16, turnBeam: 8, moves: 3, maxTurns: 40, ...options };
+  const scorer = new Scorer(start);
+  const counter = { steps: 0 };
+  const t0 = performance.now();
+  let beam: Node[] = [{ state: start, actions: [], score: scorer.score(start) }];
+  let turns = 0;
+  const done = (node: Node, won: boolean): SearchResult => ({
+    won,
+    actions: node.actions,
+    state: node.state,
+    turns,
+    msPerTurn: (performance.now() - t0) / Math.max(1, turns),
+    steps: counter.steps,
+  });
+  while (start.status === 'playing' && turns < o.maxTurns) {
+    turns += 1;
+    const pool = new Map<string, Node>();
+    for (const node of beam) {
+      for (const r of planTurn(node, scorer, o, counter)) {
+        if (r.state.status === 'won') return done(r, true);
+        const key = stateKey(r.state);
+        const have = pool.get(key);
+        if (!have || have.actions.length > r.actions.length) pool.set(key, r);
+      }
+    }
+    if (pool.size === 0) return done(beam[0]!, false);
+    beam = [...pool.values()].sort((a, b) => b.score - a.score).slice(0, o.beam);
+  }
+  return done(beam[0]!, start.status === 'won');
+}
