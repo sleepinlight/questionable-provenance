@@ -30,7 +30,13 @@ if (params.has('collection')) {
   // The six thieves' portraits and info cards, for review until the crew-pick screen (#11) shows them.
   document.querySelector('h1')?.remove();
   void import('./crew/sheet.ts').then(({ showCrewSheet }) => showCrewSheet(document.body.appendChild(document.createElement('div'))));
-} else if (params.has('seed') || params.has('crew') || params.has('replay')) {
+} else if (params.has('seed') && !params.has('crew') && !params.has('replay')) {
+  // A museum with no crew yet: pick one (#66), then reload with ?crew=.
+  document.querySelector('h1')?.remove();
+  void import('./ui/picker.ts').then(({ showCrewPicker }) =>
+    showCrewPicker(document.body.appendChild(document.createElement('div')), { params, go: (next) => location.assign(`?${next}`) }),
+  );
+} else if (params.has('crew') || params.has('replay')) {
   // The heist screen plays in the three.js view, loaded on its own chunk;
   // ?view=2d forces the flat one (SPEC.md 9).
   document.querySelector('h1')?.remove();
@@ -41,7 +47,7 @@ if (params.has('collection')) {
   // Until the title screen (#11) exists, link the one playable museum.
   const play = document.createElement('a');
   play.className = 'title-play';
-  play.href = '?seed=museum-1&crew=MS';
+  play.href = '?seed=museum-1';
   play.textContent = 'Case the Halloran Annexe';
   document.body.append(play);
 }
