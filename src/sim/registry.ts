@@ -126,6 +126,8 @@ export interface FixtureDef<K extends FixtureKind = FixtureKind> {
    * applies to all of them. No fixture gives cover yet (room features).
    */
   covers?(state: State, f: FixtureOf<K>, from: Point): boolean;
+  /** A thief next to it can peek through it while it is shut (3.10): doors, mechanical or electronic. */
+  peekable?: boolean;
   /** True if the target on this fixture's tile cannot be taken yet. */
   sealsTarget?(state: State, f: FixtureOf<K>): boolean;
 }

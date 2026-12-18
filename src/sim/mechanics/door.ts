@@ -11,7 +11,7 @@
 // Map characters: + closed door, G closed gallery door, L locked door.
 
 import { adjacent, same } from '../grid.ts';
-import { fixture, register, type ActionDef } from '../registry.ts';
+import { fixture, fixtureDef, register, type ActionDef } from '../registry.ts';
 import { CLOSE_DOOR_AP, PEEK_AP } from '../tuning.ts';
 import type { Point, State } from '../types.ts';
 import { fixtureOf, guardAt, npcAt, thiefAt } from '../world.ts';
@@ -42,12 +42,9 @@ declare module '../types.ts' {
   }
 }
 
-/** Fixture kinds a thief can peek through: mechanical doors here, electronic doors (electronic-door.ts). */
-const PEEKABLE: readonly string[] = ['door', 'edoor'];
-
-/** The door, mechanical or electronic, on p, if any. */
+/** The fixture a thief can peek through on p, if any: a door of either kind (fixtureDef peekable). */
 function peekableAt(state: State, p: Point) {
-  return state.fixtures.find((f) => PEEKABLE.includes(f.kind) && same(f.pos, p));
+  return state.fixtures.find((f) => same(f.pos, p) && fixtureDef(f.kind).peekable === true);
 }
 
 /** True while the door stands open, or someone stands in the doorway. */
@@ -95,6 +92,7 @@ register({
       glyph: (f) => (f.locked ? 'L' : f.forced ? 'F' : f.open ? '/' : f.gallery ? 'G' : '+'),
       blocksMove: (_state, f) => f.locked,
       blocksSight: (state, f) => !doorOpen(state, f.pos),
+      peekable: true,
     }),
   ],
   evidence: (state) => state.fixtures.filter((f) => f.kind === 'door' && f.forced).map((f) => ({ ...f.pos })),
@@ -175,7 +173,7 @@ register({
       },
       options: (state, thief) =>
         state.fixtures
-          .filter((f) => PEEKABLE.includes(f.kind) && adjacent(f.pos, thief.pos))
+          .filter((f) => fixtureDef(f.kind).peekable === true && adjacent(f.pos, thief.pos))
           .map((f) => ({ kind: 'peek', thief: thief.kind, at: { ...f.pos } })),
     },
   ],

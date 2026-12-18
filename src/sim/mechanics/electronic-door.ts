@@ -43,6 +43,7 @@ register({
       glyph: (f) => (f.locked ? 'E' : 'e'),
       blocksMove: (state, f, mover) => f.locked && !standsIn(state, f.pos, mover),
       blocksSight: (state, f) => !doorOpen(state, f.pos),
+      peekable: true,
     }),
   ],
   // Runs before the guards walk: hooks run in mechanic id order and
