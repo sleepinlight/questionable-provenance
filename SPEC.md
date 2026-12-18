@@ -24,7 +24,7 @@ Each layer is a complete, submittable game. Do not start a layer until the one b
 
 The 3D view is built in parallel against the same simulation, as soon as the foundation is in place. The flat 2D view is what is deployed until the 3D view plays a full heist as clearly as the flat one does; the switch happens whenever that is true, not at a set time.
 
-Stretch, only if layer 4 is in good shape: gadgets, fuse box, pressure plates, optional side loot.
+Stretch, only if layer 4 is in good shape, in this order: tonight's complication (6.4), starting with the private showing; then gadgets, fuse box, pressure plates, optional side loot.
 
 ## 3. Rules
 
@@ -154,6 +154,22 @@ Three museums in a plain text format (one character per tile plus a small block 
 - **Daily heist:** seed from the UTC date, the same museum for everyone.
 - **Random museum** button.
 - `?seed=` and `?crew=` URL parameters load any museum and team directly.
+
+### 6.4 Tonight's complication (stretch)
+A museum can carry one complication, chosen from the seed. Hand-made museums have none.
+
+- **Always announced.** The complication is shown on the case-the-joint screen before the crew is picked, with its timing, for example "Private viewing tonight. Guests expected at the front door on turn 14." It is never sprung mid-heist (pillar 1).
+- **Part of the seed.** The same museum always has the same complication, so the daily heist is identical for everyone.
+- **Counted in the viability check.** The check in 6.2 step 5 and the bot confirmation run with the complication in force, so a museum is kept only if enough trios can still win.
+
+**Private showing** (the first one to build):
+- On the announced turn a VIP and one escort guard enter by the front door and walk a fixed route to the target room. The route is drawn on the plan. They stay for a few turns, then leave the same way.
+- The escort is an ordinary guard. The VIP sees with a guard's cone and reacts to thieves and evidence as a guard does, but never investigates or hunts: on a glimpse the escort investigates in their place.
+- The VIP can tell a fake. A forged swap that the VIP sees counts as evidence (3.5) and starts the alarm. Nobody else can tell.
+- The VIP cannot be subdued. The Grifter's chat works on the VIP as on a guard.
+- All numbers (arrival turn, length of stay) live in the tuning file.
+
+Later complications, not yet designed: a new guard on an unfamiliar route, a power cut.
 
 ## 7. Screens
 
