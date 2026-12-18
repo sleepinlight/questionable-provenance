@@ -8,7 +8,7 @@
 // fixture the crew does not know about is left out, so the interface never
 // reveals what has not been seen.
 
-import { allActions, type ActionDef } from './registry.ts';
+import { actionCost, allActions, type ActionDef } from './registry.ts';
 import { check } from './step.ts';
 import type { Action, State, ThiefKind } from './types.ts';
 import { playerView } from './view.ts';
@@ -52,25 +52,29 @@ export function actionChoices(state: State | null, kind: ThiefKind): ActionChoic
   return allActions()
     .filter((def) => !def.thieves || def.thieves.includes(kind))
     .map((def) => {
-      const actions = state && thief ? def.options(state, thief).filter((a) => known(a) && check(state, a) === null) : [];
+      const offered = state && thief ? def.options(state, thief).filter(known) : [];
+      const actions = offered.filter((a) => check(state!, a) === null);
+      // The cost shown is what it costs here: of a legal instance, else of the one the thief cannot afford.
+      const shown = actions.length > 0 ? actions : offered;
+      const cost = shown.length > 0 ? Math.min(...shown.map((a) => actionCost(def, state!, a))) : def.cost;
       return {
         kind: def.kind,
         label: def.label,
         note: def.note,
-        cost: def.cost,
+        cost,
         perTurn: def.perTurn ?? false,
         noise: def.noise ?? null,
         own: def.thieves !== undefined,
         skill: def.skill,
         actions,
-        why: state && thief && actions.length === 0 ? why(state, thief.ap, kind, def) : null,
+        why: state && thief && actions.length === 0 ? why(state, thief.ap, kind, def, cost) : null,
       };
     });
 }
 
-function why(state: State, ap: number, kind: ThiefKind, def: ActionDef): string {
+function why(state: State, ap: number, kind: ThiefKind, def: ActionDef, cost: number): string {
   if (state.status !== 'playing') return 'the heist is over.';
   if (def.skill && state.target.holder === kind) return 'not while carrying the piece.';
-  if (ap < def.cost) return ap === 0 ? 'no AP left this turn.' : `needs ${def.cost} AP, ${ap} left.`;
+  if (ap < cost) return ap === 0 ? 'no AP left this turn.' : `needs ${cost} AP, ${ap} left.`;
   return def.needs ?? 'nothing here to use it on.';
 }

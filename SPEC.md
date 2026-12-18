@@ -124,7 +124,7 @@ Pick 3 of 6. Every thief can move, knock, peek through a door (3.10), open unloc
 | Thief | Move | Skills | Cost |
 |---|---|---|---|
 | **Muscle** | 3 | Subdue an adjacent guard who cannot see them. Force a mechanical door (loud). Carry heavy loot at full speed. Drag a body at move 2. | Slow. Their solutions create noise and evidence. |
-| **Safecracker** | 4 | Pick a mechanical lock silently (2 AP, so a whole turn standing at the door). Open a display case silently. | Picking leaves them exposed at the door for a full security phase. No answer to anything electronic. |
+| **Safecracker** | 4 | Pick a mechanical lock silently (2 AP, so a whole turn standing at the door). Open a display case silently; the case holding the target takes 2 AP, a whole turn at the case. | Picking leaves them exposed at the door for a full security phase, and opening the target's case at the case. No answer to anything electronic. |
 | **Forger** | 4 | Swap the target for a fake (2 AP), quietly opening a display case as part of the swap. The frame or case is then not evidence. | The swap takes a whole turn at the frame. One fake per heist. |
 | **Hacker** | 4 | At a terminal: loop one camera, open or lock one electronic door, or switch off one laser line, among devices wired to that terminal. At the security room terminal: show every guard on the map. | Effects last only while the Hacker stays at the terminal and spends 1 AP per turn. |
 | **Acrobat** | 5 | Pass through lasers. Travel through vents. Climb at a marked climb point to reach a skylight and drop in. | Cannot carry heavy loot. |
