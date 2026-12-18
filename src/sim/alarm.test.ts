@@ -14,7 +14,7 @@ import { travel } from './travel.ts';
 import { CAMERA_SIGHT } from './tuning.ts';
 import type { Dir, Point, State } from './types.ts';
 import { nextTurn, playerView, visibleWatched } from './view.ts';
-import { visibleCone } from './world.ts';
+import { allWatches, visibleCone } from './world.ts';
 
 declare module './types.ts' {
   interface FixtureKinds {
@@ -102,6 +102,72 @@ describe('alarm triggers (3.6)', () => {
     expect(r.events.filter((e) => e.type === 'alarm')).toEqual([{ type: 'alarm', cause: 'tripwire', by: null, at: at(5, 4) }]);
     expect(r.state.crew[1]!.pos).toEqual(at(6, 4)); // the walk goes on; the alarm does not stop a thief
     expect(guard(r.state)).toMatchObject({ mode: 'hunt', investigate: at(11, 7) }); // no thief seen: sweep to the target
+  });
+});
+
+describe('gallery doors (3.6, #50)', () => {
+  /** Two rooms joined by a gallery door at 6,4 and a plain door at 6,2. */
+  const GALLERY = DOORS('G').map((row, y) => (y === 2 ? '#.....+.....#' : row));
+  const doorAt = (s: State, x: number, y: number) => s.fixtures.find((f) => f.kind === 'door' && f.pos.x === x && f.pos.y === y);
+  const flung = (events: { type: string }[]) => events.filter((e) => e.type === 'doorFlung');
+
+  /** Each trigger in the list, ending with the alarm on and the doors as they were. */
+  const triggers: [string, () => State][] = [
+    ['a close look', () => {
+      const s = put(setup(['guard g1 E 2,4'], GALLERY), 'safecracker', 3, 6);
+      return step(s, move('safecracker', 'N')).state;
+    }],
+    ['evidence seen', () => {
+      // g1 faces east along row 3 and sees g2 lying there as soon as anyone takes a step.
+      const s = put(setup(['guard g1 E 1,3', 'guard g2 N 4,3'], GALLERY), 'safecracker', 9, 6);
+      guard(s, 'g2').subdued = true;
+      return step(s, move('safecracker', 'W')).state;
+    }],
+    ['the night clock', () => {
+      const s = setup(['guard g1 N 9,6'], GALLERY);
+      s.clock = 1;
+      return step(s, end).state;
+    }],
+    ['a trigger registered from a test file', () => {
+      const s = put(setup(['guard g1 N 9,6'], GALLERY.map((row, y) => (y === 5 ? '#..W..#.....#' : row))), 'safecracker', 2, 5);
+      return step(s, move('safecracker', 'E')).state;
+    }],
+  ];
+
+  for (const [name, start] of triggers) {
+    it(`open in the security phase after ${name} starts the alarm, and only gallery doors open`, () => {
+      const s = start();
+      expect(s.alarm).not.toBeNull();
+      expect(doorAt(s, 6, 4)).toMatchObject({ gallery: true, open: false });
+      const r = step(s, end);
+      expect(flung(r.events)).toEqual([{ type: 'doorFlung', at: at(6, 4) }]);
+      expect(doorAt(r.state, 6, 4)).toMatchObject({ open: true });
+      expect(doorAt(r.state, 6, 2)).toMatchObject({ gallery: false, open: false });
+    });
+  }
+
+  it('stay shut before the alarm, then stay open with nobody in them and stop blocking sight', () => {
+    // g1 stands in the right room facing west at its post, the doorway between it and the left room.
+    let s = setup(['guard g1 W 9,4'], GALLERY);
+    for (let i = 0; i < 3; i++) s = step(s, end).state;
+    expect(doorAt(s, 6, 4)).toMatchObject({ open: false });
+    expect(allWatches(s).flatMap((w) => w.tiles)).not.toContainEqual(at(5, 4));
+    s.alarm = { police: 9, cause: 'night clock' };
+    guard(s).subdued = true; // keep it standing still: subdued guards neither hunt nor watch
+    s = run(s, [end, end]).state;
+    guard(s).subdued = false;
+    expect(doorAt(s, 6, 4)).toMatchObject({ open: true });
+    expect(s.guards.some((g) => g.pos.x === 6 && g.pos.y === 4) || s.crew.some((t) => t.pos.x === 6 && t.pos.y === 4)).toBe(false);
+    expect(allWatches(s).flatMap((w) => w.tiles)).toContainEqual(at(5, 4));
+  });
+
+  it('show in the next-turn forecast as soon as the alarm is on, before they open', () => {
+    // A camera in the left room looks east down row 4, through the gallery door into the right room.
+    const s = put(setup([], GALLERY.map((row, y) => (y === 4 ? '#K....G.....#' : row))), 'safecracker', 3, 6);
+    expect(nextTurn(s).watched).not.toContainEqual(at(7, 4));
+    s.alarm = { police: 9, cause: 'night clock' };
+    expect(doorAt(s, 6, 4)).toMatchObject({ open: false });
+    expect(nextTurn(s).watched).toContainEqual(at(7, 4));
   });
 });
 
