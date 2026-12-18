@@ -19,6 +19,8 @@ export interface ActionChoice {
   label: string;
   note: string;
   cost: number;
+  /** Paid again every turn to keep its effect going ("/T" on the card). */
+  perTurn: boolean;
   /** Noise radius for a loud action, or null for a quiet one. */
   noise: number | null;
   /** Only some thieves have it: a skill row on the card rather than \"anyone\". */
@@ -56,6 +58,7 @@ export function actionChoices(state: State | null, kind: ThiefKind): ActionChoic
         label: def.label,
         note: def.note,
         cost: def.cost,
+        perTurn: def.perTurn ?? false,
         noise: def.noise ?? null,
         own: def.thieves !== undefined,
         skill: def.skill,
