@@ -21,6 +21,9 @@ register({
   actions: [
     {
       kind: 'move',
+      label: 'Move',
+      note: 'Walk up to your move range. Routes avoid watched tiles where they can.',
+      needs: 'every tile in reach is taken.',
       cost: ACTION_AP,
       skill: false,
       check(state, action, thief) {
@@ -46,6 +49,9 @@ register({
     },
     {
       kind: 'knock',
+      label: 'Knock',
+      note: `Make a noise here. Guards within ${NOISE.knock} tiles come to look.`,
+      noise: NOISE.knock,
       cost: ACTION_AP,
       skill: false,
       check: () => null,
@@ -57,6 +63,9 @@ register({
     },
     {
       kind: 'take',
+      label: 'Take',
+      note: 'Pick up the target from next to it.',
+      needs: 'stand next to the target, out of its case.',
       cost: ACTION_AP,
       skill: false,
       check(state, _action, thief) {
@@ -81,6 +90,9 @@ register({
       // skill, so it is allowed while carrying. Handed to a thief in the van,
       // the target has reached the van and the heist is won (3.7).
       kind: 'hand',
+      label: 'Hand off',
+      note: 'Pass the target to a thief next to you.',
+      needs: 'hold the target, next to another thief.',
       cost: HAND_AP,
       skill: false,
       check(state, action, thief) {

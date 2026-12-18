@@ -22,6 +22,9 @@ register({
   actions: [
     {
       kind: 'swap',
+      label: 'Swap fake',
+      note: 'Hang the fake in place of the target, quietly opening a closed case, so the empty case is not evidence. One fake per heist.',
+      needs: 'stand at the target.',
       cost: SWAP_AP,
       skill: true,
       thieves: ['forger'],
