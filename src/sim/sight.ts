@@ -7,7 +7,7 @@
 // anyone walks: rooms seen into, fixtures seen, where guards were last seen.
 // The rules never read those fields; playerView does.
 
-import { dist2, same } from './grid.ts';
+import { chebyshev, dist2, same } from './grid.ts';
 import { FOOTSTEP_RANGE, THIEF_SIGHT } from './tuning.ts';
 import type { Guard, Point, State } from './types.ts';
 import { opaqueGrid, terrainAt, tileIndex } from './world.ts';
@@ -38,7 +38,7 @@ function lineClear(grid: Uint8Array, w: number, a: Point, b: Point): boolean {
 
 /** True if a thief at a would see b, given the opacity grid. */
 export function crewSees(state: State, grid: Uint8Array, a: Point, b: Point): boolean {
-  if (Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) > THIEF_SIGHT) return false;
+  if (chebyshev(a, b) > THIEF_SIGHT) return false;
   if (a.x === b.x && a.y === b.y) return true;
   const w = state.map.width;
   return lineClear(grid, w, a, b) || lineClear(grid, w, b, a);

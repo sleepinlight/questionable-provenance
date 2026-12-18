@@ -8,7 +8,7 @@
 // running. Lost states are dropped.
 //
 // It plays from the full truth (SPEC.md 3.10 lets bots use either view), so
-// it never peeks.
+// it skips actions that change nothing the rules read, such as peeking.
 // The weights below are the bot's own, not rules, so they live here and not
 // in tuning.ts.
 
@@ -26,8 +26,7 @@ const EXPOSED_COST = 20;
 const ALARM_COST = 60;
 /** Score lost per arrested thief. */
 const ARREST_COST = 40;
-/** Action kinds the bot never tries: peeking shows only what it already knows. */
-const NEVER = ['peek'];
+
 
 export interface SearchOptions {
   /** States kept per turn. */
@@ -63,6 +62,11 @@ interface Node {
 }
 
 const END: Action = { kind: 'end' };
+
+/** What the rules read of a state, AP and the crew's knowledge left out. */
+function rulesKey(s: State): string {
+  return JSON.stringify([s.crew.map((t) => [t.kind, t.pos]), s.guards, s.fixtures, s.target, s.alarm, s.arrested, s.inView]);
+}
 
 /** A key for states that are the same for the rest of the heist. */
 function stateKey(s: State): string {
@@ -195,7 +199,7 @@ function candidates(state: State, scorer: Scorer, moves: number, from: number, e
   const out: Action[] = [];
   const byThief = new Map<string, { action: Action; end: number }[]>();
   for (const a of legalActions(state)) {
-    if (a.kind === 'end' || !allowed.has(a.thief!) || exclude.includes(a.kind) || NEVER.includes(a.kind)) continue;
+    if (a.kind === 'end' || !allowed.has(a.thief!) || exclude.includes(a.kind)) continue;
     if (a.kind !== 'move') {
       out.push(a);
       continue;
@@ -228,7 +232,8 @@ function planTurn(start: Node, scorer: Scorer, o: Required<SearchOptions>, count
       for (const a of candidates(node.state, scorer, o.moves, node.from ?? 0, o.exclude)) {
         const s = step(node.state, a).state;
         counter.steps += 1;
-        if (s.status === 'lost') continue;
+        // An action that spends AP and changes nothing the rules read, such as a peek, which shows only what the bot already knows.
+        if (s.status === 'lost' || rulesKey(s) === rulesKey(node.state)) continue;
         const actions = [...node.actions, a];
         if (s.status === 'won') return [{ state: s, actions, score: Infinity }];
         const key = stateKey(s);

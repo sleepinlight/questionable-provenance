@@ -3,11 +3,10 @@
 // into, fixtures on the plan or seen, guards only while a thief can see them,
 // a marker where each guard was last seen, and footstep ripples.
 
-import { allMechanics } from './registry.ts';
 import { crewSees, eyes, guardInView } from './sight.ts';
 import { forecast } from './step.ts';
 import type { Alarm, Fixture, Guard, MuseumMap, Point, State, Thief, ThiefKind } from './types.ts';
-import { allWatches, opaqueGrid, tileIndex } from './world.ts';
+import { allWatches, evidenceAt, opaqueGrid, tileIndex } from './world.ts';
 
 /** A guard as the crew sees it: where it is and what it does, never its route. */
 export type GuardSighting = Pick<Guard, 'id' | 'pos' | 'facing' | 'mode' | 'investigate' | 'subdued' | 'doubted'>;
@@ -72,9 +71,7 @@ export function playerView(state: State): PlayerView {
     clock: state.clock,
     alarm: state.alarm && { ...state.alarm },
     arrested: [...state.arrested],
-    evidence: allMechanics()
-      .flatMap((m) => m.evidence?.(state) ?? [])
-      .filter((p) => from.some((e) => crewSees(state, grid, e, p))),
+    evidence: evidenceAt(state).filter((p) => from.some((e) => crewSees(state, grid, e, p))),
   };
 }
 

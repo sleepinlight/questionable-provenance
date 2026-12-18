@@ -3,7 +3,7 @@
 // INVARIANTS is the text the fuzz prints, and checkStep returns the id and a
 // short detail for every rule a step breaks.
 
-import { actionDef, allMechanics, allWatches, check, hashValue, passable, same, sees, sharesTile, terrainAt } from '../sim/index.ts';
+import { actionDef, allWatches, chebyshev, check, evidenceAt, hashValue, passable, same, sees, sharesTile, terrainAt, tuning } from '../sim/index.ts';
 import type { Action, Point, SimEvent, State } from '../sim/index.ts';
 
 export const INVARIANTS: Record<string, string> = {
@@ -16,7 +16,7 @@ export const INVARIANTS: Record<string, string> = {
   paths: 'Every walk (moved, guardMoved, dragged) goes one tile at a time from where the walker stood.',
   target: 'The target is in exactly one place: lying on a tile, or held by a thief in the crew (or by the arrested holder of a lost heist).',
   outcome: 'won only with the holder on a van tile and a won event; lost only with a lost event, after the holder or the last thief was arrested or the police arrived; a finished heist offers no actions.',
-  detection: 'Before the alarm, no guard sees a thief within 2 tiles, and no guard or camera sees evidence (checked on every tile walked).',
+  detection: `Before the alarm, no guard sees a thief within ${tuning.CLOSE_LOOK} tiles, and no guard or camera sees evidence (checked on every tile walked).`,
   alarm: 'The alarm never stops, and every guard who is up hunts while it runs. The night clock drops by 1 each turn until the alarm, which is on whenever the clock reaches 0; the police countdown drops by 1 each turn after.',
   arrest: 'A thief leaves the crew only with an arrested event: never before the alarm, never from a van tile, and by a hunting guard next to them or the police.',
   permanent: 'Subdued guards stay down, forced doors stay forced, opened or smashed cases stay open, unlocked doors stay unlocked, a guard that gave the benefit of the doubt never gives it again, arrested thieves stay arrested.',
@@ -64,12 +64,12 @@ export function checkState(state: State, fullAP: number): Violation[] {
     for (const g of state.guards) {
       if (g.subdued) continue;
       for (const t of state.crew) {
-        if (Math.max(Math.abs(g.pos.x - t.pos.x), Math.abs(g.pos.y - t.pos.y)) <= 2 && sees(state, g.id, t, watches)) {
-          out.push({ rule: 'detection', detail: `${g.id} sees ${t.kind} from within 2 tiles with no alarm` });
+        if (chebyshev(g.pos, t.pos) <= tuning.CLOSE_LOOK && sees(state, g.id, t, watches)) {
+          out.push({ rule: 'detection', detail: `${g.id} sees ${t.kind} from within ${tuning.CLOSE_LOOK} tiles with no alarm` });
         }
       }
     }
-    const evidence = allMechanics().flatMap((m) => m.evidence?.(state) ?? []);
+    const evidence = evidenceAt(state);
     for (const w of watches) {
       for (const p of evidence) if (w.tiles.some((q) => same(q, p))) out.push({ rule: 'detection', detail: `${w.by} sees evidence on ${key(p)} with no alarm` });
     }

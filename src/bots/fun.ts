@@ -6,7 +6,7 @@
 // again with one way in left open, or with a skill the last win used
 // forbidden. Every win is replayed on the real museum and read from there.
 
-import { allThieves, encodeReplay, handMadeIds, newState, same, step } from '../sim/index.ts';
+import { allThieves, encodeReplay, exits, handMadeIds, newState, same, step } from '../sim/index.ts';
 import type { Action, Museum, Point, ThiefKind } from '../sim/index.ts';
 import { fuzz } from './random.ts';
 import { searchHeist } from './search.ts';
@@ -39,24 +39,9 @@ export interface HeistReading {
 const key = (p: Point) => `${p.x},${p.y}`;
 const gap = (from: Point[], to: Point[]) => Math.min(Infinity, ...from.flatMap((a) => to.map((b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y))));
 
-/** Floor tiles next to the grounds: doors in the outer wall, later windows and the like. */
-export function entrances(museum: Museum): Point[] {
-  const { map } = museum;
-  const out: Point[] = [];
-  const outdoors = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x < map.width && y < map.height && ['ground', 'street', 'van'].includes(map.terrain[y * map.width + x]!);
-  for (let y = 0; y < map.height; y++) {
-    for (let x = 0; x < map.width; x++) {
-      if (map.terrain[y * map.width + x] !== 'floor') continue;
-      if (outdoors(x + 1, y) || outdoors(x - 1, y) || outdoors(x, y + 1) || outdoors(x, y - 1)) out.push({ x, y });
-    }
-  }
-  return out;
-}
-
 /** Replay a heist on the museum and read its route and close calls. Throws if an action is illegal. */
 export function readHeist(museum: Museum, crew: ThiefKind[], actions: Action[]): HeistReading {
-  const doors = entrances(museum);
+  const doors = exits(museum.map);
   let state = newState(museum, crew, museum.map.id);
   let wayIn: Point | null = null;
   let closeCalls = 0;
@@ -103,7 +88,7 @@ export function readHeist(museum: Museum, crew: ThiefKind[], actions: Action[]):
 
 /** The museum with every entrance but one walled up, so the search bot has to use that one. */
 function onlyEntrance(museum: Museum, keep: Point): Museum {
-  const shut = entrances(museum).filter((p) => !same(p, keep));
+  const shut = exits(museum.map).filter((p) => !same(p, keep));
   const terrain = [...museum.map.terrain];
   for (const p of shut) terrain[p.y * museum.map.width + p.x] = 'wall';
   return { ...museum, map: { ...museum.map, terrain }, fixtures: museum.fixtures.filter((f) => !shut.some((p) => same(p, f.pos))) };
@@ -174,7 +159,7 @@ export function measureMuseum(museum: Museum, crews: ThiefKind[][], options: Fun
   const best = Math.min(...fastest.values());
   if (Number.isFinite(best)) {
     // More routes: each way in alone, then the same search with each skill a win used forbidden.
-    const doors = entrances(museum);
+    const doors = exits(museum.map);
     const boards = [museum, ...(doors.length > 1 ? doors.map((d) => onlyEntrance(museum, d)) : [])];
     type Job = { crew: ThiefKind[]; board: number; exclude: string[] };
     const queue: Job[] = [];

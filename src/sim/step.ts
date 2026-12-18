@@ -2,14 +2,14 @@
 // events that happened, in order. The input state is never changed.
 
 import { raiseAlarm } from './alarm.ts';
-import { add, manhattan, same } from './grid.ts';
+import { add, chebyshev, manhattan, same } from './grid.ts';
 import './mechanics/index.ts';
 import { actionDef, allActions, allMechanics, thiefDef, type Ctx, type Mover, type Noise } from './registry.ts';
 import { nextRandom } from './rng.ts';
 import { footsteps, observe } from './sight.ts';
 import { AP_PER_TURN, CLOSE_LOOK } from './tuning.ts';
 import type { Action, Guard, Point, SimEvent, State, StepResult, Thief } from './types.ts';
-import { allWatches, canEnter, crewMember, pathWhere, sees, terrainAt, tileIndex } from './world.ts';
+import { allWatches, canEnter, crewMember, evidenceAt, pathWhere, sees, terrainAt, tileIndex } from './world.ts';
 
 /** Why this action is illegal now, or null if step() will accept it. */
 export function check(state: State, action: Action): string | null {
@@ -140,11 +140,6 @@ function policeArrive(ctx: Ctx): void {
   ctx.emit({ type: 'lost', reason: 'police' });
 }
 
-/** Chebyshev distance: how many tiles away a watcher is, as cones measure it (3.3). */
-function reach(a: Point, b: Point): number {
-  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
-}
-
 /** The guard who is up and nearest to p on foot, or null. Ties go to the first in state order. */
 function nearestGuard(state: State, p: Point): Guard | null {
   let best: Guard | null = null;
@@ -183,7 +178,7 @@ function sighting(state: State, emit: (e: SimEvent) => void, by: string, thief: 
   }
   const guard = state.guards.find((g) => g.id === by && !g.subdued);
   if (guard) {
-    if (reach(guard.pos, thief.pos) <= CLOSE_LOOK) raiseAlarm(state, emit, 'close look', by, at);
+    if (chebyshev(guard.pos, thief.pos) <= CLOSE_LOOK) raiseAlarm(state, emit, 'close look', by, at);
     else if (!fresh) return;
     else if (guard.doubted) raiseAlarm(state, emit, 'second sighting', by, at);
     else {
@@ -224,7 +219,7 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
     }
     observe(state);
     if (!state.alarm) {
-      const evidence = allMechanics().flatMap((m) => m.evidence?.(state) ?? []);
+      const evidence = evidenceAt(state);
       for (const w of watches) {
         const at = evidence.find((p) => w.tiles.some((t) => same(t, p)));
         if (at) {

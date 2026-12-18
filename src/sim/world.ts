@@ -141,7 +141,11 @@ export function moveRange(state: State, thief: Thief): number {
 }
 
 export function opaque(state: State, p: Point): boolean {
-  if (OPAQUE[terrainAt(state.map, p)]) return true;
+  return OPAQUE[terrainAt(state.map, p)] || fixtureBlocksSight(state, p);
+}
+
+/** True if a fixture on p blocks sight now, such as a closed door. */
+export function fixtureBlocksSight(state: State, p: Point): boolean {
   return fixturesAt(state, p).some((f) => fixtureDef(f.kind).blocksSight?.(state, f) ?? false);
 }
 
@@ -189,6 +193,11 @@ export function watcherOf(state: State, thief: Thief, watches = allWatches(state
     return w.by;
   }
   return null;
+}
+
+/** Every tile holding evidence now (3.5), from every mechanic's evidence hook. */
+export function evidenceAt(state: State): Point[] {
+  return allMechanics().flatMap((m) => m.evidence?.(state) ?? []);
 }
 
 /** True if watcher `by` sees this thief now. */

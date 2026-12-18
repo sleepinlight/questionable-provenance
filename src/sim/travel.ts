@@ -6,7 +6,8 @@
 // it played, so a replay holds them like any others.
 //
 // Each move follows a route that never steps onto a tile the crew can see is
-// watched and never opens a door. Travel stops for everyone the moment
+// watched and never opens a door: it never enters a tile whose fixture blocks
+// sight, which for a tile anyone can enter is a closed door. Travel stops for everyone the moment
 // anything new appears: a guard comes into view, a footstep ripple shows, a
 // fixture or room is revealed, a noise is heard, a thief is seen, or any
 // thief arrives.
@@ -15,7 +16,7 @@ import { add, DIRS, same } from './grid.ts';
 import { step } from './step.ts';
 import type { Action, Dir, Point, SimEvent, State, ThiefKind } from './types.ts';
 import { playerView, visibleWatched } from './view.ts';
-import { canEnter, crewMember, fixturesAt, inBounds, moveRange, opaque, sharesTile, tileIndex } from './world.ts';
+import { canEnter, crewMember, fixtureBlocksSight, inBounds, moveRange, sharesTile, tileIndex } from './world.ts';
 
 export interface TravelOrder {
   thief: ThiefKind;
@@ -45,8 +46,7 @@ export function travelRoute(state: State, kind: ThiefKind, to: Point): Dir[] | n
   const { map } = state;
   const mover = { type: 'thief', kind } as const;
   const watched = new Set(visibleWatched(state).map((p) => tileIndex(map, p)));
-  const blocked = (p: Point) =>
-    !canEnter(state, p, mover) || watched.has(tileIndex(map, p)) || (fixturesAt(state, p).some((f) => f.kind === 'door') && opaque(state, p));
+  const blocked = (p: Point) => !canEnter(state, p, mover) || watched.has(tileIndex(map, p)) || fixtureBlocksSight(state, p);
   const prev = new Map<number, { from: number; dir: Dir }>();
   const start = tileIndex(map, thief.pos);
   const seen = new Set([start]);
