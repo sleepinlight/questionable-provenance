@@ -1,0 +1,35 @@
+// Acrobat test museum (#8), for tests only: her route is the only clean one. A guard holds
+// the lobby facing the front door, so anyone walking in gets a close look.
+// The vault's door off the gallery is locked, under a patrol, and a laser
+// line lit three turns in four runs across the vault behind it. The Acrobat
+// climbs at the east climb point, drops through the skylight into the
+// sealed store, crawls the duct into the vault, and walks through the beam.
+name The Wrenfield Pavilion
+target light Ladder for a Low Ceiling | Imre Castellane-Holt | 1988 | Gouache on card. A ladder that stops one rung short.
+room l Lobby
+room g Long Gallery
+room v Vault
+room s Plant Store
+guard g1 N 14,6
+guard g2 E 3,9 19,9
+laser lit 3 1 3,12 4,12 5,12 6,12 7,12 8,12 9,12
+vent 12,13 3,11
+skylight 21,12 19,12
+---
+==========================
+===VVV====================
+,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,############+######,,,,,
+,,#lllllllllllllllll#,,,,,
+,,#lllllllllllllllll#,,,,,
+,,#########G#########,,,,,
+,,#ggggggggggggggggg#,,,,,
+,,#ggggggggggggggggg#,,,,,
+,,####L##############,,,,,
+,,#vvvvvvv#sssssssss#,,,,,
+,,#vvvvvvv#sssssssss#,,,,,
+,,#vvvvvvv#sssssssss#,,,,,
+,,#vvvTvvv#sssssssss#,,,,,
+,,###################,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,
