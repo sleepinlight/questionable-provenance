@@ -4,6 +4,9 @@ SPEC.md is the source of truth; if you need to deviate, say so in your report an
 
 ## How to pick up work
 
+Before planning or writing code, follow the `writing-code` skill
+(`.agents/skills/writing-code/SKILL.md`): it says which folder owns each decision.
+
 1. You are given one GitHub issue. Read it, SPEC.md and this file before anything
    else. Do not start work that has no issue.
 2. If the issue lists dependencies that are not closed, stop and say so.
@@ -79,6 +82,7 @@ the night clock, the police countdown, score constants) lives in
 | `src/render3d/` | The three.js view. |
 | `src/board-view.ts` | The interface both views implement. |
 | `src/ui/` | Input, screens, sound. |
+| `src/look/` | Colours, motion and panel sizes shared by the interface and both views. |
 | `tools/` | Command line tools. |
 | `tests/` | Playwright scripts. |
 | `journal/` | One note per finished issue. |

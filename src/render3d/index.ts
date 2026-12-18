@@ -17,7 +17,8 @@ import { buildLayout, type Layout } from './layout.ts';
 import { Overlay } from './overlay.ts';
 import { Scenery } from './scenery.ts';
 import { drawSheet, sheetBounds } from './sheet.ts';
-import { CAMERA, COLOURS, crowdOffsets, FONT, LIGHT, MOTION, TIMING, walkMs, walkProgress } from './theme.ts';
+import { crowdOffsets, MOTION, walkMs, walkProgress } from '../look/index.ts';
+import { CAMERA, COLOURS, FONT, LIGHT, TIMING } from './theme.ts';
 
 /** No offset: a piece alone on its tile stands at its centre. */
 const NO_OFFSET: { dx: number; dy: number } = { dx: 0, dy: 0 };
@@ -501,7 +502,7 @@ class Board3D implements BoardView3D {
 
   /**
    * Tween a piece along tiles with a stride: a steady pace, easing into the
-   * last tile, turning at corners (MOTION in src/ui/palette.ts). Returns when
+   * last tile, turning at corners (MOTION in src/look/motion.ts). Returns when
    * it ends on the timeline.
    */
   private walk(

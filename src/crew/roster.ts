@@ -1,14 +1,15 @@
 // The six thieves as people: name, tagline, the one thing to watch out for,
 // how they look, and the actions their info card shows. Approved by Andy on
-// 18 December (issue #25). Body colours live in src/ui/palette.ts, so the
+// 18 December (issue #25). Body colours live in src/look/palette.ts, so the
 // board views and the portraits share them; the face and outfit drawings are
 // in portrait.ts.
 //
 // Rules stay in src/sim: costs and noise radii here are read from the tuning
 // file, and the card asks the simulation whether an action is possible.
 
-import { ACTION_AP, DRAG_MOVE, NOISE, PICK_AP, SWAP_AP } from '../sim/tuning.ts';
-import type { ThiefKind } from '../sim/index.ts';
+import { tuning, type ThiefKind } from '../sim/index.ts';
+
+const { ACTION_AP, DRAG_MOVE, NOISE, PICK_AP, SWAP_AP } = tuning;
 import type { IconName } from './icons.ts';
 
 /** One tile on the info card. */

@@ -1,6 +1,6 @@
 // Display cases: a box, dashed once open, crossed in amber once smashed.
 
-import { ink, PALETTE } from '../../ui/palette.ts';
+import { ink, PALETTE } from '../../look/index.ts';
 import { look } from './look.ts';
 
 look({

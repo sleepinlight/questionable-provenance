@@ -4,11 +4,11 @@
 // and the mini (crew bar, the full figure at small size).
 //
 // Per-character data (skin, hair, build) is in roster.ts and body colours in
-// src/ui/palette.ts; this file holds only the drawing. Faces and outfits are
+// src/look/palette.ts; this file holds only the drawing. Faces and outfits are
 // per thief below, so one thief can be redrawn without touching the others.
 
 import type { ThiefKind } from '../sim/index.ts';
-import { thiefColour } from '../ui/palette.ts';
+import { thiefColour } from '../look/index.ts';
 import { CREW, type Build } from './roster.ts';
 
 export type PortraitView = 'full' | 'bust' | 'mini';
