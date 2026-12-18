@@ -1,7 +1,8 @@
 // The cutaway rule (SPEC.md 8): no tile is ever hidden. Every walkable tile is
 // checked by casting rays from points on it toward the fixed camera against
 // everything the 3D view stands on the board, with every room raised and every
-// door closed, the tallest the model gets.
+// door closed, the tallest the model gets. Doorways are checked for their
+// centre and a piece standing in them (see inDoorway).
 
 import { describe, expect, it } from 'vitest';
 import { handMadeIds, handMadeMuseum, parseMuseum, type Museum } from '../sim/index.ts';
@@ -49,16 +50,24 @@ function samples(x: number, y: number): [number, number, number][] {
   ];
 }
 
+/**
+ * A doorway's floor runs back into the wall line, and the full-height face
+ * beside it covers that back corner, as its leaf covers the whole tile. What
+ * must stay in view there is the doorway's centre and a piece standing in it.
+ */
+const inDoorway = (x: number, y: number) => samples(x, y).filter(([px, py, pz]) => py > 0 || (px === x + 0.5 && pz === y + 0.5));
+
 function hiddenTiles(museum: Museum): string[] {
   const { map } = museum;
   const boxes = occluders(museum);
   const solid = new Set(museum.fixtures.filter((f) => f.kind === 'case').map((f) => `${f.pos.x},${f.pos.y}`));
+  const doors = new Set(museum.fixtures.filter((f) => f.kind === 'door').map((f) => `${f.pos.x},${f.pos.y}`));
   const hidden: string[] = [];
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
       if (!walkable(map, x, y) || solid.has(`${x},${y}`)) continue;
       const key = `${x},${y}`;
-      const covered = samples(x, y).filter(([px, py, pz]) => boxes.some((b) => b.own !== key && blocked(px, py, pz, b)));
+      const covered = (doors.has(key) ? inDoorway(x, y) : samples(x, y)).filter(([px, py, pz]) => boxes.some((b) => b.own !== key && blocked(px, py, pz, b)));
       if (covered.length > 0) hidden.push(key);
     }
   }
@@ -113,6 +122,18 @@ describe('cutaway', () => {
     const [x, y] = [i % map.width, Math.floor(i / map.width) - 1];
     const block: Box = { x0: x, x1: x + 1, z0: y + 1, z1: y + 2, h: SIZE.wallTall };
     expect(samples(x, y).some(([px, py, pz]) => blocked(px, py, pz, block))).toBe(true);
+  });
+
+  it('keeps the walls beside a doorway at full height, so the door reads as the way through', () => {
+    const { map } = handMadeMuseum('museum-1');
+    const layout = buildLayout(map);
+    const faceOn = (x: number, z: number) => layout.walls.find((w) => w.kind === 'face' && w.x0 <= x && x <= w.x1 && w.z0 <= z && z <= w.z1);
+    // East of the gallery door at 17,10, in a wall running east to west.
+    expect(faceOn(18.25, 11)?.h).toBe(SIZE.wallTall);
+    // East of the front door at 17,5.
+    expect(faceOn(18.25, 6)?.h).toBe(SIZE.wallTall);
+    // South of the store door at 8,8, in a wall running north to south.
+    expect(faceOn(9, 9.25)?.h).toBe(SIZE.wallTall);
   });
 
   it('keeps the back walls of rooms tall and the near outside walls low', () => {

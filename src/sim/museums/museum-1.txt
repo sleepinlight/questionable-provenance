@@ -1,6 +1,7 @@
 // Tutorial 1: moving, cones and noise. The front door is watched from the
 // lobby. The service door into the store is locked. A guard walks the
 // gallery; the painting sits in a case in the small cabinet room off it.
+// The gallery doors (G) are flung open once the alarm starts.
 name The Halloran Annexe
 target light Quiet Arithmetic No. 4 | Odile Marchetti-Vance | 1971 | Oil on board. Three ochre bars that refuse to line up.
 room s Store
@@ -20,10 +21,10 @@ guard g2 W 10,12 4,12 16,12
 ,,#sssss#lllllllllllll#,,,
 ,,#sssss+lllllllllllll#,,,
 ,,#sssss#lllllllllllll#,,,
-,,###+###########+#####,,,
+,,###+###########G#####,,,
 ,,#ggggggggggggggggggg#,,,
 ,,#ggggggggggggggggggg#,,,
-,,#####+###############,,,
+,,#####G###############,,,
 ,,####ccTc#############,,,
 ,,####cccc#############,,,
 ,,#####################,,,

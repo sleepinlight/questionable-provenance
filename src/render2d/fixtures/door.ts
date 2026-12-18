@@ -1,5 +1,5 @@
 // Doors: the leaf across the gap in the wall line, a padlock when locked, a
-// crack when forced, and a dashed outline while someone holds it open.
+// crack when forced, and a dashed outline while it stands open or someone holds it open.
 
 import { ink, PALETTE } from '../../look/index.ts';
 import { look } from './look.ts';
@@ -14,7 +14,7 @@ look({
     const vertical = wallAt(f.pos.x, f.pos.y - 1) && wallAt(f.pos.x, f.pos.y + 1);
     g.fillStyle = PALETTE.seen;
     g.fillRect(px, py, ts, ts);
-    if (occupied) {
+    if (occupied || f.open) {
       g.strokeStyle = ink(0.6);
       g.setLineDash([3, 3]);
       g.lineWidth = 1;
