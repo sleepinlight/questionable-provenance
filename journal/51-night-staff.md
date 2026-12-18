@@ -7,4 +7,4 @@
 - Proved by 14 unit tests in `src/sim/staff.test.ts`, the `night-staff` test museum (in `src/sim/test-museums/`, not shipped) with a replay where waiting for the cleaner is the clean route (one turn sooner runs into her), and a clean 5,000-heist fuzz with `terrain`, `overlap` and `paths` covering staff. Breaking the staff blocking rule on purpose made `overlap` fail 109 of 200 heists.
 - Surprise: a display case hides the tile north-west of it from the 3D camera unless it sits on a room's bottom row, so the test museum's case moved rather than touching the cutaway (#50's area).
 - Doors: staff leave doors as they found them (Chaya). `occupied()` in `door.ts` counts staff, so they hold a doorway open only while in it and cannot be shut in.
-- Not done: the SPEC section 5 row is a proposal still waiting on Andy.
+- SPEC section 5 row: night staff are an exception to the two-answer rule, approved by Andy.
