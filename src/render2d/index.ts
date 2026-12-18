@@ -894,7 +894,7 @@ function drawNotes(g: CanvasRenderingContext2D, view: PlayerView, o: BoardOverla
   }
   const lines: string[] = [];
   if (o.path) {
-    lines.push(`MOVE ${o.path.tiles.length} · 1 AP`);
+    lines.push(`MOVE ${o.path.tiles.length} · ${o.path.cost} AP`);
     if (o.path.exposed) lines.push(`SEEN ON ${o.path.exposed} TILE${o.path.exposed > 1 ? 'S' : ''}`);
   }
   const cover = view.covered.find((c) => c.at.x === h.x && c.at.y === h.y);
