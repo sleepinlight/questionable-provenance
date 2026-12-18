@@ -48,7 +48,7 @@ interface Tile {
 }
 
 function fromChoice(c: ActionChoice): Tile {
-  return { key: c.kind, icon: ACTION_ICONS[c.kind] ?? FALLBACK_ICON, label: c.label, note: c.note, cost: c.cost, perTurn: false, passive: false, noise: c.noise, why: c.why };
+  return { key: c.kind, icon: ACTION_ICONS[c.kind] ?? FALLBACK_ICON, label: c.label, note: c.note, cost: c.cost, perTurn: c.perTurn, passive: false, noise: c.noise, why: c.why };
 }
 
 function fromPlanned(p: PlannedSkill, state: State | null): Tile {
