@@ -371,6 +371,7 @@ class Board3D implements BoardView3D {
     this.hemi.color.set(alarm ? LIGHT.alarm.sky : LIGHT.hemi.sky);
     this.key.color.set(alarm ? LIGHT.alarm.key : LIGHT.key.colour);
     this.renderer.setClearColor(alarm ? LIGHT.alarm.page : COLOURS.page);
+    if (this.sheet) (this.sheet.mesh.material as MeshStandardMaterial).emissive.set(alarm ? LIGHT.alarm.sheet : 0xffffff);
     this.element.dataset.alarm = String(alarm);
     if (this.overlayState) this.overlay?.setOverlay(this.overlayState);
     this.markDirty();

@@ -229,7 +229,7 @@ export const LIGHT = {
   /** The sheet glows a little so the navy stays readable under the key light. */
   sheetGlow: 0.5,
   /** Once the alarm runs the whole palette changes (SPEC.md 8): the fill and key light turn red. */
-  alarm: { sky: '#ffb3ad', key: '#ffd0c8', page: '#1c0a10' },
+  alarm: { sky: '#ffb3ad', key: '#ffd0c8', page: '#1c0a10', sheet: '#ff8a80' },
   /**
    * A guard's torch, in tiles and radians: a soft-edged spotlight from the
    * hand aimed at the floor `ahead`, and a faint glow on the floor that fans

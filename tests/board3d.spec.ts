@@ -140,3 +140,26 @@ test('a replay in the URL loads in the 3D view', async ({ page }) => {
   await expect(page.locator('.board3d canvas')).toBeVisible();
   await expect(page.locator('.heist')).toHaveAttribute('data-status', 'won');
 });
+
+// The alarm-escape replay (src/sim/heist.test.ts) one move short of the van:
+// the alarm runs, so the palette turns red and the police countdown shows.
+const ALARM_RUNNING = 'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end';
+
+test('the alarm changes the palette and shows the police countdown', async ({ page }) => {
+  await page.goto(`/?replay=${ALARM_RUNNING}`);
+  await expect(page.locator('.heist')).toHaveAttribute('data-alarm', 'on');
+  await expect(page.locator('.heist-clock.alarm')).toHaveText(/Police in \d+/);
+  await page.waitForFunction(() => !!window.board3d);
+  await expect(page.locator('.board3d[data-alarm="true"]')).toHaveCount(1);
+  await page.screenshot({ path: 'screenshots/board3d-alarm.png' });
+  await page.goto(`/?replay=${ALARM_RUNNING}&view=2d`);
+  await expect(page.locator('.heist')).toHaveAttribute('data-alarm', 'on');
+  await page.screenshot({ path: 'screenshots/heist-alarm.png' });
+});
+
+test('the night clock shows from the first turn', async ({ page }) => {
+  await page.goto('/?seed=museum-1&crew=MS');
+  await expect(page.locator('.heist-clock')).toHaveText('Day shift in 19');
+  await page.waitForFunction(() => !!window.board3d);
+  await page.screenshot({ path: 'screenshots/board3d-clock.png' });
+});

@@ -34,6 +34,10 @@ export interface HeistReading {
   closeCalls: number;
   /** Closest any guard who was up came to any thief, in tiles (Manhattan), or null if none ever shared the board. */
   tightest: number | null;
+  /** The alarm never started. */
+  ghost: boolean;
+  /** Turns left on the night clock at the end. */
+  clockLeft: number;
 }
 
 const key = (p: Point) => `${p.x},${p.y}`;
@@ -83,6 +87,8 @@ export function readHeist(museum: Museum, crew: ThiefKind[], actions: Action[]):
     wayIn: wayInText,
     closeCalls,
     tightest: Number.isFinite(tightest) ? tightest : null,
+    ghost: state.alarm === null,
+    clockLeft: state.clock,
   };
 }
 
@@ -118,7 +124,7 @@ export interface FunOptions {
   maxSearches?: number;
   /** Random bot heists for luck, rotating through the crews. */
   randomHeists?: number;
-  /** Turn cap for the random bot, standing in for the night clock (#6). */
+  /** Turn cap for the random bot. The night clock and police end its heists sooner on small museums. */
   randomTurns?: number;
 }
 
@@ -278,7 +284,15 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
     );
   }
 
-  rows.push(row('Ghost rate', 'needs the alarm (#6): until then being seen loses, so every win is a ghost', '30% to 70% of wins are ghosts; ghost possible in 80% of museums', null));
+  const ghosts = m.wins.filter((w) => w.reading.ghost).length;
+  rows.push(
+    row(
+      'Ghost rate',
+      m.wins.length ? `${ghosts} of ${m.wins.length} wins are ghosts (${pct(ghosts, m.wins.length)})` : 'no wins to read',
+      '30% to 70% of wins are ghosts; ghost possible in 80% of museums',
+      m.wins.length ? ghosts * 10 >= m.wins.length * 3 && ghosts * 10 <= m.wins.length * 7 : false,
+    ),
+  );
 
   const waiting = m.fastest !== null && m.noGuards !== null ? m.fastest - m.noGuards : null;
   rows.push(
@@ -300,7 +314,15 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
       length !== null && length >= 18 && length <= 25,
     ),
   );
-  rows.push(row('Heist length: night clock', 'needs the night clock (#6)', '5 to 10 turns left on the night clock', null));
+  const left = m.wins.length ? median(m.wins.map((w) => w.reading.clockLeft)) : null;
+  rows.push(
+    row(
+      'Heist length: night clock',
+      left === null ? 'no wins to read' : `median ${left} turns left over ${m.wins.length} wins`,
+      '5 to 10 turns left on the night clock',
+      left !== null && left >= 5 && left <= 10,
+    ),
+  );
 
   rows.push(row('Luck', `${m.luck.won} of ${m.luck.heists} random heists won (${pct(m.luck.won, m.luck.heists)})`, 'under 2%', m.luck.won / Math.max(1, m.luck.heists) < 0.02));
   return rows;
