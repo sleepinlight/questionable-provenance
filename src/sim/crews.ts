@@ -109,6 +109,8 @@ export function canWin(museum: Museum, crew: readonly ThiefKind[]): boolean {
       seen.add(key(ended));
       queue.push(ended);
     }
+    // The same action from another tile in the same area does the same thing, so each is tried once.
+    const tried = new Set<string>();
     for (const t of s.crew) {
       for (const i of reach.get(t.kind)!) {
         if (!spots.has(i) && !(holder && nextToOther(s, reach, t.kind, i))) continue;
@@ -118,7 +120,10 @@ export function canWin(museum: Museum, crew: readonly ThiefKind[]): boolean {
           if (def.thieves && !def.thieves.includes(t.kind)) continue;
           for (const action of def.options(probe, me)) {
             // Walking is covered by reachable(); a path action here would only repeat it.
-            if (action.path || check(probe, action) !== null) continue;
+            if (action.path) continue;
+            const id = JSON.stringify(action);
+            if (tried.has(id) || check(probe, action) !== null) continue;
+            tried.add(id);
             const next = step(probe, action).state;
             if (next.status === 'won') return true;
             if (next.status !== 'playing') continue;

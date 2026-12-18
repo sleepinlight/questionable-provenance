@@ -40,6 +40,8 @@ register({ id: 'zz-test-standin-1', thief: { kind: 'standin1', letter: 'X', name
 register({ id: 'zz-test-standin-2', thief: { kind: 'standin2', letter: 'Z', name: 'Stand-in', move: 4, heavy: 'slow' } });
 const and = (...kinds: string[]) => [...kinds, 'standin1', 'standin2'].slice(0, 3);
 const TRIO = ['muscle', 'safecracker', 'forger'];
+/** Several full searches of museum 1 take a second or two, more on CI. */
+const MUSEUM_1_MS = 20_000;
 
 /** The only way in is a locked door at 2,2; a guard stands at its post inside, facing the door. */
 const LOCKED = [
@@ -91,11 +93,14 @@ describe('canWin', () => {
       ['forger', 'safecracker', 'muscle'],
     ];
     expect(orders.map((crew) => canWin(m, crew))).toEqual(orders.map(() => true));
-    // The front door is unlocked and anyone can smash the case, so every trio can win museum 1, even two stand-ins and the Forger.
+  }, MUSEUM_1_MS);
+
+  it('lets every trio win museum 1: the front door is unlocked and anyone can smash the case', () => {
+    const m = handMadeMuseum('museum-1');
+    // Even the Forger with two stand-ins who have no skills.
     const n = allThieves().length;
     expect(winningCrews(m)).toHaveLength((n * (n - 1) * (n - 2)) / 6);
-    expect(canWin(m, and('forger'))).toBe(true);
-  });
+  }, MUSEUM_1_MS);
 });
 
 describe('planAnswers', () => {
