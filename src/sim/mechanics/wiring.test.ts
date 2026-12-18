@@ -75,6 +75,9 @@ describe('mini-games (3.11)', () => {
   it('trips a wired fixture on the fumble after the forgiven ones, through the alarm trigger list', () => {
     const r = step(heist(), crack(FUMBLES_FORGIVEN + 1));
     expect(r.state.alarm).toMatchObject({ cause: 'wired fixture' });
+    const caseId = r.state.fixtures.find((f) => f.kind === 'case')!.id;
+    expect(r.events.filter((e) => e.type === 'wireTripped' || e.type === 'alarm').map((e) => e.type)).toEqual(['wireTripped', 'alarm']);
+    expect(r.events).toContainEqual({ type: 'wireTripped', thief: 'safecracker', fixture: caseId, at: CASE });
     expect(r.events).toContainEqual({ type: 'alarm', cause: 'wired fixture', by: null, at: CASE });
     expect(r.state.fixtures.find((f) => f.kind === 'case')).toMatchObject({ open: true, tripped: true });
     expect(r.state.guards[0]!.mode).toBe('hunt');

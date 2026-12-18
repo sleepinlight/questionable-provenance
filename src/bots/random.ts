@@ -105,7 +105,6 @@ export interface FuzzReport {
   ms: number;
 }
 
-/** One random heist with every invariant checked after every step. */
 /** Chance the random bot fumbles an action's mini-game (3.11) at least once. */
 const FUMBLE_CHANCE = 0.5;
 
@@ -119,6 +118,7 @@ export function fumble(state: State, action: Action, random: () => number): Acti
   return { ...action, fumbles: 1 + Math.floor(random() * (c.forgiven + 1)) };
 }
 
+/** One random heist with every invariant checked after every step. */
 export function fuzzHeist(museum: Museum, crew: ThiefKind[], seed: number, maxTurns: number) {
   const random = makeRandom(seed);
   const id = museum.map.id;

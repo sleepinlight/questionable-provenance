@@ -202,8 +202,9 @@ export interface Action {
   id?: string;
   /**
    * Missed attempts at the action's mini-game before the player won it
-   * (3.11). Absent means none. Only actions with a challenge take it; it
-   * never changes the AP the action costs.
+   * (3.11). Absent means none: a screen leaves it out on a clean win, since
+   * check() refuses 0 and a replay keeps whatever count it is given. Only
+   * actions with a challenge take it; it never changes the AP the action costs.
    */
   fumbles?: number;
 }

@@ -14,12 +14,16 @@
 import { register, type Challenge } from '../registry.ts';
 import { hashValue } from '../rng.ts';
 import { FUMBLES_FORGIVEN, MINIGAME_LEVEL, TARGET_WIRED } from '../tuning.ts';
-import type { Fixture, State } from '../types.ts';
+import type { Fixture, Point, State, ThiefKind } from '../types.ts';
 import { holdsTarget } from './display-case.ts';
 
 declare module '../types.ts' {
   interface AlarmCauses {
     'wired fixture': true;
+  }
+  interface EventKinds {
+    /** A thief fumbled a wired fixture past what it forgives; the alarm follows. */
+    wireTripped: { thief: ThiefKind; fixture: string; at: Point };
   }
 }
 

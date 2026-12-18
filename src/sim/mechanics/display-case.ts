@@ -68,7 +68,7 @@ register({
   ],
   evidence: (state) =>
     state.fixtures
-      .filter((f) => f.kind === 'case' && (f.smashed || (f.open && !f.fake && !(state.target.at && same(state.target.at, f.pos)))))
+      .filter((f) => f.kind === 'case' && (f.smashed || (f.open && !f.fake && !holdsTarget(state, f.pos))))
       .map((f) => ({ ...f.pos })),
   actions: [
     {

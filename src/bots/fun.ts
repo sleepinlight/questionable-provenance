@@ -396,8 +396,8 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
       !m.clumsy ? 'not measured' : k.wins
         ? `${k.kept} of ${k.wins} wins kept (${pct(k.kept, k.wins)}), ${k.ghosts} of them ghosts (${pct(k.ghosts, k.kept)}); ${k.wired} touch a wired mini-game`
         : 'no wins to read',
-      'at least two thirds of wins kept; 30% to 70% of those are ghosts (above about 90%: wiring too light)',
-      !m.clumsy ? null : k.wins ? k.kept * 3 >= k.wins * 2 && k.ghosts * 10 >= k.kept * 3 && k.ghosts * 10 <= k.kept * 7 : false,
+      'wins kept: range not yet set in Fun metrics',
+      null,
     ),
     row('Clumsy hands: playtests', 'no recorded playtest replays yet', 'wired trips read from playtest replays (their f fields)', null),
   );

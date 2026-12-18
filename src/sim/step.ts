@@ -30,7 +30,11 @@ export function check(state: State, action: Action): string | null {
   return null;
 }
 
-/** The mini-game a legal action opens now (3.11), or null. For the heist screen, the info card and the bots. */
+/**
+ * The mini-game a legal action opens now (3.11), or null. It reads the full
+ * state, so it is for the rules, bots and tools only; screens and the info
+ * card read ActionChoice.challenges, which covers only what the crew knows.
+ */
 export function challengeFor(state: State, action: Action): Challenge | null {
   if (action.kind === 'end' || action.thief === undefined) return null;
   const def = actionDef(action.kind);
@@ -58,7 +62,10 @@ export function step(state: State, action: Action): StepResult {
     def.apply(ctx, action, thief);
     if (c?.wired && action.fumbles! > c.forgiven) {
       const f = next.fixtures.find((x) => x.id === c.fixture);
-      if (f) f.tripped = true;
+      if (f) {
+        f.tripped = true;
+        ctx.emit({ type: 'wireTripped', thief: thief.kind, fixture: f.id, at: { ...f.pos } });
+      }
     }
     ctx.sweep();
   }
