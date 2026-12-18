@@ -41,6 +41,9 @@ async function open(page: Page): Promise<void> {
 }
 
 test('museum 1 in the 3D view from three camera positions', async ({ page }) => {
+  // WebGL renders slowly on some machines: on orbs this test has taken 24 to
+  // over 30 seconds, against the default limit of 30 (#124).
+  test.setTimeout(60_000);
   await open(page);
   await page.screenshot({ path: 'screenshots/board3d-camera-1-whole.png' });
 

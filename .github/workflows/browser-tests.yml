@@ -23,7 +23,8 @@ jobs:
       - run: npm ci
       # Headless runs need only the headless shell, a smaller download.
       - run: npx playwright install --with-deps --only-shell chromium
-      - run: npx playwright test
+      # The list reporter prints each test's time, so a test nearing its limit shows.
+      - run: npx playwright test --reporter=list
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
@@ -31,5 +32,4 @@ jobs:
           path: |
             screenshots/
             test-results/
-            playwright-report/
           retention-days: 7
