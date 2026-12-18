@@ -16,7 +16,9 @@ Before planning or writing code, follow the `writing-code` skill
 4. Work on a branch named `issue-<n>-<short-name>`, cut from the latest main.
 5. Edit only the folders the issue says you own. If you need a change outside them,
    or a change to a shared type or interface, stop and ask; do not make it yourself.
-6. Stay inside the issue. Write follow-up work as a new issue, not as extra code.
+6. Stay inside the issue, but do it right the first time: if the right fix for the
+   issue is bigger than the narrow one, make it in this pull request instead of
+   filing a follow-up issue. Unrelated work you notice goes in a new issue.
 7. Before you finish, merge the latest main into your branch and rerun the tests
    and the fuzz.
 8. Write `journal/<n>-<short-name>.md`, 5 to 15 lines: what you built, how you

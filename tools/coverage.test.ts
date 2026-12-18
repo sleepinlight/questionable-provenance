@@ -1,4 +1,4 @@
-// Registry coverage (the writing-code skill, rule 5): every action, fixture
+// Registry coverage (the writing-code skill, rule 8): every action, fixture
 // and thief the simulation registers has its presentation in each place that
 // shows it, and no presentation table names an action the simulation does not
 // have. A new mechanic that forgets an icon or a drawing fails here, not in a
