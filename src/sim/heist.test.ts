@@ -8,6 +8,8 @@ import { decodeReplay, encodeReplay } from './replay.ts';
 import { hashValue, nextRandom } from './rng.ts';
 import { legalActions, step } from './step.ts';
 import { renderText } from './text.ts';
+import { score } from './score.ts';
+import { SCORE } from './tuning.ts';
 import type { State } from './types.ts';
 import { passable, sharesTile } from './world.ts';
 
@@ -165,5 +167,23 @@ describe('crew size (section 4)', () => {
     // More van tiles than the crew size do not ask for more thieves; fewer cap it.
     expect(crewSize({ ...museum, start: [...museum.start, { x: 6, y: 1 }] })).toBe(3);
     expect(crewSize({ ...museum, start: museum.start.slice(0, 2) })).toBe(2);
+  });
+});
+
+describe('score (3.9)', () => {
+  it('adds the ghost bonus to a win with no alarm', () => {
+    expect(score(play(MUSEUM_1_WIN))?.total).toBe(SCORE.loot.light - SCORE.perTurn * 8 + SCORE.ghost);
+  });
+
+  it('gives no ghost bonus once the alarm ran, and charges a thief outside the van as arrested', () => {
+    const s = play(MUSEUM_1_ALARM_ESCAPE);
+    expect(score(s)?.total).toBe(SCORE.loot.light - SCORE.perTurn * s.turn);
+    // The Muscle waited in the van; had he stood on the street when the piece arrived, he would count as arrested (3.7).
+    const out: State = { ...s, crew: s.crew.map((t) => (t.kind === 'muscle' ? { ...t, pos: { x: 0, y: 0 } } : t)) };
+    expect(score(out)?.total).toBe(SCORE.loot.light - SCORE.perTurn * s.turn - SCORE.arrested);
+  });
+
+  it('is null until the heist is won', () => {
+    expect(score(newState(handMadeMuseum('museum-1'), ['muscle'], 'museum-1'))).toBeNull();
   });
 });

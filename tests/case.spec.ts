@@ -1,0 +1,85 @@
+import { expect, test } from '@playwright/test';
+
+// Issue #11: the title, case the joint (#66's crew pick plus the floor plan
+// and its hints) and the debrief, at fixed seeds.
+
+const MUSEUM_1_WIN =
+  'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+
+test('the title lists the daily heist, a random museum with its pickers, the tutorials and the wall', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: /Daily heist #\d+/ })).toBeVisible();
+  await page.getByRole('button', { name: 'game night' }).click();
+  await expect(page.getByRole('button', { name: 'game night' })).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: 'screenshots/title-screen.png' });
+  await page.getByRole('button', { name: /The Halloran Annexe/ }).click();
+  await expect(page).toHaveURL(/\?seed=museum-1$/);
+  await expect(page.locator('.case-card')).toHaveCount(6);
+});
+
+test('the plan marks who answers each obstacle; a full crew starts the heist', async ({ page }) => {
+  await page.goto('/?seed=museum-1');
+  await expect(page.locator('.case-board canvas')).toBeVisible();
+  // Hints come from the plan: the locked store door and the case.
+  await expect(page.locator('.case-ob')).toHaveCount(2);
+  await expect(page.locator('.case-ob').first()).toContainText('Safecracker: pick lock');
+  await expect(page.locator('[data-thief="forger"] .case-uses')).toHaveText(/swap fake/);
+  await page.screenshot({ path: 'screenshots/case-empty.png' });
+
+  // Pointing at a thief dims what they cannot answer.
+  await page.locator('[data-thief="forger"]').hover();
+  await expect(page.locator('.case-ob.dim')).toHaveCount(1);
+  await page.screenshot({ path: 'screenshots/case-focus-forger.png' });
+
+  // Thieves the simulation has not registered cannot be picked.
+  await page.locator('[data-thief="hacker"]').click({ force: true });
+  await expect(page.locator('[data-thief="hacker"]')).toHaveAttribute('aria-pressed', 'false');
+
+  const go = page.locator('.case-go');
+  for (const k of ['muscle', 'safecracker']) await page.locator(`[data-thief="${k}"]`).click();
+  await expect(go).toBeDisabled();
+  await expect(go).toHaveText('Pick 1 more');
+  await page.locator('[data-thief="forger"]').click();
+  await expect(page.locator('.case-count')).toHaveText('3 of 3');
+  await expect(go).toHaveText('Start the heist');
+  await page.screenshot({ path: 'screenshots/case-full.png' });
+  await go.click();
+  await expect(page).toHaveURL(/seed=museum-1&crew=MSF/);
+  await expect(page.locator('.crew-button')).toHaveCount(3);
+});
+
+test('the 3D view is built, destroyed and built again without a reload', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/?seed=museum-1');
+  for (const k of ['muscle', 'safecracker', 'forger']) await page.locator(`[data-thief="${k}"]`).click();
+  await page.locator('.case-go').click();
+  await expect(page.locator('.heist .board3d canvas')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.case .board3d canvas')).toBeVisible();
+  // One board, no heist left behind, and its key listener gone.
+  await expect(page.locator('.board3d')).toHaveCount(1);
+  await expect(page.locator('.heist')).toHaveCount(0);
+  expect(await page.evaluate(() => window.heist)).toBeUndefined();
+  await page.goForward();
+  await expect(page.locator('.heist .board3d canvas')).toBeVisible();
+  await expect(page.locator('.board3d')).toHaveCount(1);
+  await page.screenshot({ path: 'screenshots/heist-rebuilt.png' });
+  expect(errors).toEqual([]);
+});
+
+test('the heist needs a crew from the picker', async ({ page }) => {
+  await page.goto('/?seed=museum-1&crew=');
+  await expect(page.locator('.heist-error')).toHaveText(/No crew picked/);
+});
+
+test('a won heist ends on the debrief: score, other crews, the share line, and the piece in the collection', async ({ page }) => {
+  await page.goto(`/?replay=${MUSEUM_1_WIN}&view=2d`);
+  const debrief = page.locator('.debrief');
+  await expect(debrief).toBeVisible();
+  await expect(debrief.locator('.debrief-score .total')).toContainText('1340');
+  await expect(debrief.locator('.debrief-share code')).toHaveText('Questionable Provenance museum-1 · Muscle / Safecracker · 8 turns · ghost');
+  await page.screenshot({ path: 'screenshots/debrief.png' });
+  await page.goto('/?collection');
+  await expect(page.locator('.wall-piece')).toHaveCount(1);
+});

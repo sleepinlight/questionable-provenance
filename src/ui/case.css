@@ -1,0 +1,388 @@
+/* Case the joint (issue #11): the board shows the plan; the panels sit where
+   the heist screen's do (PANELS in src/look/index.ts), so both views frame the
+   plan in the same space. Colours are the shared :root variables. */
+
+.case {
+  position: fixed;
+  inset: 0;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  --panel: rgba(10, 20, 42, 0.86);
+  --line: rgba(var(--ink-rgb), 0.22);
+  --dock: 226px;
+}
+
+.case-board {
+  position: absolute;
+  inset: 0;
+}
+
+.case-top,
+.case-side {
+  position: absolute;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+
+.case-top {
+  top: 14px;
+  left: 14px;
+  display: flex;
+  gap: 18px;
+  align-items: baseline;
+  padding: 8px 14px;
+  text-transform: uppercase;
+}
+
+.case-museum {
+  letter-spacing: 0.2em;
+}
+
+.case-daily,
+.case-count {
+  color: var(--note);
+  font-weight: 700;
+}
+
+.case-side {
+  top: 14px;
+  right: 14px;
+  width: 308px;
+  box-sizing: border-box;
+  max-height: calc(100% - var(--dock) - 42px);
+  overflow-y: auto;
+  padding: 4px 14px 12px;
+}
+
+.case-h {
+  margin: 12px 0 6px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.case-piece {
+  margin: 0;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.case-piece canvas {
+  flex: none;
+  max-width: 120px;
+  height: auto !important;
+  border: 6px solid var(--paper);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.case-piece figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.35;
+}
+
+.case-piece i {
+  opacity: 0.75;
+}
+
+.case-weight {
+  color: var(--note);
+}
+
+.case-plan {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.case-ob {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  cursor: default;
+}
+
+.case-ob.hot,
+.case-ob:hover {
+  border-color: rgba(var(--ink-rgb), 0.7);
+}
+
+.case-ob.dim {
+  opacity: 0.35;
+}
+
+.case-what {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.case-ans {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.case-ans.in {
+  color: var(--note);
+}
+
+.case-gap {
+  color: var(--note);
+  font-style: italic;
+}
+
+.case-aside {
+  margin: 12px 0 0;
+  font: italic 14px/1.2 'Bradley Hand', 'Marker Felt', 'Segoe Print', cursive;
+  color: var(--note);
+}
+
+.case-chip {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  outline: 1px solid rgba(var(--paper-ink-rgb), 0.5);
+}
+
+/* The dock: six thieves, then tonight's crew. */
+.case-dock {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  height: var(--dock);
+  display: flex;
+  gap: 10px;
+}
+
+.case-roster {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.case-card {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--paper);
+  color: var(--paper-ink);
+  border: 1px solid rgba(var(--paper-ink-rgb), 0.45);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+}
+
+.case-card:hover,
+.case-card.focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.case-card:focus-visible,
+.case-go:focus-visible,
+.case-suggest:focus-visible {
+  outline: 2px solid var(--note);
+  outline-offset: 2px;
+}
+
+.case-card.on {
+  border: 2px solid var(--paper-ink);
+  transform: translateY(-6px);
+}
+
+.case-card.locked {
+  background: var(--paper-dim);
+  border-style: dashed;
+  cursor: not-allowed;
+}
+
+.case-fig {
+  display: block;
+  height: 104px;
+  background: var(--sheet);
+  border-bottom: 1px solid var(--paper-ink);
+}
+
+.case-fig svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.case-card.locked .case-fig svg {
+  filter: grayscale(0.85) brightness(0.75);
+  opacity: 0.7;
+}
+
+.case-seat {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--note);
+  color: var(--paper-ink);
+  font-weight: 700;
+  border: 1.5px solid var(--paper-ink);
+}
+
+.case-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1;
+  padding: 6px 8px 8px;
+  font-size: 11px;
+}
+
+.case-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.case-role,
+.case-move {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.case-uses {
+  margin-top: auto;
+  color: var(--paper-mark);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.case-uses.none {
+  color: var(--paper-muted);
+  font-weight: 400;
+}
+
+.case-crew {
+  flex: none;
+  width: 300px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  border: 1px solid var(--paper-ink);
+}
+
+.case-k {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.case-detail {
+  flex: 1;
+  font-size: 11px;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.case-why {
+  color: var(--paper-mark);
+}
+
+.case-suggest {
+  all: unset;
+  cursor: pointer;
+  padding: 3px 8px;
+  border: 1px solid var(--paper-mark);
+  color: var(--paper-mark);
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.case-seats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.case-slot {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  border: 1px dashed rgba(var(--paper-ink-rgb), 0.45);
+  color: var(--paper-muted);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  overflow: hidden;
+}
+
+.case-slot.full {
+  border-style: solid;
+  border-color: var(--paper-ink);
+  background: var(--paper-tile);
+  color: var(--paper-ink);
+}
+
+.case-slot svg {
+  width: 22px;
+  height: 28px;
+  flex: none;
+}
+
+.case-go {
+  all: unset;
+  box-sizing: border-box;
+  flex-basis: 100%;
+  cursor: pointer;
+  padding: 7px;
+  text-align: center;
+  background: var(--paper-ink);
+  color: var(--paper);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+
+.case-go:disabled {
+  background: var(--paper-muted);
+  opacity: 0.55;
+  cursor: not-allowed;
+}

@@ -71,3 +71,15 @@ export const PEEK_AP = 1;
 export const CLOSE_DOOR_AP = 1;
 /** Handing the target to an adjacent thief (3.8). */
 export const HAND_AP = 1;
+
+/**
+ * Score (3.9): loot value by weight, minus perTurn for each turn taken, plus
+ * ghost if the alarm never started, minus arrested for each thief arrested.
+ * Chosen.
+ */
+export const SCORE = {
+  loot: { light: 1000, heavy: 1400 },
+  perTurn: 20,
+  ghost: 500,
+  arrested: 300,
+} as const;
