@@ -18,6 +18,9 @@ const LOOKS = { B: 'bench', Q: 'island' } as const;
 
 type Look = (typeof LOOKS)[keyof typeof LOOKS];
 
+/** What the player calls each look, for the cover note. */
+const NOUN: Record<Look, string> = { bench: 'bench', island: 'display island' };
+
 /** Looks an acrobatic thief steps over (SPEC.md 3.1): a bench, never glass. */
 const STEP_OVER: Record<Look, boolean> = { bench: true, island: false };
 
@@ -35,6 +38,7 @@ register({
       glyphs: Object.fromEntries(Object.entries(LOOKS).map(([ch, look]) => [ch, () => ({ look })])),
       glyph: (f) => Object.entries(LOOKS).find(([, look]) => look === f.look)![0],
       blocksMove: (_s, f, mover) => !(STEP_OVER[f.look] && mover.type === 'thief' && thiefDef(mover.kind).acrobatic),
+      coverNote: (f) => `hidden behind the ${NOUN[f.look]}: too far to see over`,
       covers: (_state, f, from, to) => !same(f.pos, to) && chebyshev(from, to) > LOW_COVER_RANGE,
     }),
   ],

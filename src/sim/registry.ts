@@ -6,7 +6,7 @@
 // keywords) and fills in only the hooks it needs. The core calls hooks in
 // order of mechanic id, so results never depend on load order.
 
-import type { Action, AlarmCause, Dir, Fixture, FixtureKind, Point, SimEvent, State, Thief, ThiefKind } from './types.ts';
+import type { Action, AlarmCause, Dir, Fixture, FixtureKind, Guard, Point, SimEvent, State, Thief, ThiefKind } from './types.ts';
 import type { MuseumDraft } from './museum.ts';
 
 /** Something that moves on the board: fixtures use this to decide what blocks whom. npc is night staff and the like (State.npcs). */
@@ -16,6 +16,8 @@ export type Mover = { type: 'thief'; kind: ThiefKind } | { type: 'guard'; id: st
 export interface Watch {
   by: string;
   tiles: Point[];
+  /** Tiles the watcher would see but for cover (3.3), with the id of the fixture giving it. */
+  covered?: { at: Point; fixture: string }[];
 }
 
 /** One reason to start the alarm now. at is what set it off; chase is where hunting guards head (a thief seen), or null to sweep. */
@@ -134,6 +136,8 @@ export interface FixtureDef<K extends FixtureKind = FixtureKind> {
    * to all of them. Low room features hide what is behind them (3.3).
    */
   covers?(state: State, f: FixtureOf<K>, from: Point, to: Point): boolean;
+  /** The margin note on a tile this fixture covers (3.3), such as "hidden behind the bench: too far to see over". */
+  coverNote?(f: FixtureOf<K>): string;
   /** A thief next to it can peek through it while it is shut (3.10): doors, mechanical or electronic. */
   peekable?: boolean;
   /** True if the target on this fixture's tile cannot be taken yet. */
@@ -174,6 +178,13 @@ export interface Mechanic {
   onSighting?(ctx: Ctx, sighting: { by: string; thief: Thief; fresh: boolean }): void;
   /** True if watcher `by` ignores this thief, as guards ignore a disguised Grifter. */
   concealed?(state: State, thief: Thief, by: string): boolean;
+  /**
+   * Keep this guard in place for this security phase, facing the returned
+   * way, as the Grifter's chat does; null leaves it to its usual business.
+   * guard.ts asks every mechanic in id order before moving each guard, and
+   * the first answer that is not null wins.
+   */
+  holds?(state: State, guard: Guard): Dir | null;
   /** React to a noise. Returns the ids of guards that heard it. */
   onNoise?(ctx: Ctx, noise: Noise): string[];
   /**
