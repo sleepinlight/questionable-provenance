@@ -5,7 +5,7 @@
 
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
 import { thiefDef, type Dir, type Fixture, type PlayerView, type Point, type SimEvent } from '../sim/index.ts';
-import { crowdOffsets, ink, MOTION, PALETTE, thiefColour, walkMs, walkProgress } from '../ui/palette.ts';
+import { crowdOffsets, ink, MOTION, PALETTE, PANELS, thiefColour, walkMs, walkProgress } from '../ui/palette.ts';
 import { lookOf } from './fixtures/index.ts';
 
 const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
@@ -15,14 +15,6 @@ const RING_MS = 700;
 const FLASH_MS = 600;
 /** Pointer travel in pixels before a press becomes a pan. */
 const DRAG_PX = 5;
-/**
- * Screen the heist screen's panels cover: the top bar, the side panel on
- * the right, and the crew bar with the info card along the bottom
- * (--dock in src/ui/heist.css, plus margins).
- */
-const TOP_PX = 56;
-const SIDE_PX = 310;
-const DOCK_PX = 254;
 
 const ANGLE: Record<Dir, number> = { N: -Math.PI / 2, E: 0, S: Math.PI / 2, W: Math.PI };
 
@@ -179,7 +171,7 @@ class FlatView implements BoardView {
   /** The part of the board the heist screen's panels leave uncovered, in CSS pixels. */
   private clear(): { left: number; top: number; right: number; bottom: number } {
     const { width, height } = this.size();
-    return { left: 0, top: TOP_PX, right: width - SIDE_PX, bottom: height - DOCK_PX };
+    return { left: PANELS.left, top: PANELS.top, right: width - PANELS.right, bottom: height - PANELS.bottom };
   }
 
   /** Fit the whole map in the uncovered part of the board. */

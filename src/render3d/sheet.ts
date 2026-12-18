@@ -1,9 +1,11 @@
 // The blueprint sheet the museum stands on (SPEC.md 8), drawn in Canvas 2D:
 // drafting grid, site and street, walls as linework, rooms either surveyed
-// (named, lightly filled) or hatched and marked "not surveyed", door swings,
+// (named, lightly filled) or hatched and marked "not surveyed", fixtures'
+// floor-plan symbols (fixtures/),
 // dimension lines, a north arrow, the title block and the crew's notes.
 
 import type { Fixture, MuseumMap, Point } from '../sim/index.ts';
+import { lookOf } from './fixtures/index.ts';
 import type { Layout } from './layout.ts';
 import { COLOURS, FONT, SIZE } from './theme.ts';
 
@@ -157,17 +159,18 @@ export function drawSheet(canvas: HTMLCanvasElement, input: SheetInput): void {
   }
   g.stroke();
 
-  // Door swings: a quarter arc from the hinge, as on a floor plan.
-  g.lineWidth = 1.5;
+  // Fixtures' floor-plan symbols, such as door swings, from fixtures/. A
+  // kind with no look there is a plain square, so it is never missing.
+  const pen = { X, Z, P, ink, layout };
   for (const f of fixtures) {
-    if (f.kind !== 'door') continue;
-    const { x, y } = f.pos;
-    const horizontal = t(x - 1, y) === 'wall' && t(x + 1, y) === 'wall';
-    g.strokeStyle = ink(f.locked ? 0.95 : 0.7);
-    g.beginPath();
-    if (horizontal) { g.moveTo(X(x), Z(y + 1)); g.arc(X(x), Z(y + 1), P, -Math.PI / 2, 0); }
-    else { g.moveTo(X(x + 1), Z(y)); g.arc(X(x + 1), Z(y), P, Math.PI / 2, Math.PI); }
-    g.closePath(); g.stroke();
+    const look = lookOf(f.kind);
+    g.save();
+    if (look) look.sheet?.(g, f, pen);
+    else {
+      g.strokeStyle = ink(0.6); g.lineWidth = 1;
+      g.strokeRect(X(f.pos.x + 0.2), Z(f.pos.y + 0.2), P * 0.6, P * 0.6);
+    }
+    g.restore();
   }
 
   // Room names, drawn after the walls so they sit on top.

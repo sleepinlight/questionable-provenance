@@ -1,43 +1,22 @@
-// The paper model standing on the sheet: walls, hedges, the van, doors, the
-// display case and its target, the prop kit and the paintings. Built once per
+// The paper model standing on the sheet: walls, hedges, the van, the
+// fixtures (each drawn by its own file in fixtures/), the target, the prop kit
+// and the paintings. Built once per
 // museum from the layout; rooms rise from the sheet when first surveyed.
 // Geometry and materials are shared: every wall face is one
 // instanced mesh, and props reuse one geometry per shape.
 
 import gsap from 'gsap';
 import {
-  BoxGeometry, CanvasTexture, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4,
-  Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, OctahedronGeometry, PlaneGeometry, Quaternion, SpotLight,
-  SRGBColorSpace, TorusGeometry, Vector3, type Material,
+  CanvasTexture, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4,
+  Mesh, MeshBasicMaterial, Object3D, OctahedronGeometry, PlaneGeometry, Quaternion, SpotLight,
+  SRGBColorSpace, TorusGeometry, Vector3,
 } from 'three';
 import { drawArtwork, makeArtwork, type Artwork } from '../art/index.ts';
-import type { Fixture, MuseumMap, Point } from '../sim/index.ts';
-import { caseBoxes, doorLeaf, propBox, vanBoxes, type Box, type Layout, type Prop } from './layout.ts';
-import { COLOURS, FIXTURE, LIGHT, SIZE, TIMING } from './theme.ts';
-
-const lambertCache = new Map<string, MeshLambertMaterial>();
-/** One flat-shaded material per colour, shared by everything in the model. */
-export function lambert(colour: string): MeshLambertMaterial {
-  let m = lambertCache.get(colour);
-  if (!m) {
-    m = new MeshLambertMaterial({ color: colour, flatShading: true });
-    lambertCache.set(colour, m);
-  }
-  return m;
-}
-
-/** A unit box with its base at y = 0, scaled per use. */
-const unitBox = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-const glassMaterial = new MeshLambertMaterial({ color: COLOURS.glass, transparent: true, opacity: 0.22, depthWrite: false });
-
-function boxMesh(b: Box, material: Material, y0 = 0): Mesh {
-  const m = new Mesh(unitBox, material);
-  m.position.set((b.x0 + b.x1) / 2, y0, (b.z0 + b.z1) / 2);
-  m.scale.set(b.x1 - b.x0, b.h, b.z1 - b.z0);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  return m;
-}
+import type { Fixture, Point } from '../sim/index.ts';
+import { propBox, vanBoxes, type Box, type Layout, type Prop } from './layout.ts';
+import { COLOURS, LIGHT, SIZE, TIMING } from './theme.ts';
+import { lookOf, type FixtureModel } from './fixtures/index.ts';
+import { boxMesh, lambert, unitBox } from './mesh.ts';
 
 /** A piece of art as a canvas texture, drawn by the artwork generator. */
 function artTexture(art: Artwork, px: number): CanvasTexture {
@@ -124,12 +103,6 @@ interface WallInstance {
   offset: number;
 }
 
-interface DoorModel {
-  group: Group;
-  leaf: Mesh;
-  owners: number[];
-}
-
 export class Scenery {
   readonly root = new Group();
   private readonly walls: InstancedMesh;
@@ -138,8 +111,8 @@ export class Scenery {
   private readonly rise = new Map<number, { v: number }>();
   private readonly roomGroups = new Map<number, Group>();
   private readonly props: { prop: Prop; object: Object3D }[] = [];
-  private readonly doors = new Map<string, DoorModel>();
-  private readonly cases = new Map<string, { group: Group; glass: Mesh }>();
+  /** Fixture models by tile, built from fixtures/ the first time the crew knows of each. */
+  private readonly fixtures = new Map<string, FixtureModel>();
   private readonly target: Group;
   private readonly spot: SpotLight;
   private readonly textures: CanvasTexture[] = [];
@@ -246,40 +219,35 @@ export class Scenery {
       g.scale.y = Math.max(0.0001, v);
       g.visible = v > 0;
     }
-    for (const d of this.doors.values()) d.group.scale.y = Math.max(0.0001, this.riseOf(d.owners));
+    for (const f of this.fixtures.values()) f.object.scale.y = Math.max(0.0001, this.riseOf(f.owners));
     this.onChange();
   }
 
-  /** Doors, cases, the target and the props from what the crew knows now. */
+  /** Fixtures, the target and the props from what the crew knows now. */
   update(fixtures: readonly Fixture[], occupied: ReadonlySet<string>, target: { at: Point | null; holder: string | null }, holderBack: Object3D | null): void {
-    const { map } = this.layout;
     const seen = new Set<string>();
     for (const f of fixtures) {
       const key = `${f.pos.x},${f.pos.y}`;
       seen.add(key);
-      if (f.kind === 'door') {
-        const door = this.doors.get(key) ?? this.addDoor(map, f.pos);
-        const open = occupied.has(key);
-        const leaf = door.leaf;
-        leaf.visible = !open;
-        leaf.material = lambert(f.locked ? COLOURS.prop : COLOURS.door);
-        // A forced door lies broken across its frame.
-        leaf.rotation.set(0, 0, 0);
-        if (f.forced) leaf.rotation.set(f.pos.x % 2 ? 0.9 : -0.9, 0, 0);
-      } else if (f.kind === 'case') {
-        const c = this.cases.get(key) ?? this.addCase(f.pos);
-        c.glass.visible = !f.open && !f.smashed;
+      let model = this.fixtures.get(key);
+      if (!model) {
+        // A kind with no look in fixtures/ shows only on the sheet.
+        model = lookOf(f.kind)?.build(f, this.layout);
+        if (!model) continue;
+        this.fixtures.set(key, model);
+        this.root.add(model.object);
+        model.object.scale.y = Math.max(0.0001, this.riseOf(model.owners));
       }
+      model.update(f, occupied.has(key));
     }
-    for (const [key, d] of this.doors) d.group.visible = seen.has(key);
-    for (const [key, c] of this.cases) c.group.visible = seen.has(key);
+    for (const [key, f] of this.fixtures) f.object.visible = seen.has(key);
     for (const { prop, object } of this.props) object.visible = !seen.has(`${prop.tile.x},${prop.tile.y}`);
 
     // The target sits in its case, or rides on the holder's back.
     if (target.at) {
       this.root.add(this.target);
-      const inCase = this.cases.has(`${target.at.x},${target.at.y}`);
-      this.target.position.set(target.at.x + 0.5, inCase ? FIXTURE.case.plinth : 0, target.at.y + 0.5);
+      const under = this.fixtures.get(`${target.at.x},${target.at.y}`);
+      this.target.position.set(target.at.x + 0.5, under?.holds ?? 0, target.at.y + 0.5);
       this.target.rotation.set(0, Math.PI / 4, 0);
       this.target.scale.setScalar(1);
       this.target.visible = true;
@@ -296,74 +264,6 @@ export class Scenery {
     this.spot.target.position.copy(p);
     this.spot.visible = this.target.visible;
     this.onChange();
-  }
-
-  private addDoor(map: MuseumMap, at: Point): DoorModel {
-    const box = doorLeaf(map, at);
-    const d = FIXTURE.door;
-    const along = box.axis === 'x';
-    // Along the wall: s0..s1. Across it: the face's thickness c0..c1, camera side at c1.
-    const [s0, s1] = along ? [box.x0, box.x1] : [box.z0, box.z1];
-    const [c0, c1] = along ? [box.z0, box.z1] : [box.x0, box.x1];
-    const piece = (a0: number, a1: number, b0: number, b1: number, h: number): Box =>
-      along ? { x0: a0, x1: a1, z0: b0, z1: b1, h } : { x0: b0, x1: b1, z0: a0, z1: a1, h };
-    const group = new Group();
-    // Jambs stand in the wall colour whether the door is open or shut, so an
-    // open doorway still reads as a framed opening.
-    group.add(boxMesh(piece(s0, s0 + d.jamb, c0, c1, box.h), lambert(COLOURS.wall)));
-    group.add(boxMesh(piece(s1 - d.jamb, s1, c0, c1, box.h), lambert(COLOURS.wall)));
-    // The leaf, set back from the jambs, under a lintel strip; both hide while the doorway is occupied.
-    const pivot = new Group();
-    pivot.position.set(along ? (s0 + s1) / 2 : (c0 + c1) / 2 - d.inset / 2, 0, along ? (c0 + c1) / 2 - d.inset / 2 : (s0 + s1) / 2);
-    const leafH = box.h > SIZE.wallStub ? box.h - d.lintel : box.h;
-    const leaf = boxMesh(piece(s0 + d.jamb, s1 - d.jamb, c0, c1 - d.inset, leafH), lambert(COLOURS.door));
-    leaf.position.set(0, 0, 0);
-    pivot.add(leaf);
-    if (box.h > SIZE.wallStub) {
-      const lintel = boxMesh(piece(s0 + d.jamb, s1 - d.jamb, c0, c1, d.lintel), lambert(COLOURS.wall), leafH);
-      lintel.position.set(0, leafH, 0);
-      leaf.add(lintel);
-      lintel.scale.set(1 / leaf.scale.x * lintel.scale.x, 1 / leaf.scale.y * lintel.scale.y, 1 / leaf.scale.z * lintel.scale.z);
-      lintel.position.set(0, 1, along ? d.inset / 2 / leaf.scale.z : 0);
-      if (!along) lintel.position.x = d.inset / 2 / leaf.scale.x;
-      // A brass handle on the side the camera sees, at hand height.
-      const handle = new Mesh(unitBox, lambert(COLOURS.brass));
-      const hs = d.handle;
-      handle.scale.set(hs / leaf.scale.x, hs / leaf.scale.y, hs / leaf.scale.z);
-      const hand = SIZE.person * 0.55 / leafH;
-      const edge = 0.3, out = 0.5 + hs / 2 / (along ? leaf.scale.z : leaf.scale.x);
-      handle.position.set(along ? edge : out, hand, along ? out : edge);
-      leaf.add(handle);
-    }
-    group.add(pivot);
-    this.root.add(group);
-    const door = { group, leaf, owners: box.owners };
-    this.doors.set(`${at.x},${at.y}`, door);
-    group.scale.y = Math.max(0.0001, this.riseOf(door.owners));
-    return door;
-  }
-
-  private addCase(at: Point): { group: Group; glass: Mesh } {
-    const { body, posts } = caseBoxes(at);
-    const c = FIXTURE.case;
-    const group = new Group();
-    group.add(boxMesh({ ...body, h: c.plinth }, lambert(COLOURS.wall)));
-    const glass = boxMesh({ ...body, h: c.glass }, glassMaterial, c.plinth);
-    glass.castShadow = false;
-    group.add(glass);
-    for (const p of posts) group.add(boxMesh(p, lambert(COLOURS.brass)));
-    // Ropes between the posts on the two sides facing the camera.
-    const [nw, ne, sw, se] = posts as [Box, Box, Box, Box];
-    const ropeY = c.post * 0.85;
-    for (const [a, b] of [[sw, se], [ne, se]] as const) {
-      const ax = (a.x0 + a.x1) / 2, az = (a.z0 + a.z1) / 2, bx = (b.x0 + b.x1) / 2, bz = (b.z0 + b.z1) / 2;
-      group.add(boxMesh({ x0: Math.min(ax, bx) - 0.01, x1: Math.max(ax, bx) + 0.01, z0: Math.min(az, bz) - 0.01, z1: Math.max(az, bz) + 0.01, h: 0.02 }, lambert(COLOURS.velvet), ropeY));
-    }
-    void nw;
-    this.root.add(group);
-    const model = { group, glass };
-    this.cases.set(`${at.x},${at.y}`, model);
-    return model;
   }
 
   dispose(): void {
