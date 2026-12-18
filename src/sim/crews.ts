@@ -141,8 +141,16 @@ export function canWin(museum: Museum, crew: readonly ThiefKind[]): boolean {
 
 /** Every crew of the museum's crew size, from the registered thieves, that can win it (canWin). */
 export function winningCrews(museum: Museum): ThiefKind[][] {
-  const kinds = allThieves().map((t) => t.kind);
-  return crewsOf(kinds, crewSize(museum)).filter((crew) => canWin(museum, crew));
+  return crews(museum).filter((crew) => canWin(museum, crew));
+}
+
+/** How many crews of the museum's crew size the registered thieves make: every crew there is to pick. */
+export function crewCount(museum: Museum): number {
+  return crews(museum).length;
+}
+
+function crews(museum: Museum): ThiefKind[][] {
+  return crewsOf(allThieves().map((t) => t.kind), crewSize(museum));
 }
 
 function crewsOf(kinds: readonly ThiefKind[], size: number): ThiefKind[][] {

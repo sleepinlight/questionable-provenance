@@ -172,6 +172,11 @@ export interface State {
   footsteps: Point[];
   /** Door tiles peeked through this turn: the crew sees from them until the turn ends. */
   peeks: Point[];
+  /**
+   * The turn the crew watches every guard on the security monitors (3.10),
+   * through that turn's security phase, or 0. Set by the Hacker's mechanic.
+   */
+  monitors: number;
 }
 
 /**
