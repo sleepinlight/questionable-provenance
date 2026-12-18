@@ -217,8 +217,11 @@ class Heist {
   }
 
   private readonly onKey = (e: KeyboardEvent): void => this.key(e);
-  /** How many history entries came from the address: a heist that ends within them was replayed, not played. */
-  private readonly loaded: number;
+  /**
+   * How many history entries came from the address: a heist that ends within them was replayed, not played.
+   * Undo lowers it, so an action played after undoing into the loaded ones counts as played here.
+   */
+  private loaded: number;
   /** Takes down the debrief once the heist ends. */
   private closeDebrief: (() => void) | null = null;
 
@@ -396,6 +399,7 @@ class Heist {
   private undo(): void {
     if (this.busy || !this.undoable()) return;
     const last = this.history.pop()!;
+    this.loaded = Math.min(this.loaded, this.history.length);
     this.selected = last.action?.thief ?? this.selected;
     this.log = [];
     this.view.show(playerView(this.state));
