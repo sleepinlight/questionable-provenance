@@ -9,6 +9,8 @@ export { handMadeIds, handMadeMuseum } from './museums/index.ts';
 export { playerView, nextTurn, type PlayerView, type GuardSighting, type NpcSighting, type NextTurn } from './view.ts';
 export { moveOptions, type MoveOption } from './preview.ts';
 export { actionChoices, type ActionChoice } from './choices.ts';
+export { canWin, planAnswers, winningCrews, type PlanAnswer } from './crews.ts';
+export { score, type Score } from './score.ts';
 export { renderText, type TextOptions } from './text.ts';
 export { encodeReplay, decodeReplay, REPLAY_VERSION, type Replay } from './replay.ts';
 export { hashValue } from './rng.ts';
