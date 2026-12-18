@@ -7,10 +7,10 @@ import type { Action, Dir, SimEvent, State, ThiefKind } from './types.ts';
 
 /**
  * A state from header lines and grid rows. Defaults: a light target, crew
- * Muscle and Safecracker. The grid needs a T (the target's case) and enough
+ * Muscle, Safecracker and Forger (a full crew, section 4). The grid needs a T (the target's case) and enough
  * V tiles for the crew.
  */
-export function setup(header: string[], grid: string[], crew: ThiefKind[] = ['muscle', 'safecracker']): State {
+export function setup(header: string[], grid: string[], crew: ThiefKind[] = ['muscle', 'safecracker', 'forger']): State {
   const text = ['target light Test | Nobody | 2026 | note', ...header, '---', ...grid].join('\n');
   return newState(parseMuseum('test', text), crew, 'test');
 }

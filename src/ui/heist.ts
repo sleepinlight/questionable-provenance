@@ -4,7 +4,7 @@
 // actions for step(), and hands the board view only what it should draw.
 //
 // URL: ?replay=<replay> loads a heist and plays its actions; otherwise
-// ?seed=<museum> (default museum-1) and ?crew=<letters> (default MS) start a
+// ?seed=<museum> and ?crew=<letters> (a full crew, picked on the case-the-joint screen) start a
 // new one. After every action the address bar holds the replay so far, so a
 // reload resumes and any heist can be shared as one link.
 
@@ -15,6 +15,7 @@ import {
   check,
   decodeReplay,
   encodeReplay,
+  inVan,
   moveOptions,
   newState,
   nextTurn,
@@ -73,11 +74,31 @@ interface TileChoice {
 export function startHeist(root: HTMLElement, options: HeistOptions): () => void {
   const loaded = load(options.params);
   if ('error' in loaded) {
-    root.append(el('div', 'heist-error', loaded.error));
+    // A link that cannot start (an old two-thief replay, no crew picked) still leads back to picking a crew.
+    const box = root.appendChild(el('div', 'heist-error', `This heist cannot start: ${loaded.error.replace(/\.$/, '')}.`));
+    const seed = pickerSeed(options.params);
+    const museum = seed === null ? null : museumFor(seed);
+    if (seed !== null && museum) {
+      const back = new URLSearchParams({ seed });
+      if (options.params.get('view')) back.set('view', options.params.get('view')!);
+      const link = box.appendChild(el('a', 'heist-error-link', `Pick a crew for ${museum.map.name}`));
+      link.setAttribute('href', `?${back}`);
+    }
     return () => root.replaceChildren();
   }
   const heist = new Heist(root, options, loaded.history, loaded.note);
   return () => heist.destroy();
+}
+
+/** The seed a failed link meant: the replay's, else ?seed, or null when it names none. */
+function pickerSeed(params: URLSearchParams): string | null {
+  try {
+    const text = params.get('replay');
+    if (text) return decodeReplay(text).seed;
+  } catch {
+    // An unreadable replay names no museum.
+  }
+  return params.get('seed');
 }
 
 function load(params: URLSearchParams): { history: Entry[]; note: string } | { error: string } {
@@ -197,8 +218,11 @@ class Heist {
   }
 
   private readonly onKey = (e: KeyboardEvent): void => this.key(e);
-  /** How many history entries came from the address: a heist that ends within them was replayed, not played. */
-  private readonly loaded: number;
+  /**
+   * How many history entries came from the address: a heist that ends within them was replayed, not played.
+   * Undo lowers it, so an action played after undoing into the loaded ones counts as played here.
+   */
+  private loaded: number;
   /** Takes down the debrief once the heist ends. */
   private closeDebrief: (() => void) | null = null;
 
@@ -376,6 +400,7 @@ class Heist {
   private undo(): void {
     if (this.busy || !this.undoable()) return;
     const last = this.history.pop()!;
+    this.loaded = Math.min(this.loaded, this.history.length);
     this.selected = last.action?.thief ?? this.selected;
     this.log = [];
     this.view.show(playerView(this.state));
@@ -668,7 +693,7 @@ function wonText(v: PlayerView): string {
   const turns = `${v.turn} turn${v.turn > 1 ? 's' : ''}`;
   if (!v.alarm) return `The piece is in the van after ${turns}. Nobody saw a thing.`;
   const left = v.arrested.length ? ` ${v.arrested.map(name).join(' and ')} stayed behind with the police.` : '';
-  const out = v.crew.filter((t) => v.map.terrain[t.pos.y * v.map.width + t.pos.x] !== 'van').map((t) => name(t.kind));
+  const out = v.crew.filter((t) => !inVan(v, t.pos)).map((t) => name(t.kind));
   return `The piece is in the van after ${turns}, alarm and all.${left}${out.length ? ` ${out.join(' and ')} did not make the van: arrested.` : ''}`;
 }
 

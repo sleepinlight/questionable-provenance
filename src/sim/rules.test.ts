@@ -57,7 +57,7 @@ describe('moving (3.1, 3.2, section 4)', () => {
     expect(check(s, move('safecracker', 'E'))).toBeNull();
     const r = step(s, end);
     expect(r.state.turn).toBe(2);
-    expect(r.state.crew.map((t) => t.ap)).toEqual([2, 2]);
+    expect(r.state.crew.map((t) => t.ap)).toEqual([2, 2, 2]);
     expect(r.events.map((e) => e.type)).toEqual(['turnEnded', 'turnStarted']);
   });
 
@@ -417,6 +417,7 @@ describe('the van (3.1)', () => {
     expect(s.crew.map((t) => t.pos)).toEqual([
       { x: 1, y: 1 },
       { x: 2, y: 1 },
+      { x: 3, y: 1 },
     ]);
     expect(check(s, move('muscle', 'E'))).toBeNull();
     expect(moveOptions(s, 'muscle').map((o) => o.to)).toContainEqual({ x: 2, y: 1 });
@@ -433,6 +434,7 @@ describe('the van (3.1)', () => {
     const r = step(s, move('safecracker', 'NWW'));
     expect(r.state.status).toBe('won');
     expect(r.state.crew.map((t) => t.pos)).toEqual([
+      { x: 3, y: 0 },
       { x: 3, y: 0 },
       { x: 3, y: 0 },
     ]);

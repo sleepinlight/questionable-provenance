@@ -36,6 +36,8 @@ export const GUARD_SIGHT = 5;
 export const CAMERA_SIGHT = 6;
 /** A guard this close gets a close look (3.3). */
 export const CLOSE_LOOK = 2;
+/** A viewer this close sees over a bench or display island; further away, the tile behind it is hidden (3.3). */
+export const LOW_COVER_RANGE = 3;
 
 /** Tiles a guard walks per security phase on patrol. Chosen. */
 export const GUARD_PATROL_MOVE = 2;

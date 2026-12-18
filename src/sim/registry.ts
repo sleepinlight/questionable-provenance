@@ -128,12 +128,14 @@ export interface FixtureDef<K extends FixtureKind = FixtureKind> {
   /** True if this fixture blocks sight through its tile. */
   blocksSight?(state: State, f: FixtureOf<K>): boolean;
   /**
-   * Cover: true if this fixture hides whoever stands on its tile from a
-   * viewer at `from`, without blocking sight past it. Every viewer, guards,
-   * cameras and the crew, sees through sightLine (world.ts), so cover
-   * applies to all of them. No fixture gives cover yet (room features).
+   * Cover: true if this fixture hides the tile `to` from a viewer at `from`,
+   * without blocking sight past it. sightLine (world.ts) asks it of fixtures
+   * on `to` itself and on the last tile before `to` along the line, so a
+   * fixture can hide whoever stands on it, behind it, or both. Every viewer,
+   * guards, cameras and the crew, sees through sightLine, so cover applies
+   * to all of them. Low room features hide what is behind them (3.3).
    */
-  covers?(state: State, f: FixtureOf<K>, from: Point): boolean;
+  covers?(state: State, f: FixtureOf<K>, from: Point, to: Point): boolean;
   /** A thief next to it can peek through it while it is shut (3.10): doors, mechanical or electronic. */
   peekable?: boolean;
   /** True if the target on this fixture's tile cannot be taken yet. */

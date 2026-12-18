@@ -25,7 +25,7 @@ async function openTile(page: Page, act: string): Promise<void> {
 }
 
 test('heist screen: the card follows the simulation', async ({ page }) => {
-  await page.goto('/?seed=museum-1&crew=MS&view=2d');
+  await page.goto('/?seed=museum-1&crew=MSF&view=2d');
   await page.locator('[data-thief="safecracker"]').click();
   const card = page.locator('.heist .info-card');
   await expect(card.locator('.card-name')).toHaveText('Augustin Pell');
@@ -39,7 +39,7 @@ test('heist screen: the card follows the simulation', async ({ page }) => {
   await card.screenshot({ path: 'screenshots/heist-card-safecracker.png' });
 
   // Walk to the store's locked door and start the next turn: now it can be picked.
-  await page.goto(`/?replay=qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end&view=2d`);
+  await page.goto(`/?replay=qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end&view=2d`);
   await page.locator('[data-thief="safecracker"]').click();
   await openTile(page, 'pick');
   await expect(card.locator('[data-act="pick"]')).not.toHaveClass(/off/);
