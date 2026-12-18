@@ -66,8 +66,10 @@ export function showDebrief(host: HTMLElement, o: DebriefOptions): () => void {
   if (won && points && o.played) {
     try {
       best = recordScore(o.store, state.seed, crew, points.total);
+      const { title, artist, year, note } = state.map.target;
       addToCollection(o.store, {
         seed: state.map.id,
+        label: { title, artist, year, note },
         museum: state.map.name,
         crew: crew.map(role),
         turns: state.turn,

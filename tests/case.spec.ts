@@ -100,6 +100,18 @@ test('a heist won here ends on the debrief: score, other crews, the share line, 
   await expect(page.locator('.wall-piece')).toHaveCount(1);
 });
 
+test('the collection hangs the piece the debrief named, from the museum target line (#131)', async ({ page }) => {
+  await playLastMove(page);
+  await expect(page.locator('.debrief figcaption')).toHaveText('Quiet Arithmetic No. 4, Ines Marchetti');
+  await page.goto('/?collection');
+  await expect(page.locator('.wall-piece')).toHaveCount(1);
+  await expect(page.locator('.wall-title')).toHaveText('Quiet Arithmetic No. 4');
+  await expect(page.locator('.wall-artist')).toHaveText('Ines Marchetti, 1971');
+  await expect(page.locator('.wall-note')).toHaveText('Oil on board. Three ochre bars that refuse to line up.');
+  await expect(page.locator('.wall-medium')).toHaveCount(0);
+  await page.screenshot({ path: 'screenshots/collection-after-win.png' });
+});
+
 test('a finished replay loaded from a link shows the debrief but records nothing', async ({ page }) => {
   await page.goto(`/?replay=${MUSEUM_1_WIN}&view=2d`);
   await expect(page.locator('.debrief-best')).toHaveText(/A replay: watched, not stolen/);
