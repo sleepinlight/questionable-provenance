@@ -2,7 +2,7 @@
 
 import { SCORE } from './tuning.ts';
 import type { State } from './types.ts';
-import { terrainAt } from './world.ts';
+import { inVan } from './world.ts';
 
 export interface Score {
   total: number;
@@ -16,7 +16,7 @@ export interface Score {
  */
 export function score(state: State): Score | null {
   if (state.status !== 'won') return null;
-  const outside = state.alarm ? state.crew.filter((t) => terrainAt(state.map, t.pos) !== 'van').length : 0;
+  const outside = state.alarm ? state.crew.filter((t) => !inVan(state, t.pos)).length : 0;
   const arrested = state.arrested.length + outside;
   const parts = [
     { label: 'Loot', points: SCORE.loot[state.map.target.weight] },

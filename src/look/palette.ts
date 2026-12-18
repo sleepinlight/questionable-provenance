@@ -24,6 +24,8 @@ export const PALETTE = {
   guard: '#5a6c98',
   /** Hedges on the grounds: cover, so drawn solid. */
   hedge: '#2c4a72',
+  /** Near-black navy: outlines and lettering on pieces, and dark details on the 3D model. */
+  outline: '#1a2238',
 } as const;
 
 /**

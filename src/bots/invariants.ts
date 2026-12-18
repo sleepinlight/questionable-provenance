@@ -3,7 +3,7 @@
 // INVARIANTS is the text the fuzz prints, and checkStep returns the id and a
 // short detail for every rule a step breaks.
 
-import { actionDef, allWatches, chebyshev, check, evidenceAt, hashValue, passable, same, sees, sharesTile, terrainAt, tuning } from '../sim/index.ts';
+import { actionDef, allWatches, chebyshev, check, evidenceAt, hashValue, inVan, passable, same, sees, terrainAt, tuning } from '../sim/index.ts';
 import type { Action, Point, SimEvent, State } from '../sim/index.ts';
 
 export const INVARIANTS: Record<string, string> = {
@@ -45,7 +45,7 @@ export function checkState(state: State, fullAP: number): Violation[] {
   for (const t of state.crew) {
     if (!passable(state, t.pos, { type: 'thief', kind: t.kind })) out.push({ rule: 'terrain', detail: `${t.kind} on ${key(t.pos)}` });
     if (t.ap < 0 || t.ap > fullAP) out.push({ rule: 'ap', detail: `${t.kind} has ${t.ap} AP` });
-    if (thieves.has(key(t.pos)) && !sharesTile(state, t.pos)) out.push({ rule: 'overlap', detail: `two thieves on ${key(t.pos)}` });
+    if (thieves.has(key(t.pos)) && !inVan(state, t.pos)) out.push({ rule: 'overlap', detail: `two thieves on ${key(t.pos)}` });
     thieves.add(key(t.pos));
   }
   const guards = new Set<string>();

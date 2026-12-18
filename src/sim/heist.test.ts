@@ -11,7 +11,7 @@ import { renderText } from './text.ts';
 import { score } from './score.ts';
 import { SCORE } from './tuning.ts';
 import type { State } from './types.ts';
-import { passable, sharesTile } from './world.ts';
+import { inVan, passable } from './world.ts';
 
 /** The hand-written win on museum 1: the Safecracker picks the service door, cracks the case and walks back. */
 export const MUSEUM_1_WIN =
@@ -138,7 +138,7 @@ describe('random play invariants', () => {
         }
         for (const g of s.guards) expect(passable(s, g.pos, { type: 'guard', id: g.id })).toBe(true);
         // Thieves share a tile only in the van (SPEC 3.1).
-        const outside = s.crew.filter((t) => !sharesTile(s, t.pos));
+        const outside = s.crew.filter((t) => !inVan(s, t.pos));
         expect(new Set(outside.map((t) => `${t.pos.x},${t.pos.y}`)).size).toBe(outside.length);
       });
       outcomes[state.status] += 1;

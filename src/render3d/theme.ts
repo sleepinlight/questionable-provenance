@@ -37,7 +37,7 @@ export const COLOURS = {
   /** Props and furniture. */
   prop: '#34507f',
   /** Dark details: frames, wheels, hair, caps. */
-  dark: '#1a2238',
+  dark: PALETTE.outline,
   plant: '#2f7a66',
   brass: '#c9a24a',
   /** The velvet rope round the display case. */
