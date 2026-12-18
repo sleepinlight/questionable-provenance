@@ -715,7 +715,7 @@ function drawPieces(g: CanvasRenderingContext2D, view: PlayerView, poses: Map<st
     const pose = poses.get(`n:${n.id}`);
     if (!pose) continue;
     g.fillStyle = ink(0.45);
-    g.strokeStyle = '#1a2238';
+    g.strokeStyle = PALETTE.outline;
     g.lineWidth = 2;
     g.beginPath();
     g.arc((pose.x + 0.5) * ts, (pose.y + 0.5) * ts, ts * 0.3, 0, Math.PI * 2);
@@ -746,14 +746,14 @@ function drawPieces(g: CanvasRenderingContext2D, view: PlayerView, poses: Map<st
     g.closePath();
     g.fill();
     g.fillStyle = PALETTE.guard;
-    g.strokeStyle = '#1a2238';
+    g.strokeStyle = PALETTE.outline;
     g.lineWidth = 2;
     g.beginPath();
     g.arc(cx, cy, ts * 0.33, 0, Math.PI * 2);
     g.fill();
     g.stroke();
     // Cap brim toward the facing.
-    g.fillStyle = '#1a2238';
+    g.fillStyle = PALETTE.outline;
     g.beginPath();
     g.arc(cx, cy, ts * 0.17, pose.angle - 1.2, pose.angle + 1.2);
     g.lineTo(cx, cy);
@@ -775,13 +775,13 @@ function drawPieces(g: CanvasRenderingContext2D, view: PlayerView, poses: Map<st
       g.stroke();
     }
     g.fillStyle = thiefColour(t.kind);
-    g.strokeStyle = '#1a2238';
+    g.strokeStyle = PALETTE.outline;
     g.lineWidth = 2;
     g.beginPath();
     g.arc(cx, cy, ts * r, 0, Math.PI * 2);
     g.fill();
     g.stroke();
-    g.fillStyle = '#1a2238';
+    g.fillStyle = PALETTE.outline;
     g.font = `700 ${Math.round(ts * r * 1.1)}px ${MONO}`;
     g.textAlign = 'center';
     g.textBaseline = 'middle';

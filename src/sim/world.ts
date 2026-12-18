@@ -73,8 +73,7 @@ export function crewMember(state: State, kind: ThiefKind): Thief | undefined {
  * fixtures decide. Only thieves walk onto the van (3.1).
  */
 export function passable(state: State, p: Point, mover: Mover): boolean {
-  const terrain = terrainAt(state.map, p);
-  if (!WALKABLE[terrain] || (terrain === 'van' && mover.type !== 'thief')) return false;
+  if (!WALKABLE[terrainAt(state.map, p)] || (inVan(state, p) && mover.type !== 'thief')) return false;
   return !fixturesAt(state, p).some((f) => fixtureDef(f.kind).blocksMove?.(state, f, mover) ?? false);
 }
 
@@ -82,7 +81,7 @@ export function passable(state: State, p: Point, mover: Mover): boolean {
  * Can this mover step onto p now? Nobody walks into a guard who is up or
  * into night staff, and guards and staff do not walk into thieves. Thieves
  * may pass each other (a move may not end on another thief outside the van;
- * see sharesTile). Subdued guards lie on the floor and block nobody.
+ * see tileTaken). Subdued guards lie on the floor and block nobody.
  */
 export function canEnter(state: State, p: Point, mover: Mover): boolean {
   if (!passable(state, p, mover)) return false;
@@ -94,14 +93,18 @@ export function canEnter(state: State, p: Point, mover: Mover): boolean {
   return true;
 }
 
-/** True if a thief may end a move on p while another thief stands there: only in the van (3.1). */
-export function sharesTile(state: State, p: Point): boolean {
+/**
+ * True if p is a van tile: the crew's safe space (3.1). Only thieves enter it,
+ * thieves may share its tiles, the target carried into it wins, the police
+ * arrest nobody in it, and a body in it is hidden and never evidence (3.5).
+ */
+export function inVan(state: State, p: Point): boolean {
   return terrainAt(state.map, p) === 'van';
 }
 
 /** True if a move by this thief may not end on p: another thief stands there, outside the van (3.1). */
 export function tileTaken(state: State, p: Point, kind: ThiefKind): boolean {
-  return !sharesTile(state, p) && state.crew.some((t) => t.kind !== kind && same(t.pos, p));
+  return !inVan(state, p) && state.crew.some((t) => t.kind !== kind && same(t.pos, p));
 }
 
 /**

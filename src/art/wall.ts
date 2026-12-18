@@ -2,8 +2,7 @@
 // sheet with its label and provenance line. Read-only: it never writes the
 // store, it only shows it.
 
-import { artworkCanvas, makeArtwork } from './index.ts';
-import { loadCollection, provenance, type Acquisition } from './collection.ts';
+import { artworkCanvas, loadCollection, makeArtwork, provenance, type Acquisition } from './index.ts';
 import './wall.css';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
