@@ -138,6 +138,16 @@ describe('electronic doors (3.1, section 5)', () => {
     expect(canEnter(s, DOOR, { type: 'thief', kind: 'safecracker' })).toBe(false);
   });
 
+  it('can be peeked through, locked or not, and show the room beyond (Chaya, #98)', () => {
+    const s = put(TWO_ROOMS('E', ['guard g1 W 8,3']), 'safecracker', 4, 3);
+    const peek: Action = { kind: 'peek', thief: 'safecracker', at: DOOR };
+    expect(legalActions(s)).toContainEqual(peek);
+    expect(playerView(s).guards).toEqual([]);
+    const after = step(s, peek).state;
+    expect(playerView(after).guards.map((g) => g.id)).toEqual(['g1']);
+    expect(check(after, peek)).toMatch(/already peeked/);
+  });
+
   it('lock an unlocked door against a patrolling guard while held', () => {
     let s = put(TWO_ROOMS('U', ['guard g1 W 8,3 2,3']), 'hacker', 1, 3);
     expect(passable(s, DOOR, { type: 'guard', id: 'g1' })).toBe(true);

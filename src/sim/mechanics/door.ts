@@ -4,7 +4,7 @@
 // guards included, until the Safecracker picks the lock (safecracker.ts) or
 // the Muscle forces it (muscle.ts). Electronic doors are a separate mechanic.
 // A forced door is evidence (3.5). Any thief next to a closed door can peek
-// through it (3.10). Gallery doors are flung open in the first security phase
+// through it, and through an electronic door too (Chaya, #98) (3.10). Gallery doors are flung open in the first security phase
 // after the alarm starts, whatever started it (3.6). A door a guard walks
 // through, or that is flung open, stays open until a thief closes it.
 //
@@ -40,6 +40,14 @@ declare module '../types.ts' {
     /** A thief looked through a closed door: the crew sees from the doorway until the turn ends. */
     peeked: { thief: ThiefKind; at: Point };
   }
+}
+
+/** Fixture kinds a thief can peek through: mechanical doors here, electronic doors (electronic-door.ts). */
+const PEEKABLE: readonly string[] = ['door', 'edoor'];
+
+/** The door, mechanical or electronic, on p, if any. */
+function peekableAt(state: State, p: Point) {
+  return state.fixtures.find((f) => PEEKABLE.includes(f.kind) && same(f.pos, p));
 }
 
 /** True while the door stands open, or someone stands in the doorway. */
@@ -154,7 +162,7 @@ register({
       cost: PEEK_AP,
       skill: false,
       check(state, action, thief) {
-        const door = action.at && fixtureOf(state, action.at, 'door');
+        const door = action.at && peekableAt(state, action.at);
         if (!door) return 'no door there';
         if (!adjacent(door.pos, thief.pos)) return 'not next to the door';
         if (doorOpen(state, door.pos)) return 'the door is open';
@@ -167,7 +175,7 @@ register({
       },
       options: (state, thief) =>
         state.fixtures
-          .filter((f) => f.kind === 'door' && adjacent(f.pos, thief.pos))
+          .filter((f) => PEEKABLE.includes(f.kind) && adjacent(f.pos, thief.pos))
           .map((f) => ({ kind: 'peek', thief: thief.kind, at: { ...f.pos } })),
     },
   ],

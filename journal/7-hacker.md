@@ -5,4 +5,5 @@
 - The monitors are a `State.monitors` turn that `guardInView` reads, so the view, guard markers and footsteps agree. The architecture thread asked for this. It is a small core edit: `types.ts`, `museum.ts` and `sight.ts`.
 - Proved: 17 tests in `hacker.test.ts`, and `src/sim/test-museums/hacker.txt`, where the gallery door lies on both camera facings. The checked-in replay wins as a ghost, and the same route without loops is seen by the camera and starts the alarm. Fuzz is clean on the test museum and on museum 1 with every Hacker crew.
 - Surprise: #77 took `Q` and a test fixture took `Y`, so terminals are `D` and the security terminal `S`. An electronic door stores `locked` as it is now, beside `resting`, so the views draw it without working out the hold rule.
-- Not done: switching off lasers (after #93, through a rule `laser.ts` exports), peeking through electronic doors, and the log-in mini-game (#73).
+- Chaya decided thieves may peek through electronic doors, so `peek` in `door.ts` now accepts them too.
+- Not done: switching off lasers (#100, after #93) and the log-in mini-game (#73).
