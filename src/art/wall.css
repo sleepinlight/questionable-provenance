@@ -4,13 +4,13 @@
   overflow: auto;
   padding: 28px 32px 48px;
   box-sizing: border-box;
-  background-color: #12264a;
+  background-color: var(--sheet);
   background-image:
-    linear-gradient(rgba(233, 228, 216, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(233, 228, 216, 0.06) 1px, transparent 1px);
+    linear-gradient(rgba(var(--ink-rgb), 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--ink-rgb), 0.06) 1px, transparent 1px);
   background-size: 24px 24px;
-  color: #e9e4d8;
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color: var(--ink);
+  font-family: inherit;
 }
 
 .wall-head {
@@ -19,7 +19,7 @@
   gap: 20px;
   padding-bottom: 14px;
   margin-bottom: 28px;
-  border-bottom: 1px solid rgba(233, 228, 216, 0.35);
+  border-bottom: 1px solid rgba(var(--ink-rgb), 0.35);
   text-transform: uppercase;
   letter-spacing: 0.22em;
 }
@@ -62,7 +62,7 @@
 
 .wall-frame canvas {
   display: block;
-  border: 5px solid #e9e4d8;
+  border: 5px solid var(--ink);
   box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
 }
 
@@ -101,6 +101,6 @@
 
 .wall-provenance {
   margin-top: 4px;
-  color: #f3b83d;
+  color: var(--note);
   opacity: 0.9;
 }

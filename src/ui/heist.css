@@ -6,8 +6,9 @@
   font-size: 12px;
   letter-spacing: 0.04em;
   --panel: rgba(10, 20, 42, 0.86);
-  --line: rgba(233, 228, 216, 0.22);
-  --note: #f5a524;
+  --line: rgba(var(--ink-rgb), 0.22);
+  /* Height of the crew bar and info card along the bottom. */
+  --dock: 226px;
 }
 
 .heist-board {
@@ -17,9 +18,7 @@
 
 .heist-top,
 .heist-side,
-.heist-crew,
-.heist-message,
-.heist-banner {
+.heist-message {
   position: absolute;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -98,8 +97,8 @@
 }
 
 .swatch.reach {
-  border: 1px solid rgba(233, 228, 216, 0.6);
-  background: rgba(233, 228, 216, 0.12);
+  border: 1px solid rgba(var(--ink-rgb), 0.6);
+  background: rgba(var(--ink-rgb), 0.12);
 }
 
 .swatch.exposed {
@@ -108,7 +107,7 @@
 }
 
 .swatch.action {
-  border: 2px dashed rgba(233, 228, 216, 0.95);
+  border: 2px dashed rgba(var(--ink-rgb), 0.95);
 }
 
 .heist-buttons {
@@ -119,7 +118,6 @@
 }
 
 .heist-button,
-.heist-card,
 .heist-again {
   font: inherit;
   color: inherit;
@@ -137,9 +135,8 @@
   justify-content: space-between;
 }
 
-.heist-button:hover:not(:disabled),
-.heist-card:hover {
-  border-color: rgba(233, 228, 216, 0.6);
+.heist-button:hover:not(:disabled) {
+  border-color: rgba(var(--ink-rgb), 0.6);
 }
 
 .heist-button.on {
@@ -153,7 +150,7 @@
 }
 
 .heist-end {
-  border-color: rgba(233, 228, 216, 0.7);
+  border-color: rgba(var(--ink-rgb), 0.7);
 }
 
 kbd {
@@ -168,80 +165,35 @@ kbd {
   line-height: 1.5;
 }
 
-.heist-crew {
-  left: 50%;
+.heist-dock {
+  position: absolute;
+  left: 14px;
+  right: 14px;
   bottom: 14px;
-  transform: translateX(-50%);
+  height: var(--dock);
   display: flex;
-  gap: 8px;
-  padding: 8px;
+  gap: 10px;
+  align-items: stretch;
 }
 
-.heist-card {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 190px;
-}
-
-.heist-card.on {
-  border-color: rgba(233, 228, 216, 0.95);
-  background: rgba(24, 46, 88, 0.92);
-}
-
-.heist-card.spent {
-  opacity: 0.6;
-}
-
-.heist-card small {
-  text-transform: none;
-  opacity: 0.75;
-}
-
-.heist-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.heist-chip {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-}
-
-.heist-pips {
-  margin-left: auto;
-  display: flex;
-  gap: 3px;
-}
-
-.heist-pips i {
-  width: 8px;
-  height: 8px;
-  background: var(--note);
-}
-
-.heist-pips i.off {
-  background: transparent;
-  outline: 1px solid var(--line);
+.heist-dock .info-card {
+  flex: 1;
 }
 
 .heist-message {
   left: 14px;
-  bottom: 14px;
+  bottom: calc(var(--dock) + 26px);
   max-width: 300px;
   padding: 8px 12px;
   color: var(--note);
 }
 
+/* Won or lost: at the top of the side panel, never over the board. */
 .heist-banner {
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  padding: 20px 28px;
-  text-align: center;
-  min-width: 320px;
+  margin: -2px 0 14px;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.45;
 }
 
 .heist-banner b {
@@ -252,7 +204,7 @@ kbd {
 }
 
 .heist-banner.lost b {
-  color: #e5484d;
+  color: var(--alarm);
 }
 
 .heist-banner.won b {

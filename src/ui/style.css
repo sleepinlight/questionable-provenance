@@ -1,6 +1,25 @@
+/* The theme colours, shared by every screen. src/ui/palette.ts has the same
+   colours for canvas drawing; change a colour in both places. */
 :root {
   --page: #070d1c;
+  /* The blueprint sheet. */
+  --sheet: #12264a;
   --ink: #e9e4d8;
+  --ink-rgb: 233, 228, 216;
+  /* Amber: watched tiles, warnings and the crew's notes. */
+  --note: #f5a524;
+  /* Red: lasers and the alarm only. */
+  --alarm: #e5484d;
+  /* Paper: the info card and crew bar (issue #25), off-white with ink text,
+     so they stand apart from the navy sheet in both views. */
+  --paper: #efe8da;
+  --paper-dim: #d9d1c0;
+  --paper-tile: #f8f4ea;
+  --paper-ink: #1f2638;
+  --paper-ink-rgb: 31, 38, 56;
+  --paper-muted: #5d6475;
+  /* Burnt orange on paper: tagline, loud marks and warnings. */
+  --paper-mark: #b0521a;
 }
 
 html,
