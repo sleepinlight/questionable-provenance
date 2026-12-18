@@ -4,12 +4,12 @@
 import { raiseAlarm } from './alarm.ts';
 import { add, chebyshev, manhattan, same } from './grid.ts';
 import './mechanics/index.ts';
-import { actionDef, allActions, allMechanics, thiefDef, type Ctx, type Mover, type Noise } from './registry.ts';
+import { actionDef, allActions, allMechanics, thiefDef, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
 import { nextRandom } from './rng.ts';
 import { footsteps, observe } from './sight.ts';
 import { AP_PER_TURN, CLOSE_LOOK } from './tuning.ts';
 import type { Action, Guard, Point, SimEvent, State, StepResult, Thief } from './types.ts';
-import { allWatches, canEnter, crewMember, evidenceAt, pathWhere, sees, terrainAt, tileIndex } from './world.ts';
+import { allWatches, canEnter, crewMember, pathWhere, sees, terrainAt, tileIndex } from './world.ts';
 
 /** Why this action is illegal now, or null if step() will accept it. */
 export function check(state: State, action: Action): string | null {
@@ -119,7 +119,7 @@ function endTurn(ctx: Ctx): void {
     }
   } else {
     state.clock -= 1;
-    if (state.clock <= 0) raiseAlarm(state, ctx.emit, 'night clock', null, null);
+    pullTriggers(state, ctx.emit, allWatches(state));
   }
   state.turn += 1;
   for (const t of state.crew) t.ap = AP_PER_TURN;
@@ -154,6 +154,23 @@ function nearestGuard(state: State, p: Point): Guard | null {
     }
   }
   return best;
+}
+
+/**
+ * Ask every mechanic's alarmTrigger whether the alarm starts now; the first
+ * trigger starts it. Sightings (close look, second sighting, camera) start it
+ * from sighting() below, through the same raiseAlarm, because they depend on
+ * a thief coming into view rather than on the state alone.
+ */
+function pullTriggers(state: State, emit: (e: SimEvent) => void, watches: Watch[]): void {
+  if (state.alarm) return;
+  for (const m of allMechanics()) {
+    const t = m.alarmTrigger?.(state, watches);
+    if (t) {
+      raiseAlarm(state, emit, t.cause, t.by, t.at, t.chase ?? null);
+      return;
+    }
+  }
 }
 
 /** Send a guard to look where a thief was glimpsed, spending its one benefit of the doubt. */
@@ -218,16 +235,7 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
       return;
     }
     observe(state);
-    if (!state.alarm) {
-      const evidence = evidenceAt(state);
-      for (const w of watches) {
-        const at = evidence.find((p) => w.tiles.some((t) => same(t, p)));
-        if (at) {
-          raiseAlarm(state, emit, 'evidence', w.by, at, null);
-          break;
-        }
-      }
-    }
+    pullTriggers(state, emit, watches);
     const now: State['inView'] = [];
     for (const w of watches) {
       for (const thief of state.crew) {

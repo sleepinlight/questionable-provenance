@@ -42,7 +42,8 @@ export function sweepGoals(map: MuseumMap): Point[] {
 }
 
 /**
- * Start the alarm, if it is not already on. `at` is what started it, for the
+ * The one way the alarm starts, whatever the trigger: emits one alarm event,
+ * which anything that reacts to the alarm can hook onto. Start the alarm, if it is not already on. `at` is what started it, for the
  * event. Every guard who is up hunts, heading for `chase` when a thief was
  * seen there, otherwise sweeping.
  */

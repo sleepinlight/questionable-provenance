@@ -103,7 +103,20 @@ export interface Alarm {
   cause: AlarmCause;
 }
 
-export type AlarmCause = 'close look' | 'second sighting' | 'camera' | 'evidence' | 'night clock';
+/**
+ * What can start the alarm. Mechanics add causes by augmenting this
+ * interface, as they add events, and start the alarm from an alarmTrigger
+ * hook (registry.ts).
+ */
+export interface AlarmCauses {
+  'close look': true;
+  'second sighting': true;
+  camera: true;
+  evidence: true;
+  'night clock': true;
+}
+
+export type AlarmCause = keyof AlarmCauses;
 
 export type HeistStatus = 'playing' | 'won' | 'lost';
 

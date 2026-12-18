@@ -6,7 +6,7 @@
 // keywords) and fills in only the hooks it needs. The core calls hooks in
 // order of mechanic id, so results never depend on load order.
 
-import type { Action, Dir, Fixture, FixtureKind, Point, SimEvent, State, Thief, ThiefKind } from './types.ts';
+import type { Action, AlarmCause, Dir, Fixture, FixtureKind, Point, SimEvent, State, Thief, ThiefKind } from './types.ts';
 import type { MuseumDraft } from './museum.ts';
 
 /** Something that moves on the board: fixtures use this to decide what blocks whom. */
@@ -16,6 +16,14 @@ export type Mover = { type: 'thief'; kind: ThiefKind } | { type: 'guard'; id: st
 export interface Watch {
   by: string;
   tiles: Point[];
+}
+
+/** One reason to start the alarm now. at is what set it off; chase is where hunting guards head (a thief seen), or null to sweep. */
+export interface AlarmTrigger {
+  cause: AlarmCause;
+  by: string | null;
+  at: Point | null;
+  chase?: Point | null;
 }
 
 export interface Noise {
@@ -117,6 +125,13 @@ export interface Mechanic {
   parse?: Record<string, (args: string, draft: MuseumDraft) => void>;
   /** Tiles watched right now. */
   watches?(state: State): Watch[];
+  /**
+   * A reason to start the alarm in this state, or null (3.6). The core asks
+   * every mechanic after each tile walked and at the end of each turn, while
+   * the alarm is off; the first answer in mechanic id order starts it.
+   * Adding a trigger is adding one of these.
+   */
+  alarmTrigger?(state: State, watches: Watch[]): AlarmTrigger | null;
   /** Tiles holding evidence now (3.5): a guard or camera that sees one starts the alarm. */
   evidence?(state: State): Point[];
   /** True if watcher `by` ignores this thief, as guards ignore a disguised Grifter. */
