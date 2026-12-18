@@ -64,5 +64,7 @@ export const FULL_SIZE = 68;
 export const THIEF_SIGHT = 8;
 /** Peeking through a door (3.10). */
 export const PEEK_AP = 1;
+/** Closing an open door next to the thief (3.1). */
+export const CLOSE_DOOR_AP = 1;
 /** Handing the target to an adjacent thief (3.8). */
 export const HAND_AP = 1;
