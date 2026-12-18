@@ -126,6 +126,10 @@ class Heist {
   private cardAct: string | null = null;
   /** Markup last written to the crew bar and card, so a hover elsewhere does not rebuild them. */
   private drawn = { crew: '', info: '' };
+  /** Saved settings: the card's open or hidden state, and the debrief's scores and collection. */
+  private readonly store = siteStore();
+  /** Whether the info card is shown (C hides it). */
+  private cardOpen = savedCardOpen(this.store);
   private choiceCache: { state: State; thief: ThiefKind; choices: TileChoice[] } | null = null;
 
   constructor(
@@ -318,9 +322,14 @@ class Heist {
     this.refresh();
   }
 
-  /** Hide or show the info card. The choice is kept for the next heist. */
+  /** Hide or show the info card. The choice is kept for the next heist when storage allows. */
   private toggleCard(): void {
-    localStorage.setItem(CARD_KEY, cardOpen() ? 'closed' : 'open');
+    this.cardOpen = !this.cardOpen;
+    try {
+      this.store.setItem(CARD_KEY, this.cardOpen ? 'open' : 'closed');
+    } catch {
+      // Storage can be full or blocked; the card still hides for this heist.
+    }
     this.refresh();
   }
 
@@ -513,7 +522,7 @@ class Heist {
     this.view.setOverlay(this.overlay());
     const screen = this.el.top.closest<HTMLElement>('.heist')!;
     screen.dataset.status = state.status;
-    const open = cardOpen();
+    const open = this.cardOpen;
     screen.dataset.card = open ? 'open' : 'closed';
     this.el.cardToggle.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} the card (C)`);
     this.el.cardToggle.replaceChildren(el('span', '', open ? 'Hide' : 'Show card'), el('kbd', '', 'C'));
@@ -575,7 +584,7 @@ class Heist {
           replay: this.replay(),
           played: this.history.length > this.loaded,
           view: this.opts.params.get('view'),
-          store: localStorage,
+          store: this.store,
         });
       }
     }
@@ -662,11 +671,27 @@ function describe(e: SimEvent): string | null {
   }
 }
 
-/** Where the heist screen keeps whether the info card is hidden, across heists. */
-const CARD_KEY = 'qp.card';
+type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
-function cardOpen(): boolean {
-  return localStorage.getItem(CARD_KEY) !== 'closed';
+/** Where the heist screen keeps whether the info card is hidden, across heists. */
+const CARD_KEY = 'questionable-provenance.card.v1';
+
+/** Site storage, or one that keeps nothing when the browser blocks it: then even reading localStorage throws. */
+function siteStore(): Store {
+  try {
+    return localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => {} };
+  }
+}
+
+/** Whether the card was left open; open when nothing is saved or storage fails. */
+function savedCardOpen(store: Store): boolean {
+  try {
+    return store.getItem(CARD_KEY) !== 'closed';
+  } catch {
+    return true;
+  }
 }
 
 const TRAVEL_STOP: Record<ReturnType<typeof travel>['stop'], string> = {
