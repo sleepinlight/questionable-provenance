@@ -164,6 +164,13 @@ export interface Mechanic {
   concealed?(state: State, thief: Thief, by: string): boolean;
   /** React to a noise. Returns the ids of guards that heard it. */
   onNoise?(ctx: Ctx, noise: Noise): string[];
+  /**
+   * React to a thief or guard entering a tile during a walk, such as a door a
+   * guard opens. Called for every mechanic in id order after the tile is
+   * entered, before anyone is checked against what is watched, so sight in
+   * the same walk sees the change.
+   */
+  onEnter?(ctx: Ctx, mover: Mover, at: Point): void;
   /** Run this mechanic's part of the security phase. */
   securityPhase?(ctx: Ctx): void;
 }

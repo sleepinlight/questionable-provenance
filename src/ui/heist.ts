@@ -114,8 +114,7 @@ class Heist {
   private forecast = false;
   private busy = false;
   private log: string[] = [];
-  /** The info card tile shown in its detail strip, or null for the first skill. */
-  /** The card tile shown in the detail strip: an action kind or planned skill. */
+  /** The info card tile shown in its detail strip (an action kind or planned skill), or null for the first skill. */
   private cardAct: string | null = null;
   /** Markup last written to the crew bar and card, so a hover elsewhere does not rebuild them. */
   private drawn = { crew: '', info: '' };
