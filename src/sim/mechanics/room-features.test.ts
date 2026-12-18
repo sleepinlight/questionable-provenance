@@ -3,8 +3,8 @@
 // blocked by all of them, including kinds of mover added later.
 
 import { describe, expect, it } from 'vitest';
-import { handMadeMuseum } from '../museums/index.ts';
-import { newState } from '../museum.ts';
+import { newState, parseMuseum } from '../museum.ts';
+import ROOM_FEATURES from '../test-museums/room-features.txt?raw';
 import type { Mover } from '../registry.ts';
 import { check, step } from '../step.ts';
 import { end, move, put, run, setup } from '../test-helpers.ts';
@@ -104,7 +104,7 @@ describe('room features', () => {
   });
 
   it('loads the test museum with all six looks', () => {
-    const s = newState(handMadeMuseum('room-features'), ['muscle', 'safecracker'], 'room-features');
+    const s = newState(parseMuseum('room-features', ROOM_FEATURES), ['muscle', 'safecracker'], 'room-features');
     const looks = new Set(s.fixtures.map((f) => ('look' in f ? f.look : f.kind)));
     expect([...looks].sort()).toEqual(['bench', 'column', 'island', 'partition', 'rope', 'sculpture'].concat('case', 'door').sort());
   });
