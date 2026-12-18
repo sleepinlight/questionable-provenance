@@ -33,7 +33,14 @@ Each issue is done on its own branch and merged by pull request.
 
 ## Running it
 
-Setup is issue 1. Once it lands, this section will list the commands to run the game, the tests and the bots.
+```sh
+npm install
+npm run dev        # local server
+npm test           # unit tests
+npm run build      # type-check and build to dist/
+```
+
+Every push to `main` deploys to GitHub Pages. Commands for the bots arrive with issue 2B.
 
 ## Ground rules
 
