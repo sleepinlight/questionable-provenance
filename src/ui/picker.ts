@@ -1,12 +1,12 @@
 // The crew picker (issue #66): all six thieves before the heist. The player
-// fills every seat in the museum's van (three, SPEC section 4; Andy, #85),
+// picks the crew the simulation asks for (three, SPEC section 4; Andy, #85),
 // then starts the heist with that crew. A stand-in for the crew pick on the case-the-joint screen (#11),
 // which adds the floor plan and the van choice.
 //
 // Which thieves can be picked is the simulation's registry: a thief without a
 // mechanic yet shows as "not built yet" and unlocks when its mechanic lands.
 
-import { allThieves, handMadeIds, handMadeMuseum, type ThiefKind } from '../sim/index.ts';
+import { allThieves, crewSize, handMadeIds, handMadeMuseum, type ThiefKind } from '../sim/index.ts';
 import { thiefColour } from '../look/index.ts';
 import { baseMove, CREW, CREW_ORDER, moveScale, portrait } from '../crew/index.ts';
 import './picker.css';
@@ -25,7 +25,7 @@ export function showCrewPicker(root: HTMLElement, options: PickerOptions): void 
     return;
   }
   const museum = handMadeMuseum(seed);
-  const seats = museum.start.length;
+  const seats = crewSize(museum);
   const built = new Map(allThieves().map((t) => [t.kind, t]));
   const picked: ThiefKind[] = [];
   let focus: ThiefKind = CREW_ORDER.find((k) => built.has(k)) ?? CREW_ORDER[0]!;
@@ -58,7 +58,7 @@ export function showCrewPicker(root: HTMLElement, options: PickerOptions): void 
       : seat(focus)
         ? `In the crew, seat ${seat(focus)}. Click again to drop.`
         : picked.length >= seats
-          ? `The van holds ${seats}. Drop someone first.`
+          ? `The crew is ${seats}. Drop someone first.`
           : 'Click to add to the crew.';
     const blocked = !built.has(focus) || (!seat(focus) && picked.length >= seats);
     return (

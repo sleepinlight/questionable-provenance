@@ -6,6 +6,9 @@ export const AP_PER_TURN = 2;
 /** AP for a move or a skill unless stated (3.2). */
 export const ACTION_AP = 1;
 
+/** Thieves the player picks for a heist: 3 of 6 (section 4). */
+export const CREW_SIZE = 3;
+
 /** Move range per thief (section 4). */
 export const MOVE = {
   muscle: 3,
