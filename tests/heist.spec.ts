@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 // replay (src/sim/heist.test.ts) through the real interface with mouse clicks
 // and keys, save a screenshot per turn, and check the heist ends on "won".
 const MUSEUM_1_WIN =
-  'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
 
 const CARD: Record<string, string> = { M: 'muscle', S: 'safecracker' };
 const DELTA: Record<string, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
@@ -23,7 +23,7 @@ async function clickTile(page: Page, tile: { x: number; y: number }): Promise<vo
 }
 
 test('the winning replay of museum 1 plays through the flat view and ends on won', async ({ page }) => {
-  await page.goto('/?seed=museum-1&crew=MS&view=2d');
+  await page.goto('/?seed=museum-1&crew=MSF&view=2d');
   await expect(page.locator('.heist[data-turn="1"]')).toHaveCount(1);
   const pos = { M: { ...START.M! }, S: { ...START.S! } } as Record<string, { x: number; y: number }>;
   const shot = async () => {
@@ -88,7 +88,7 @@ test('a replay in the URL loads and shows the finished heist', async ({ page }) 
 
 test('thieves sharing a van tile stand apart, and clicks there take turns selecting them', async ({ page }) => {
   // The Safecracker steps west onto the Muscle's van tile (SPEC.md 3.1: thieves share the van).
-  await page.goto('/?replay=qp1~museum-1~MS~Smove.pW&view=2d');
+  await page.goto('/?replay=qp1~museum-1~MSF~Smove.pW&view=2d');
   await settled(page);
   await page.keyboard.press('1');
   await clickTile(page, START.M!);
@@ -100,12 +100,12 @@ test('thieves sharing a van tile stand apart, and clicks there take turns select
 
 test('a click on a van tile a teammate holds moves the selected thief there', async ({ page }) => {
   // The Safecracker steps one tile east off the van, then is sent back onto the Muscle's tile.
-  await page.goto('/?replay=qp1~museum-1~MS~Smove.pE&view=2d');
+  await page.goto('/?replay=qp1~museum-1~MSF~Smove.pE&view=2d');
   await settled(page);
   await page.keyboard.press('2');
   await clickTile(page, START.M!);
   await settled(page);
-  expect(await page.evaluate(() => window.heist!.replay())).toBe('qp1~museum-1~MS~Smove.pE_Smove.pWW');
+  expect(await page.evaluate(() => window.heist!.replay())).toBe('qp1~museum-1~MSF~Smove.pE_Smove.pWW');
   await expect(page.locator('.crew-button[data-thief="safecracker"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -140,7 +140,7 @@ test('pointing at a fixture nobody stands on names it instead of saying it is ou
 test('a subdued guard is dragged by right-clicking where the Muscle should end', async ({ page }) => {
   // Turn 6 of a fun-report route: the Muscle stands at 7,12 with guard g2 subdued at 7,13.
   const before =
-    'qp1~museum-1~MS~Mmove.pEEE_Mmove.pESS_Smove.pEEES_end_Mmove.pS_Mforce.a7-5_Smove.pSSSS_Smove.pSSSW_end_Mmove.pSSS_Smove.pWS_end_Mmove.pSSW_Smove.pSEES_Smove.pSS_end_Mmove.pWSS_Ssmash.a8-14_Smove.pSEEN_end_Mmove.pEES_Msubdue.a7-13_Smove.pSWWN_Stake_end';
+    'qp1~museum-1~MSF~Mmove.pEEE_Mmove.pESS_Smove.pEEES_end_Mmove.pS_Mforce.a7-5_Smove.pSSSS_Smove.pSSSW_end_Mmove.pSSS_Smove.pWS_end_Mmove.pSSW_Smove.pSEES_Smove.pSS_end_Mmove.pWSS_Ssmash.a8-14_Smove.pSEEN_end_Mmove.pEES_Msubdue.a7-13_Smove.pSWWN_Stake_end';
   await page.goto(`/?replay=${before}&view=2d`);
   await settled(page);
   await page.keyboard.press('1');
@@ -150,4 +150,14 @@ test('a subdued guard is dragged by right-clicking where the Muscle should end',
   await page.mouse.click(c.x, c.y, { button: 'right' });
   await settled(page);
   expect(await page.evaluate(() => window.heist!.replay())).toBe(`${before}_Mdrag.a7-13.pN`);
+});
+
+test('a link to a crew smaller than three explains why and leads back to the crew picker', async ({ page }) => {
+  // Replays shared before #89 name two-thief crews; the rules now refuse them.
+  await page.goto('/?replay=qp1~museum-1~MS~Smove.pE&view=2d');
+  await expect(page.locator('.heist-error')).toContainText('This heist cannot start: the crew needs 3, the crew is 2.');
+  await page.screenshot({ path: 'screenshots/heist-short-crew.png' });
+  await page.locator('.heist-error-link').click();
+  await expect(page).toHaveURL(/\?seed=museum-1&view=2d$/);
+  await expect(page.locator('[data-thief="muscle"]')).toHaveCount(1);
 });
