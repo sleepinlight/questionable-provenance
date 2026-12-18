@@ -71,10 +71,28 @@ interface TileChoice {
 export function startHeist(root: HTMLElement, options: HeistOptions): void {
   const loaded = load(options.params);
   if ('error' in loaded) {
-    root.append(el('div', 'heist-error', loaded.error));
+    // A link that cannot start (an old two-thief replay, a crew too small) still leads back to picking a crew.
+    const box = root.appendChild(el('div', 'heist-error', `This heist cannot start: ${loaded.error.replace(/\.$/, "")}.`));
+    const seed = pickerSeed(options.params);
+    const back = new URLSearchParams({ seed });
+    if (options.params.get('view')) back.set('view', options.params.get('view')!);
+    const link = box.appendChild(el('a', 'heist-error-link', `Pick a crew for ${handMadeMuseum(seed).map.name}`));
+    link.setAttribute('href', `?${back}`);
     return;
   }
   new Heist(root, options, loaded.history, loaded.note);
+}
+
+/** The museum a failed link meant, if it is one we have, else the first. */
+function pickerSeed(params: URLSearchParams): string {
+  let seed = params.get('seed');
+  try {
+    const text = params.get('replay');
+    if (text) seed = decodeReplay(text).seed;
+  } catch {
+    // An unreadable replay names no museum.
+  }
+  return seed && handMadeIds.includes(seed) ? seed : handMadeIds[0]!;
 }
 
 function load(params: URLSearchParams): { history: Entry[]; note: string } | { error: string } {

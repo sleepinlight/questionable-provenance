@@ -123,3 +123,13 @@ test('a subdued guard is dragged by right-clicking where the Muscle should end',
   await settled(page);
   expect(await page.evaluate(() => window.heist!.replay())).toBe(`${before}_Mdrag.a7-13.pN`);
 });
+
+test('a link to a crew smaller than three explains why and leads back to the crew picker', async ({ page }) => {
+  // Replays shared before #89 name two-thief crews; the rules now refuse them.
+  await page.goto('/?replay=qp1~museum-1~MS~Smove.pE&view=2d');
+  await expect(page.locator('.heist-error')).toContainText('This heist cannot start: the crew needs 3, the crew is 2.');
+  await page.screenshot({ path: 'screenshots/heist-short-crew.png' });
+  await page.locator('.heist-error-link').click();
+  await expect(page).toHaveURL(/\?seed=museum-1&view=2d$/);
+  await expect(page.locator('[data-thief="muscle"]')).toHaveCount(1);
+});
