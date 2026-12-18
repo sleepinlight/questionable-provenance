@@ -34,6 +34,8 @@ describe('fun metrics', () => {
       wayIn: 'door 7,5',
       closeCalls: 1,
       tightest: 1,
+      ghost: true,
+      clockLeft: 12, // 19 on the clock (30 scaled to 26 by 18), 7 turns ended
     });
   });
 
@@ -49,13 +51,13 @@ describe('fun metrics', () => {
     });
     const verdict = (metric: string) => rows.find((r) => r.metric === metric)!.verdict;
     expect(verdict('Winnable')).toBe('out of range');
-    expect(verdict('Ghost rate')).toBe('not yet measurable');
+    expect(verdict('Ghost rate')).toBe('out of range');
     expect(verdict('Crew spread')).toBe('not yet measurable');
     expect(verdict('Luck')).toBe('healthy');
   });
 
   it('checks the median winning heist against 18 to 25 turns, flagged only on tutorial museums', () => {
-    const win = (turns: number) => ({ crew: ['muscle'], actions: [], replay: '', reading: { won: true, turns, route: `r${turns}`, wayIn: 'door', closeCalls: 1, tightest: 1 } });
+    const win = (turns: number) => ({ crew: ['muscle'], actions: [], replay: '', reading: { won: true, turns, route: `r${turns}`, wayIn: 'door', closeCalls: 1, tightest: 1, ghost: true, clockLeft: 6 } });
     const length = (museum: string, turns: number[]) =>
       funMetrics({ museum, crews: [{ crew: ['muscle'], fastest: 8, noGuards: 6 }], wins: turns.map(win), fastest: 8, noGuards: 6, searches: 1, luck: { heists: 1, won: 0 } }).find(
         (r) => r.metric === 'Heist length',

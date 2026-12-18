@@ -231,3 +231,19 @@ kbd {
 [hidden] {
   display: none !important;
 }
+
+.heist-clock {
+  color: var(--note);
+}
+
+/* The alarm changes the whole palette (SPEC.md 8): red, which is kept for it. */
+.heist-clock.alarm,
+.heist-arrested {
+  color: var(--alarm);
+  font-weight: 700;
+}
+
+.heist[data-alarm='on'] .heist-top,
+.heist[data-alarm='on'] .heist-side {
+  border-color: var(--alarm);
+}

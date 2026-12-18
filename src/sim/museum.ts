@@ -6,6 +6,7 @@
 //   name The Halloran Annexe
 //   target light Title | Artist | Year | Catalogue note
 //   room a Lobby
+//   offplan 7,5 12,9                     (fixtures left off the crew's plan, 3.10)
 //   guard g1 facing E route 3,4 9,4      (keywords from mechanics)
 //   ---
 //   ==VV====
@@ -20,10 +21,12 @@
 // that are in rooms agree on one room, so doors between rooms belong to none.
 // Lines starting with // are comments.
 
-import { add, DIRS } from './grid.ts';
+import { add, DIRS, parsePoint } from './grid.ts';
 import './mechanics/index.ts';
 import { allFixtureDefs, allMechanics, thiefDef } from './registry.ts';
 import { hashString } from './rng.ts';
+import { observe } from './sight.ts';
+import { nightClock } from './alarm.ts';
 import { AP_PER_TURN } from './tuning.ts';
 import type { Fixture, Guard, MuseumMap, Point, State, Terrain, ThiefKind } from './types.ts';
 
@@ -35,6 +38,8 @@ export interface Museum {
   targetAt: Point;
   /** Where the crew starts, in order: the van tiles in reading order. */
   start: Point[];
+  /** Ids of fixtures left off the crew's floor plan (3.10). */
+  offPlan: string[];
 }
 
 /** A museum while it is being parsed. Mechanics' header keywords and fixture glyphs fill it in. */
@@ -73,6 +78,7 @@ export function parseMuseum(id: string, text: string): Museum {
       rooms: [],
       roomOf: new Array<number>(width * height).fill(-1),
       target: { weight: 'light', title: '', artist: '', year: '', note: '' },
+      targetAt: { x: -1, y: -1 },
     },
     fixtures: [],
     guards: [],
@@ -83,6 +89,7 @@ export function parseMuseum(id: string, text: string): Museum {
   for (const m of allMechanics()) for (const [k, fn] of Object.entries(m.parse ?? {})) keywords.set(k, fn);
 
   const deferred: string[] = [];
+  const offPlan: Point[] = [];
   for (const line of header) {
     const [word = '', ...rest] = line.trim().split(/\s+/);
     const args = rest.join(' ');
@@ -97,7 +104,8 @@ export function parseMuseum(id: string, text: string): Museum {
       if (!/^[a-z]$/.test(letter)) throw new Error(`room letter must be a-z, not ${letter}`);
       roomLetters.set(letter, draft.map.rooms.length);
       draft.map.rooms.push({ id: draft.map.rooms.length, name: name.join(' ') });
-    } else if (keywords.has(word)) deferred.push(line.trim());
+    } else if (word === 'offplan') offPlan.push(...rest.map(parsePoint));
+    else if (keywords.has(word)) deferred.push(line.trim());
     else throw new Error(`unknown museum keyword ${word}`);
   }
 
@@ -140,11 +148,17 @@ export function parseMuseum(id: string, text: string): Museum {
   }
 
   if (!draft.targetAt) throw new Error('museum has no target');
+  draft.map.targetAt = { ...draft.targetAt };
+  const hidden = offPlan.map((p) => {
+    const f = draft.fixtures.find((x) => x.pos.x === p.x && x.pos.y === p.y);
+    if (!f) throw new Error(`offplan ${p.x},${p.y} has no fixture`);
+    return f.id;
+  });
   const start: Point[] = [];
   draft.map.terrain.forEach((t, i) => {
     if (t === 'van') start.push({ x: i % width, y: Math.floor(i / width) });
   });
-  return { map: draft.map, fixtures: draft.fixtures, guards: draft.guards, targetAt: draft.targetAt, start };
+  return { map: draft.map, fixtures: draft.fixtures, guards: draft.guards, targetAt: draft.targetAt, start, offPlan: hidden };
 }
 
 /** The state at the start of turn 1: the crew stands on the van tiles in crew order. */
@@ -152,7 +166,7 @@ export function newState(museum: Museum, crew: readonly ThiefKind[], seed: strin
   if (crew.length === 0) throw new Error('the crew is empty');
   if (new Set(crew).size !== crew.length) throw new Error('a thief is in the crew twice');
   if (crew.length > museum.start.length) throw new Error(`the van holds ${museum.start.length}, the crew is ${crew.length}`);
-  return {
+  const state: State = {
     map: museum.map,
     seed,
     rng: hashString(seed),
@@ -165,5 +179,16 @@ export function newState(museum: Museum, crew: readonly ThiefKind[], seed: strin
     guards: structuredClone(museum.guards),
     fixtures: structuredClone(museum.fixtures),
     target: { at: { ...museum.targetAt }, holder: null },
+    clock: nightClock(museum.map),
+    alarm: null,
+    arrested: [],
+    inView: [],
+    surveyed: [],
+    known: museum.fixtures.filter((f) => !museum.offPlan.includes(f.id)).map((f) => f.id),
+    lastSeen: [],
+    footsteps: [],
+    peeks: [],
   };
+  observe(state);
+  return state;
 }

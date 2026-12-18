@@ -23,6 +23,11 @@ export function manhattan(a: Point, b: Point): number {
   return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 }
 
+/** Chebyshev distance: how many tiles away, as cones and sight ranges measure it (3.3). */
+export function chebyshev(a: Point, b: Point): number {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+}
+
 export function adjacent(a: Point, b: Point): boolean {
   return manhattan(a, b) === 1;
 }

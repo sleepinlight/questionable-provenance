@@ -7,7 +7,9 @@
 // Rules stay in src/sim: costs and noise radii here are read from the tuning
 // file, and the card asks the simulation whether an action is possible.
 
-import { ACTION_AP, DRAG_MOVE, NOISE, PICK_AP, SWAP_AP, type ThiefKind } from '../sim/index.ts';
+import { tuning, type ThiefKind } from '../sim/index.ts';
+
+const { ACTION_AP, DRAG_MOVE, NOISE, PICK_AP, SWAP_AP } = tuning;
 import type { IconName } from './icons.ts';
 
 /** One tile on the info card. */

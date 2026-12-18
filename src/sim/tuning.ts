@@ -49,7 +49,20 @@ export const NOISE = {
 /** Footsteps are heard from guards within this many tiles of a thief (3.10). */
 export const FOOTSTEP_RANGE = 8;
 
-/** Night clock for a full-size museum, in turns (3.2). Hand-made museums set their own. */
+/** Night clock for a full-size museum, in turns (3.2). Scaled by map size: see FULL_SIZE. */
 export const NIGHT_CLOCK = 30;
-/** Police countdown for a full-size museum, in turns (3.6). */
+/** Police countdown for a full-size museum, in turns (3.6). Scaled by map size like the night clock. */
 export const POLICE_COUNTDOWN = 10;
+/**
+ * Width plus height of a full-size museum (40 by 28, 3.1). The night clock
+ * and police countdown scale with a map's width plus height against this.
+ * Chosen.
+ */
+export const FULL_SIZE = 68;
+
+/** A thief sees all round, this many tiles (Chebyshev), blocked by walls and closed doors (3.10). Chosen. */
+export const THIEF_SIGHT = 8;
+/** Peeking through a door (3.10). */
+export const PEEK_AP = 1;
+/** Handing the target to an adjacent thief (3.8). */
+export const HAND_AP = 1;

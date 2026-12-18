@@ -36,7 +36,7 @@ if (params.has('collection')) {
   document.querySelector('h1')?.remove();
   const root = document.body.appendChild(document.createElement('div'));
   if (params.get('view') === '2d') startHeist(root, { params, createView: createFlatView });
-  else void import('./render3d/index.ts').then(({ boardViewFor }) => startHeist(root, { params, createView: boardViewFor(params) }));
+  else void import('./render3d/index.ts').then(({ createBoardView }) => startHeist(root, { params, createView: createBoardView }));
 } else {
   // Until the title screen (#11) exists, link the one playable museum.
   const play = document.createElement('a');

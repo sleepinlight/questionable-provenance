@@ -1,6 +1,7 @@
 // Guards (section 5): patrol a loop of waypoints or stand a post, see a 90
-// degree cone (3.3), and walk to noises they hear, look around for one turn,
-// then return to patrol (3.4).
+// degree cone (3.3), walk to noises they hear or thieves they glimpse, look
+// around for one turn, then return to patrol (3.3, 3.4). Once the alarm is on
+// they hunt (3.6). What a guard does on seeing a thief is in step.ts.
 //
 // Museum header line: guard <id> <facing> <x,y> [<x,y> ...]
 // The first waypoint is where the guard starts. One waypoint is a fixed post
@@ -8,9 +9,10 @@
 
 import { add, dist2, manhattan, parsePoint, same, turn } from '../grid.ts';
 import { register, type Ctx } from '../registry.ts';
-import { GUARD_INVESTIGATE_MOVE, GUARD_PATROL_MOVE, GUARD_SIGHT } from '../tuning.ts';
-import type { Dir, Guard, Point } from '../types.ts';
-import { passable, pathTo, pathWhere, visibleCone } from '../world.ts';
+import { sweepGoals } from '../alarm.ts';
+import { GUARD_HUNT_MOVE, GUARD_INVESTIGATE_MOVE, GUARD_PATROL_MOVE, GUARD_SIGHT } from '../tuning.ts';
+import type { Dir, Guard, Point, State } from '../types.ts';
+import { allWatches, passable, pathTo, pathWhere, sees, visibleCone } from '../world.ts';
 
 const FACINGS = new Set<string>(['N', 'E', 'S', 'W']);
 
@@ -38,6 +40,8 @@ register({
         mode: 'patrol',
         investigate: null,
         subdued: false,
+        doubted: false,
+        sweep: 0,
       });
     },
   },
@@ -48,10 +52,14 @@ register({
       .map((g) => ({ by: g.id, tiles: visibleCone(state, g.pos, g.facing, GUARD_SIGHT) }));
   },
 
+  // An unconscious guard is evidence (3.5). A body in the van is never seen, since nobody sees into the van.
+  evidence: (state) => state.guards.filter((g) => g.subdued).map((g) => ({ ...g.pos })),
+
   onNoise(ctx, noise) {
     const heard: string[] = [];
     for (const g of ctx.state.guards) {
-      if (g.subdued || dist2(g.pos, noise.at) > noise.radius ** 2) continue;
+      // Hunting guards are past being drawn by noise.
+      if (g.subdued || g.mode === 'hunt' || dist2(g.pos, noise.at) > noise.radius ** 2) continue;
       g.mode = 'investigate';
       g.investigate = { ...noise.at };
       heard.push(g.id);
@@ -66,6 +74,7 @@ register({
       if (g.subdued) continue;
       if (g.mode === 'patrol') patrol(ctx, g);
       else if (g.mode === 'investigate') investigate(ctx, g);
+      else if (g.mode === 'hunt') hunt(ctx, g);
       else lookAround(ctx, g);
     }
   },
@@ -105,28 +114,75 @@ function patrol(ctx: Ctx, g: Guard): void {
 }
 
 function investigate(ctx: Ctx, g: Guard): void {
-  const { state } = ctx;
   const mover = { type: 'guard', id: g.id } as const;
-  const source = g.investigate as Point;
-  // Walk to the source, or next to it when it cannot be stood on (a display case).
-  const exact = passable(state, source, mover);
-  const path = pathWhere(state, mover, g.pos, (p) => (exact ? same(p, source) : manhattan(p, source) <= 1));
+  const path = pathToward(ctx.state, g, g.investigate as Point);
   if (!path || path.length === 0) {
     lookAround(ctx, g);
     return;
   }
+  const source = g.investigate;
   const walked = ctx.walk(mover, path.slice(0, GUARD_INVESTIGATE_MOVE));
-  if (walked.length === path.length) g.mode = 'look';
+  // Arrived, unless what it saw on the way sent it somewhere else or started the alarm.
+  if (walked.length === path.length && g.mode === 'investigate' && g.investigate === source) g.mode = 'look';
+}
+
+/** A path to p, or next to it when it cannot be stood on (a display case, a locked door). */
+function pathToward(state: State, g: Guard, p: Point): Dir[] | null {
+  const mover = { type: 'guard', id: g.id } as const;
+  const exact = passable(state, p, mover);
+  return pathWhere(state, mover, g.pos, (q) => (exact ? same(q, p) : manhattan(q, p) <= 1));
+}
+
+/** Arrest every thief next to this hunting guard that it can see (3.6). The van is never seen, so never arrested from. */
+function arrestNear(ctx: Ctx, g: Guard): void {
+  if (g.subdued || g.mode !== 'hunt') return;
+  const watches = allWatches(ctx.state);
+  for (const t of [...ctx.state.crew]) {
+    if (manhattan(t.pos, g.pos) === 1 && sees(ctx.state, g.id, t, watches)) ctx.arrest(t.kind, g.id);
+  }
+}
+
+/**
+ * Hunt (3.6): walk GUARD_HUNT_MOVE tiles toward the goal, the latest sighting
+ * or the next sweep goal, arresting on every step. On reaching a goal, take
+ * the next sweep goal: the target, then each door to the outside, round again.
+ */
+function hunt(ctx: Ctx, g: Guard): void {
+  const { state } = ctx;
+  const goals = sweepGoals(state.map);
+  let path: Dir[] | null = null;
+  for (let tries = 0; tries <= goals.length; tries++) {
+    path = pathToward(state, g, g.investigate ?? (goals[g.sweep] as Point));
+    if (path && path.length > 0) break;
+    // At the goal, or it cannot be reached: on to the next sweep goal.
+    if (g.investigate && same(g.investigate, goals[g.sweep] as Point)) g.sweep = (g.sweep + 1) % goals.length;
+    g.investigate = { ...(goals[g.sweep] as Point) };
+    path = null;
+  }
+  if (!path) return;
+  const planned = path.slice(0, GUARD_HUNT_MOVE);
+  const walked = ctx.walk({ type: 'guard', id: g.id }, planned, () => arrestNear(ctx, g));
+  // Stopped short, by a thief or another guard in the way: face the step it could not take.
+  const blocked = planned[walked.length];
+  if (blocked && !ctx.over() && g.facing !== blocked) {
+    g.facing = blocked;
+    ctx.emit({ type: 'guardTurned', guard: g.id, facing: g.facing });
+    ctx.sweep();
+  }
+  arrestNear(ctx, g);
 }
 
 /** Turn a full circle, a quarter at a time, checking at each facing; then return to patrol. */
 function lookAround(ctx: Ctx, g: Guard): void {
   const start = g.facing;
+  const was = g.investigate;
   for (const q of [1, 2, 3, 4]) {
     if (ctx.over()) return;
     g.facing = turn(start, q);
     ctx.emit({ type: 'guardTurned', guard: g.id, facing: g.facing });
     ctx.sweep();
+    // A glimpse while looking sends it off again; the alarm sets it hunting.
+    if (g.mode === 'hunt' || g.investigate !== was) return;
   }
   g.mode = 'patrol';
   g.investigate = null;

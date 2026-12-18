@@ -3,11 +3,14 @@
 // someone stands in it. Closed doors block sight. Locked doors block everyone,
 // guards included, until the Safecracker picks the lock (safecracker.ts) or
 // the Muscle forces it (muscle.ts). Electronic doors are a separate mechanic.
+// A forced door is evidence (3.5). Any thief next to a closed door can peek
+// through it (3.10).
 //
 // Map characters: + closed door, L locked door.
 
 import { adjacent, same } from '../grid.ts';
 import { fixture, register, type ActionDef } from '../registry.ts';
+import { PEEK_AP } from '../tuning.ts';
 import type { Point, State } from '../types.ts';
 import { fixtureOf } from '../world.ts';
 
@@ -22,6 +25,8 @@ declare module '../types.ts' {
   interface EventKinds {
     doorPicked: { thief: ThiefKind; at: Point };
     doorForced: { thief: ThiefKind; at: Point };
+    /** A thief looked through a closed door: the crew sees from the doorway until the turn ends. */
+    peeked: { thief: ThiefKind; at: Point };
   }
 }
 
@@ -60,5 +65,33 @@ register({
       blocksMove: (_state, f) => f.locked,
       blocksSight: (state, f) => !doorOpen(state, f.pos),
     }),
+  ],
+  evidence: (state) => state.fixtures.filter((f) => f.kind === 'door' && f.forced).map((f) => ({ ...f.pos })),
+  actions: [
+    {
+      // Look through a closed door next to the thief without opening it (3.10).
+      // Seeing is the crew's knowledge, not a rule, so the peek only records
+      // the doorway; sight.ts looks from there until the turn ends. It never
+      // exposes the thief.
+      kind: 'peek',
+      cost: PEEK_AP,
+      skill: false,
+      check(state, action, thief) {
+        const door = action.at && fixtureOf(state, action.at, 'door');
+        if (!door) return 'no door there';
+        if (!adjacent(door.pos, thief.pos)) return 'not next to the door';
+        if (doorOpen(state, door.pos)) return 'the door is open';
+        if (state.peeks.some((p) => same(p, door.pos))) return 'already peeked through this turn';
+        return null;
+      },
+      apply(ctx, action, thief) {
+        ctx.state.peeks.push({ ...action.at! });
+        ctx.emit({ type: 'peeked', thief: thief.kind, at: { ...action.at! } });
+      },
+      options: (state, thief) =>
+        state.fixtures
+          .filter((f) => f.kind === 'door' && adjacent(f.pos, thief.pos))
+          .map((f) => ({ kind: 'peek', thief: thief.kind, at: { ...f.pos } })),
+    },
   ],
 });
