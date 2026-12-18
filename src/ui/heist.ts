@@ -11,7 +11,6 @@
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
 import {
   actionChoices,
-  actionDef,
   allThieves,
   check,
   decodeReplay,
@@ -36,7 +35,7 @@ import {
   type State,
   type ThiefKind,
 } from '../sim/index.ts';
-import { crewButton, infoCard, type IconName } from '../crew/index.ts';
+import { crewButton, infoCard } from '../crew/index.ts';
 import './heist.css';
 
 export interface HeistOptions {
@@ -115,8 +114,8 @@ class Heist {
   private forecast = false;
   private busy = false;
   private log: string[] = [];
-  /** The info card tile shown in its detail strip, or null for the first skill. */
-  private cardAct: IconName | null = null;
+  /** The info card tile shown in its detail strip (an action kind or planned skill), or null for the first skill. */
+  private cardAct: string | null = null;
   /** Markup last written to the crew bar and card, so a hover elsewhere does not rebuild them. */
   private drawn = { crew: '', info: '' };
   private choiceCache: { state: State; thief: ThiefKind; choices: TileChoice[] } | null = null;
@@ -174,7 +173,7 @@ class Heist {
     });
     // Pointing at or clicking a tile explains it in the detail strip.
     const showAct = (e: Event) => {
-      const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act as IconName | undefined;
+      const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act;
       if (!act || act === this.cardAct) return;
       this.cardAct = act;
       this.refresh();
@@ -393,14 +392,13 @@ class Heist {
     const sel = this.selectedThief();
     if (!sel || state.status !== 'playing') return [];
     if (this.choiceCache?.state === state && this.choiceCache.thief === sel.kind) return this.choiceCache.choices;
-    type Found = { action: Action; loud: boolean; what: string };
-    const label = ({ action, loud, what }: Found): TileAction => {
-      const def = actionDef(action.kind);
+    type Found = { action: Action; loud: boolean; cost: number; skill: boolean; what: string };
+    const label = ({ action, loud, cost, skill, what }: Found): TileAction => {
       const parts = [what ? `${action.kind} ${what}` : action.kind];
-      if (def && def.cost !== 1) parts.push(`${def.cost} AP`);
+      if (cost !== 1) parts.push(`${cost} AP`);
       // A skill is a thief's quiet answer; say so, as loud answers say they are loud.
       if (loud) parts.push('loud');
-      else if (def?.skill) parts.push('silent');
+      else if (skill) parts.push('silent');
       return { action, label: parts.join(', ') };
     };
     const byTile = new Map<string, { tile: Point; actions: Found[]; walked: Found | null }>();
@@ -414,25 +412,25 @@ class Heist {
     // it leaves out anything aimed at a guard or fixture the crew has not seen.
     const offered = actionChoices(state, sel.kind)
       .filter((c) => c.kind !== 'move')
-      .flatMap((c) => c.actions.map((action) => ({ action, loud: c.noise !== null })));
-    for (const { action, loud } of offered) {
+      .flatMap((c) => c.actions.map((action) => ({ action, loud: c.noise !== null, cost: c.cost, skill: c.skill })));
+    for (const { action, loud, cost, skill } of offered) {
       // A dry run says where it acts and what on. step() is pure.
       const { events } = step(state, action);
       if (action.path) {
         const tile = walk(sel.pos, action.path).at(-1) ?? sel.pos;
         const e = entry(tile);
         const what = action.at ? actedOn(state, action.at, sel.pos, events) : '';
-        if (!e.walked || action.path.length < (e.walked.action.path?.length ?? 0)) e.walked = { action, loud, what: `${what} here`.trim() };
+        if (!e.walked || action.path.length < (e.walked.action.path?.length ?? 0)) e.walked = { action, loud, cost, skill, what: `${what} here`.trim() };
         continue;
       }
       const tile = action.at ?? events.map((e) => ('at' in e ? e.at : null)).find((p) => p) ?? sel.pos;
-      entry(tile).actions.push({ action, loud, what: actedOn(state, tile, sel.pos, events) });
+      entry(tile).actions.push({ action, loud, cost, skill, what: actedOn(state, tile, sel.pos, events) });
     }
     const reach = new Set(this.moves().map((o) => `${o.to.x},${o.to.y}`));
     const choices = [...byTile.values()].map(({ tile, actions, walked }) => {
       // Quiet answers first, a thief's own skill before what anyone can do:
       // a left click does the first, a right click the second.
-      actions.sort((a, b) => Number(a.loud) - Number(b.loud) || Number(!actionDef(a.action.kind)?.skill) - Number(!actionDef(b.action.kind)?.skill));
+      actions.sort((a, b) => Number(a.loud) - Number(b.loud) || Number(!a.skill) - Number(!b.skill));
       const labelled = actions.map(label);
       // Where a left click already means something, it keeps it and acting is a right click:
       // your own tile (stay selected), a tile you can move to (an unlocked door), a teammate (select them).
