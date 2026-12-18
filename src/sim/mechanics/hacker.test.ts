@@ -4,11 +4,13 @@
 
 import { describe, expect, it } from 'vitest';
 import { actionChoices } from '../choices.ts';
+import { laserCut } from './laser.ts';
 import { newState, parseMuseum } from '../museum.ts';
 import { decodeReplay } from '../replay.ts';
 import { check, legalActions, step } from '../step.ts';
 import { end, move, put, run, setup } from '../test-helpers.ts';
 import HACKER from '../test-museums/hacker.txt?raw';
+import LASER_CUT from '../test-museums/laser-cut.txt?raw';
 import type { Action, Point, State } from '../types.ts';
 import { playerView } from '../view.ts';
 import { allWatches, canEnter, passable } from '../world.ts';
@@ -251,5 +253,89 @@ describe('the Hacker test museum', () => {
     }
     expect(seen[0]).toBe(camera(s).id);
     expect(s.alarm).toMatchObject({ cause: 'camera' });
+  });
+});
+
+/**
+ * Laser lines (#100): a wired line switches off end to end while the Hacker
+ * holds it. In the laser cut test museum she sits at the lobby terminal and
+ * cuts the vault's beam each turn while the Safecracker walks through it.
+ */
+export const LASER_CUT_WIN =
+  'qp1~laser-cut~HSM~Hmove.pSESS_Smove.pSSSS_Smove.pEEES_end_' +
+  'Hcut.a9-8_Smove.pSSS_Scrack.a7-10_end_' +
+  'Hcut.a9-8_Stake_Smove.pNNN_end_' +
+  'Smove.pNWWW_Smove.pNNNN';
+
+describe('the Hacker switches off a laser line (#100)', () => {
+  const museum = parseMuseum('laser-cut', LASER_CUT);
+  const start = () => newState(museum, ['hacker', 'safecracker', 'muscle'], 'laser-cut');
+  const beam = (s: State) => s.fixtures.filter((f) => f.kind === 'laser');
+  const cut: Action = { kind: 'cut', thief: 'hacker', at: { x: 9, y: 8 } };
+  const BEAM = { x: 7, y: 8 };
+  const sc = { type: 'thief', kind: 'safecracker' } as const;
+  /** Hacker at the terminal, the Safecracker just above the beam. */
+  const ready = () => put(put(start(), 'hacker', 4, 4), 'safecracker', 7, 7);
+
+  it('switches off every tile of the line, though only one tile is wired, for 1 AP every turn', () => {
+    let s = ready();
+    expect(canEnter(s, BEAM, sc)).toBe(false);
+    expect(actionChoices(s, 'hacker').find((c) => c.kind === 'cut')).toMatchObject({ cost: 1, perTurn: true, actions: [cut] });
+    s = step(s, cut).state;
+    expect(beam(s).every((f) => f.kind === 'laser' && laserCut(f) && f.hacked === 1)).toBe(true);
+    expect(canEnter(s, BEAM, sc)).toBe(true);
+    expect(check(s, cut)).toMatch(/already held this turn/);
+  });
+
+  it('holds through the security phase, then comes back end to end unless she pays again, while the cycle runs on', () => {
+    let s = step(ready(), cut).state;
+    const left = (beam(s)[0] as { left: number }).left;
+    s = step(s, end).state;
+    expect(beam(s).every((f) => f.kind === 'laser' && laserCut(f))).toBe(true);
+    expect((beam(s)[0] as { left: number }).left).toBe(left - 1);
+    // Standing in the beam when it comes back trips the alarm.
+    s = step(s, move('safecracker', 'S')).state;
+    const r = step(s, end);
+    expect(beam(r.state).every((f) => f.kind === 'laser' && !laserCut(f))).toBe(true);
+    expect(r.state.alarm).toMatchObject({ cause: 'laser' });
+  });
+
+  it('trips the alarm when a cut lapses under a thief who is not acrobatic, but not under the Acrobat', () => {
+    const lapseUnder = (crew: string[], kind: string) => {
+      let s = put(newState(museum, crew, 'laser-cut'), 'hacker', 4, 4);
+      s = step(s, cut).state;
+      s = put(s, kind, BEAM.x, BEAM.y);
+      s = step(s, end).state;
+      expect(s.alarm).toBeNull();
+      return step(s, end).state;
+    };
+    expect(lapseUnder(['hacker', 'safecracker', 'muscle'], 'safecracker').alarm).toMatchObject({ cause: 'laser' });
+    const acrobat = lapseUnder(['hacker', 'acrobat', 'muscle'], 'acrobat');
+    expect(beam(acrobat).every((f) => f.kind === 'laser' && !laserCut(f))).toBe(true);
+    expect(acrobat.alarm).toBeNull();
+  });
+
+  it('comes back the moment she moves away from the terminal', () => {
+    let s = step(ready(), cut).state;
+    s = step(s, move('hacker', 'E')).state;
+    expect(beam(s).every((f) => f.kind === 'laser' && !laserCut(f) && f.hacked === 0)).toBe(true);
+    expect(canEnter(s, BEAM, sc)).toBe(false);
+  });
+
+  it('is won as a ghost through the cut beam, and the same route without the cut is refused at the beam', () => {
+    const { state, events } = run(start(), decodeReplay(LASER_CUT_WIN).actions);
+    expect(state.status).toBe('won');
+    expect(state.alarm).toBeNull();
+    expect(events.filter((e) => e.type === 'seen')).toEqual([]);
+    let s = start();
+    for (const a of decodeReplay(LASER_CUT_WIN).actions.filter((a) => a.kind !== 'cut')) {
+      if (check(s, a) !== null) {
+        expect(a).toMatchObject({ kind: 'move', thief: 'safecracker', path: ['S', 'S', 'S'] });
+        expect(check(s, a)).toMatch(/cannot enter 7,8/);
+        return;
+      }
+      s = step(s, a).state;
+    }
+    throw new Error('the route without the cut was never refused');
   });
 });
