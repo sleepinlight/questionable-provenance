@@ -247,6 +247,10 @@ describe('evidence (3.5)', () => {
       return step(s, move('muscle', 'E')).state;
     };
     expect(body(3).alarm).toBeNull(); // in the van
+    // A thief beside the van sees the body there, but it is not shown as evidence either.
+    const beside = put(setup(['guard g1 N 9,0'], STREET), 'muscle', 4, 1);
+    Object.assign(guard(beside), { pos: at(3, 1), subdued: true });
+    expect(playerView(beside).evidence).toEqual([]);
     expect(body(4).alarm).toMatchObject({ cause: 'evidence' }); // on the street beside it
   });
 });
@@ -285,6 +289,15 @@ describe('the alarm, hunting and arrests (3.6, 3.7)', () => {
     expect(hunt(2, 3, 2)).toEqual(['muscle']); // ahead of it
     expect(hunt(2, 4, 1)).toEqual([]); // beside it, outside its cone
     expect(hunt(1, 3, 1)).toEqual([]); // ahead of it, but in the van
+  });
+
+  it('a hunting guard with nowhere to go still arrests a thief it sees next to it', () => {
+    // The guard and the Muscle share a sealed pocket; the target is out of reach.
+    const s = put(setup(['guard g1 E 1,2'], ['=VVV======', '##########', '#..#....T#', '##########']), 'muscle', 2, 2);
+    s.alarm = { police: 9, cause: 'night clock' };
+    Object.assign(guard(s), { mode: 'hunt', investigate: at(8, 2) });
+    const r = step(s, end);
+    expect(r.events).toContainEqual({ type: 'arrested', thief: 'muscle', by: 'g1', at: at(2, 2) });
   });
 
   it('an arrested thief without the target leaves the board and the heist goes on', () => {

@@ -12,7 +12,7 @@ import { register, type Ctx } from '../registry.ts';
 import { sweepGoals } from '../alarm.ts';
 import { GUARD_HUNT_MOVE, GUARD_INVESTIGATE_MOVE, GUARD_PATROL_MOVE, GUARD_SIGHT } from '../tuning.ts';
 import type { Dir, Guard, Point, State } from '../types.ts';
-import { allWatches, passable, pathTo, pathWhere, sees, visibleCone } from '../world.ts';
+import { allWatches, passable, pathTo, pathWhere, sees, terrainAt, visibleCone } from '../world.ts';
 
 const FACINGS = new Set<string>(['N', 'E', 'S', 'W']);
 
@@ -53,7 +53,7 @@ register({
   },
 
   // An unconscious guard is evidence (3.5). A body in the van is never seen, since nobody sees into the van.
-  evidence: (state) => state.guards.filter((g) => g.subdued).map((g) => ({ ...g.pos })),
+  evidence: (state) => state.guards.filter((g) => g.subdued && terrainAt(state.map, g.pos) !== 'van').map((g) => ({ ...g.pos })),
 
   onNoise(ctx, noise) {
     const heard: string[] = [];
@@ -159,7 +159,11 @@ function hunt(ctx: Ctx, g: Guard): void {
     g.investigate = { ...(goals[g.sweep] as Point) };
     path = null;
   }
-  if (!path) return;
+  if (!path) {
+    // Nowhere to go, but still arrests a thief it can see next to it.
+    arrestNear(ctx, g);
+    return;
+  }
   const planned = path.slice(0, GUARD_HUNT_MOVE);
   const walked = ctx.walk({ type: 'guard', id: g.id }, planned, () => arrestNear(ctx, g));
   // Stopped short, by a thief or another guard in the way: face the step it could not take.
