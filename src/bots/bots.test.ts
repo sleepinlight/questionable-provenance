@@ -23,7 +23,7 @@ describe('search bot', () => {
 describe('fun metrics', () => {
   it('reads the hand-written museum 1 win: service door picked, case cracked, one close call, gap of 1 tile', () => {
     const replay = decodeReplay(
-      'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN',
+      'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_Smove.pEENN_end_Smove.pNNNN_Smove.pWWN',
     );
     // On turn 6 the gallery guard walks to 8,12, two tiles from the Safecracker at 7,14,
     // then she walks past it through 7,12, one tile away.

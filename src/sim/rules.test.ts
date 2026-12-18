@@ -240,7 +240,6 @@ describe('noise (3.4)', () => {
 });
 
 describe('display case and the target (section 5, 3.7, 3.8)', () => {
-  const CREW: ThiefKind[] = ['muscle', 'safecracker', 'forger'];
   const crewAp = (s: State, kind: ThiefKind) => s.crew.find((t) => t.kind === kind)!.ap;
 
   it('seals the target until opened, and nobody stands on it', () => {
@@ -250,7 +249,7 @@ describe('display case and the target (section 5, 3.7, 3.8)', () => {
   });
 
   it('opens silently for the Safecracker, and only for the Safecracker; the target is taken next turn', () => {
-    const s = put(put(setup([], OPEN, CREW), 'safecracker', 10, 7), 'muscle', 11, 6);
+    const s = put(put(setup([], OPEN), 'safecracker', 10, 7), 'muscle', 11, 6);
     expect(check(s, { kind: 'crack', thief: 'muscle', at: { x: 11, y: 7 } })).toMatch(/Muscle cannot crack/);
     const r = run(s, [{ kind: 'crack', thief: 'safecracker', at: { x: 11, y: 7 } }, end, { kind: 'take', thief: 'safecracker' }]);
     expect(r.events.filter((e) => e.type === 'caseOpened' || e.type === 'targetTaken').map((e) => e.type)).toEqual(['caseOpened', 'targetTaken']);
@@ -259,7 +258,7 @@ describe('display case and the target (section 5, 3.7, 3.8)', () => {
   });
 
   it("takes the Safecracker's whole turn on the target's case, and 1 AP on any other case (#86)", () => {
-    const s = put(setup([], OPEN, CREW), 'safecracker', 10, 7);
+    const s = put(setup([], OPEN), 'safecracker', 10, 7);
     // A second, empty case at 9,7: museums have no glyph for one yet, so it is added directly.
     s.fixtures.push({ id: 'case-9-7', kind: 'case', pos: { x: 9, y: 7 }, open: false, smashed: false, fake: false });
     s.known.push('case-9-7');
@@ -276,11 +275,11 @@ describe('display case and the target (section 5, 3.7, 3.8)', () => {
 
   it("shows the info card 2 AP at the target's case and 1 AP elsewhere, with the reason when short (#86)", () => {
     const crack = (s: State) => actionChoices(s, 'safecracker').find((c) => c.kind === 'crack')!;
-    const s = put(setup([], OPEN, CREW), 'safecracker', 10, 7);
+    const s = put(setup([], OPEN), 'safecracker', 10, 7);
     expect(crack(s)).toMatchObject({ cost: 2, why: null, actions: [{ at: { x: 11, y: 7 } }] });
     const one = put(step(s, move('safecracker', 'N')).state, 'safecracker', 10, 7);
     expect(crack(one)).toMatchObject({ cost: 2, actions: [], why: 'needs 2 AP, 1 left.' });
-    expect(crack(put(setup([], OPEN, CREW), 'safecracker', 5, 5))).toMatchObject({ cost: 1, actions: [] });
+    expect(crack(put(setup([], OPEN), 'safecracker', 5, 5))).toMatchObject({ cost: 1, actions: [] });
     expect(actionChoices(null, 'safecracker').find((c) => c.kind === 'crack')!.cost).toBe(1);
   });
 
@@ -300,7 +299,7 @@ describe('display case and the target (section 5, 3.7, 3.8)', () => {
   it('wins the moment its holder reaches the van, ignoring the rest of the move', () => {
     const yard = ['=VVV====', ',,,,,,,,', ',,,,,,T,'];
     let s = put(setup([], yard), 'safecracker', 5, 2);
-    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: { x: 6, y: 2 } }, { kind: 'take', thief: 'safecracker' }, end]).state;
+    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: { x: 6, y: 2 } }, end, { kind: 'take', thief: 'safecracker' }, end]).state;
     put(s, 'safecracker', 4, 1);
     // North onto the street at 4,0, west onto the van at 3,0, and west again.
     const r = step(s, move('safecracker', 'NWW'));
@@ -428,7 +427,7 @@ describe('the van (3.1)', () => {
   it('takes in the holder who wins mid-move on a van tile another thief stands on (#26)', () => {
     const yard = ['=VVV====', ',,,,,,,,', ',,,,,,T,'];
     let s = put(setup([], yard), 'safecracker', 5, 2);
-    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: { x: 6, y: 2 } }, { kind: 'take', thief: 'safecracker' }, end]).state;
+    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: { x: 6, y: 2 } }, end, { kind: 'take', thief: 'safecracker' }, end]).state;
     put(put(s, 'safecracker', 4, 1), 'muscle', 3, 0);
     // Onto the street at 4,0, then the van at 3,0, where the Muscle waits.
     const r = step(s, move('safecracker', 'NWW'));
