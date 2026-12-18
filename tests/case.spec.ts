@@ -83,3 +83,14 @@ test('a won heist ends on the debrief: score, other crews, the share line, and t
   await page.goto('/?collection');
   await expect(page.locator('.wall-piece')).toHaveCount(1);
 });
+
+test('the debrief still shows when storage refuses the write', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await page.goto(`/?replay=${MUSEUM_1_WIN}&view=2d`);
+  await expect(page.locator('.debrief-best')).toHaveText(/Could not save this win/);
+  await expect(page.locator('.debrief-share code')).toContainText('8 turns · ghost');
+});

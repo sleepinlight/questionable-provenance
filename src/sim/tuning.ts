@@ -85,3 +85,10 @@ export const SCORE = {
   ghost: 500,
   arrested: 300,
 } as const;
+
+/**
+ * The winnability check (canWin, #11) gives up after this many search states
+ * and lets the crew start, so it never blocks a crew it could not finish
+ * judging. Chosen.
+ */
+export const CAN_WIN_SEARCH_LIMIT = 400;

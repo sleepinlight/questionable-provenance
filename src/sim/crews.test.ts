@@ -3,11 +3,35 @@
 
 import { describe, expect, it } from 'vitest';
 import { canWin, planAnswers, winningCrews } from './crews.ts';
+import { fixture, register } from './registry.ts';
 import { newState, parseMuseum } from './museum.ts';
 import { handMadeMuseum } from './museums/index.ts';
 
 const museum = (header: string[], grid: string[], weight = 'light') =>
   parseMuseum('test', [`target ${weight} Test | Nobody | 2026 | note`, ...header, '---', ...grid].join('\n'));
+
+declare module './types.ts' {
+  interface FixtureKinds {
+    cyclegate: { open: boolean; cycles: boolean };
+  }
+}
+
+// A test fixture on a cycle, as laser beams are: Q opens and shuts every
+// security phase, q never opens. Registered here only; Vitest keeps it in this file.
+register({
+  id: 'zz-test-cyclegate',
+  fixtures: [
+    fixture({
+      kind: 'cyclegate',
+      glyphs: { Q: () => ({ open: false, cycles: true }), q: () => ({ open: false, cycles: false }) },
+      glyph: (f) => (f.open ? '/' : 'Q'),
+      blocksMove: (_state, f) => !f.open,
+    }),
+  ],
+  securityPhase(ctx) {
+    for (const f of ctx.state.fixtures) if (f.kind === 'cyclegate' && f.cycles) f.open = !f.open;
+  },
+});
 
 /** The only way in is a locked door at 2,2; a guard stands at its post inside, facing the door. */
 const LOCKED = [
@@ -40,6 +64,12 @@ describe('canWin', () => {
     const m = museum([], CHAIN);
     expect(canWin(m, ['forger', 'muscle'])).toBe(true);
     expect(canWin(m, ['forger'])).toBe(false);
+  });
+
+  it('waits for a fixture on a cycle to open, and fails at one that never does', () => {
+    const gate = (g: string) => museum([], ['=VVV=', ',,,,,', `##${g}##`, '#...#', '#.T.#', '#####']);
+    expect(canWin(gate('Q'), ['forger'])).toBe(true);
+    expect(canWin(gate('q'), ['forger'])).toBe(false);
   });
 
   it('judges a crew as a set: every seating on museum 1 gives the same answer', () => {

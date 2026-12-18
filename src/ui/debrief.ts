@@ -45,16 +45,22 @@ export function showDebrief(host: HTMLElement, o: DebriefOptions): () => void {
   const won = state.status === 'won';
   const points = score(state);
   let best: number | null = null;
+  // Storage can be full or blocked; the win screen shows either way.
+  let saved = true;
   if (won && points) {
-    best = recordScore(o.store, state.seed, crew, points.total);
-    addToCollection(o.store, {
-      seed: state.map.id,
-      museum: state.map.name,
-      crew: crew.map(role),
-      turns: state.turn,
-      alarm: state.alarm !== null,
-      arrested: state.arrested.length,
-    });
+    try {
+      best = recordScore(o.store, state.seed, crew, points.total);
+      addToCollection(o.store, {
+        seed: state.map.id,
+        museum: state.map.name,
+        crew: crew.map(role),
+        turns: state.turn,
+        alarm: state.alarm !== null,
+        arrested: state.arrested.length,
+      });
+    } catch {
+      saved = false;
+    }
   }
   const museum = museumFor(state.seed);
   const team = [...crew].sort().join('+');
@@ -76,7 +82,7 @@ export function showDebrief(host: HTMLElement, o: DebriefOptions): () => void {
     (points
       ? `<table class="debrief-score">${points.parts.map((p) => `<tr><td>${p.label}</td><td>${p.points > 0 ? '+' : ''}${p.points}</td></tr>`).join('')}` +
         `<tr class="total"><td>Score</td><td>${points.total}</td></tr></table>` +
-        `<p class="debrief-best">${best === null ? 'First win for this crew here.' : best >= points.total ? `This crew's best here: ${best}.` : `New best for this crew. The old one was ${best}.`}</p>`
+        `<p class="debrief-best">${!saved ? 'Could not save this win: the browser refused the storage.' : best === null ? 'First win for this crew here.' : best >= points.total ? `This crew's best here: ${best}.` : `New best for this crew. The old one was ${best}.`}</p>`
       : '') +
     `<p class="debrief-others">${others === 0 ? 'No other crew could pull this off.' : `${others} other crew${others === 1 ? '' : 's'} can pull this off.`}</p>` +
     `<div class="debrief-share"><code></code><button type="button" class="debrief-copy">Copy</button></div>` +

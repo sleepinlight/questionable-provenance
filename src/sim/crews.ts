@@ -10,9 +10,10 @@
 // through, or a watcher that ignores them. Reads only what the crew knows (3.10).
 //
 // canWin: whether a crew can win at all, fallbacks included. It runs the real
-// rules on the full truth with time, guards and night staff set aside: every
-// guard has a fallback (a knock draws them off, section 5), staff walk on
-// (wait for them to pass, section 5) and the night clock only
+// rules on the full truth with guards and night staff set aside: every guard
+// has a fallback (a knock draws them off, section 5) and staff walk on (wait
+// for them to pass). Ending the turn is one of the moves it tries, so
+// fixtures on a cycle open in time; the night clock only
 // raises the alarm. A crew fails only when no sequence of its actions opens a
 // way to the target and back to the van.
 
@@ -20,7 +21,7 @@ import { add, DIRS } from './grid.ts';
 import { crewSize, newState, type Museum } from './museum.ts';
 import { allActions, allMechanics, allThieves, fixtureDef, type Mover } from './registry.ts';
 import { check, step } from './step.ts';
-import { AP_PER_TURN } from './tuning.ts';
+import { AP_PER_TURN, CAN_WIN_SEARCH_LIMIT } from './tuning.ts';
 import type { Fixture, Point, State, ThiefKind } from './types.ts';
 import { allWatches, evidenceAt, inBounds, passable, terrainAt, tileIndex } from './world.ts';
 
@@ -83,9 +84,6 @@ function cleanAnswer(plan: State, f: Fixture, kind: ThiefKind): string | null {
   return null;
 }
 
-/** Give up after this many search nodes and call the crew able to win, so the check never blocks a crew it could not finish judging. */
-const SEARCH_LIMIT = 400;
-
 /**
  * True if this crew can win this museum at all, by any route and with
  * fallbacks (section 5), from the full truth. See the top of this file.
@@ -100,11 +98,17 @@ export function canWin(museum: Museum, crew: readonly ThiefKind[]): boolean {
   const queue: State[] = [start];
   const seen = new Set([key(start)]);
   while (queue.length > 0) {
-    if (seen.size > SEARCH_LIMIT) return true;
+    if (seen.size > CAN_WIN_SEARCH_LIMIT) return true;
     const s = queue.shift()!;
     const reach = new Map(s.crew.map((t) => [t.kind, reachable(s, t.kind)]));
     const holder = s.target.holder;
     if (holder && [...reach.get(holder)!].some((i) => s.map.terrain[i] === 'van')) return true;
+    // Time passing is a move too: a fixture on a cycle opens later (time the cycle, section 5).
+    const ended = step(s, { kind: 'end' }).state;
+    if (ended.status === 'playing' && !seen.has(key(ended))) {
+      seen.add(key(ended));
+      queue.push(ended);
+    }
     for (const t of s.crew) {
       for (const i of reach.get(t.kind)!) {
         if (!spots.has(i) && !(holder && nextToOther(s, reach, t.kind, i))) continue;
