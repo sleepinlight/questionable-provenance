@@ -128,36 +128,33 @@ const isWall = (map: MuseumMap, x: number, y: number) => terrain(map, x, y) === 
 const inside = (map: MuseumMap, x: number, y: number) => terrain(map, x, y) === 'floor';
 
 /**
+ * A doorway: floor in a wall line, with walls on both sides along it. The
+ * faces beside it stay tall, so the wall reads as a wall with a door in it,
+ * and they frame the doorway as its leaf does.
+ */
+function doorway(map: MuseumMap, x: number, y: number): boolean {
+  if (!inside(map, x, y)) return false;
+  return (isWall(map, x - 1, y) && isWall(map, x + 1, y)) || (isWall(map, x, y - 1) && isWall(map, x, y + 1));
+}
+
+/** A tile a face beside it must not hide: walkable, and not a doorway. */
+const open = (map: MuseumMap, x: number, y: number) => walkable(map, x, y) && !doorway(map, x, y);
+
+/**
  * Height of a face on the south edge of tile (x, y), facing the tile below it.
  * Tall when it is the back wall of something inside the building, a stub when
- * it faces the outside or would spill west onto a walkable tile.
+ * it faces the outside or would spill west onto a walkable tile other than a
+ * doorway.
  */
 function southFace(map: MuseumMap, x: number, y: number): number {
-  if (!inside(map, x, y + 1) || walkable(map, x - 1, y)) return SIZE.wallStub;
+  if (!inside(map, x, y + 1) || open(map, x - 1, y)) return SIZE.wallStub;
   return SIZE.wallTall;
 }
 
 /** The same for a face on the east edge, which spills north. */
 function eastFace(map: MuseumMap, x: number, y: number): number {
-  if (!inside(map, x + 1, y) || walkable(map, x, y - 1)) return SIZE.wallStub;
+  if (!inside(map, x + 1, y) || open(map, x, y - 1)) return SIZE.wallStub;
   return SIZE.wallTall;
-}
-
-/**
- * A back wall cut down only because one walkable tile beside it (usually a
- * doorway) would be hidden: only the half next to that tile needs to stay
- * low, so the face is drawn as a half at SIZE.wallCut and a half at full
- * height. A single stub between two tall faces read as a window sill. Returns
- * null when the plain rule applies.
- */
-function splitSouth(map: MuseumMap, x: number, y: number): [number, number] | null {
-  if (!inside(map, x, y + 1) || !walkable(map, x - 1, y) || walkable(map, x - 1, y - 1)) return null;
-  return [SIZE.wallCut, SIZE.wallTall];
-}
-
-function splitEast(map: MuseumMap, x: number, y: number): [number, number] | null {
-  if (!inside(map, x + 1, y) || !walkable(map, x, y - 1) || walkable(map, x - 1, y - 1)) return null;
-  return [SIZE.wallCut, SIZE.wallTall];
 }
 
 /** A door's leaf: on the edge a wall face would use, as tall as the faces beside it allow. */
@@ -217,20 +214,12 @@ export function buildLayout(map: MuseumMap): Layout {
       if (!isWall(map, x, y + 1)) {
         const owners = roomsAround(map, x, y + 1);
         const o = owners.length ? owners : nearby;
-        const split = splitSouth(map, x, y);
-        if (split) {
-          walls.push({ kind: 'face', x0: x, x1: x + 0.5, z0: y + 1 - t, z1: y + 1, h: split[0], owners: o });
-          walls.push({ kind: 'face', x0: x + 0.5, x1: x + 1, z0: y + 1 - t, z1: y + 1, h: split[1], owners: o });
-        } else walls.push({ kind: 'face', x0: x, x1: x + 1, z0: y + 1 - t, z1: y + 1, h: southFace(map, x, y), owners: o });
+        walls.push({ kind: 'face', x0: x, x1: x + 1, z0: y + 1 - t, z1: y + 1, h: southFace(map, x, y), owners: o });
       }
       if (!isWall(map, x + 1, y)) {
         const owners = roomsAround(map, x + 1, y);
         const o = owners.length ? owners : nearby;
-        const split = splitEast(map, x, y);
-        if (split) {
-          walls.push({ kind: 'face', x0: x + 1 - t, x1: x + 1, z0: y, z1: y + 0.5, h: split[0], owners: o });
-          walls.push({ kind: 'face', x0: x + 1 - t, x1: x + 1, z0: y + 0.5, z1: y + 1, h: split[1], owners: o });
-        } else walls.push({ kind: 'face', x0: x + 1 - t, x1: x + 1, z0: y, z1: y + 1, h: eastFace(map, x, y), owners: o });
+        walls.push({ kind: 'face', x0: x + 1 - t, x1: x + 1, z0: y, z1: y + 1, h: eastFace(map, x, y), owners: o });
       }
     }
   }

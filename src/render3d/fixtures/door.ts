@@ -1,6 +1,6 @@
-// Doors: a framed doorway with a leaf under a lintel, hidden while someone
-// stands in it, slate when locked, lying broken when forced; a quarter-arc
-// swing on the sheet.
+// Doors: a framed doorway with a leaf under a lintel, hidden while the door
+// stands open or someone stands in it, slate when locked, lying broken when
+// forced; a quarter-arc swing on the sheet.
 
 import { Group, Mesh } from 'three';
 import { doorLeaf, type Box } from '../layout.ts';
@@ -24,7 +24,7 @@ look({
     // open doorway still reads as a framed opening.
     group.add(boxMesh(piece(s0, s0 + d.jamb, c0, c1, box.h), lambert(COLOURS.wall)));
     group.add(boxMesh(piece(s1 - d.jamb, s1, c0, c1, box.h), lambert(COLOURS.wall)));
-    // The leaf, set back from the jambs, under a lintel strip; both hide while the doorway is occupied.
+    // The leaf, set back from the jambs, under a lintel strip; both hide while the doorway is open or occupied.
     const pivot = new Group();
     pivot.position.set(along ? (s0 + s1) / 2 : (c0 + c1) / 2 - d.inset / 2, 0, along ? (c0 + c1) / 2 - d.inset / 2 : (s0 + s1) / 2);
     const leafH = box.h > SIZE.wallStub ? box.h - d.lintel : box.h;
@@ -52,7 +52,7 @@ look({
       object: group,
       owners: box.owners,
       update(f, occupied) {
-        leaf.visible = !occupied;
+        leaf.visible = !occupied && !f.open;
         leaf.material = lambert(f.locked ? COLOURS.prop : COLOURS.door);
         // A forced door lies broken across its frame.
         leaf.rotation.set(0, 0, 0);
