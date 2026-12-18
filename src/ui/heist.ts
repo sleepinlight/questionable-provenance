@@ -297,9 +297,11 @@ class Heist {
       };
     }
     // A tile two moves away this turn: the click makes the first move toward it, by the outline's own route.
+    // reachOptions already counts AP and reads only what the crew knows, so the hint is not checked
+    // against the full truth: that would give away an unseen guard on the way (#141). step() judges the click.
     const far = button === 'left' && sel ? this.reach().find((o) => same(o.to, tile) && o.moves > 1) : undefined;
-    const first = sel && far ? { kind: 'move', thief: sel.kind, path: far.first } : null;
-    if (sel && far && first && check(state, first) === null) {
+    if (sel && far) {
+      const first = { kind: 'move', thief: sel.kind, path: far.first };
       const cost = actionChoices(state, sel.kind).find((c) => c.kind === 'move')?.cost;
       const warn = far.exposed ? `. The way crosses ${far.exposed} watched tile${far.exposed > 1 ? 's' : ''}: you will be seen` : '';
       return {
