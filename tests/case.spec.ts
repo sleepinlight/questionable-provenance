@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 // and its hints) and the debrief, at fixed seeds.
 
 const MUSEUM_1_WIN =
-  'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
 
 test('the title lists the daily heist, a random museum with its pickers, the tutorials and the wall', async ({ page }) => {
   await page.goto('/');
@@ -78,7 +78,7 @@ test('a won heist ends on the debrief: score, other crews, the share line, and t
   const debrief = page.locator('.debrief');
   await expect(debrief).toBeVisible();
   await expect(debrief.locator('.debrief-score .total')).toContainText('1340');
-  await expect(debrief.locator('.debrief-share code')).toHaveText('Questionable Provenance museum-1 · Muscle / Safecracker · 8 turns · ghost');
+  await expect(debrief.locator('.debrief-share code')).toHaveText('Questionable Provenance museum-1 · Muscle / Safecracker / Forger · 8 turns · ghost');
   await page.screenshot({ path: 'screenshots/debrief.png' });
   await page.goto('/?collection');
   await expect(page.locator('.wall-piece')).toHaveCount(1);

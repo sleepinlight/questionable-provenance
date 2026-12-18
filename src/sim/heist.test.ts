@@ -184,6 +184,6 @@ describe('score (3.9)', () => {
   });
 
   it('is null until the heist is won', () => {
-    expect(score(newState(handMadeMuseum('museum-1'), ['muscle'], 'museum-1'))).toBeNull();
+    expect(score(newState(handMadeMuseum('museum-1'), ['muscle', 'safecracker', 'forger'], 'museum-1'))).toBeNull();
   });
 });

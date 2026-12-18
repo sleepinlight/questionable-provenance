@@ -21,6 +21,7 @@ import {
   thiefDef,
   type Museum,
   type PlanAnswer,
+  type State,
   type Point,
   type ThiefKind,
 } from '../sim/index.ts';
@@ -53,6 +54,7 @@ export function showCaseTheJoint(root: HTMLElement, options: CaseOptions): () =>
 class CaseScreen {
   private readonly seats: number;
   private readonly built: Map<ThiefKind, string>;
+  private readonly plan: State;
   private readonly answers: PlanAnswer[];
   private readonly view: BoardView;
   private readonly el: Record<'top' | 'plan' | 'roster' | 'detail' | 'crew', HTMLElement>;
@@ -71,8 +73,10 @@ class CaseScreen {
   ) {
     this.seats = crewSize(museum);
     this.built = new Map(allThieves().map((t) => [t.kind, t.letter]));
-    // What the crew knows before anyone moves (3.10): the same for every crew.
-    this.answers = planAnswers(newState(museum, [allThieves()[0]!.kind], seed));
+    // What the crew knows before anyone moves (3.10) is the same for every
+    // crew, so the plan is read with the first full crew the registry offers.
+    this.plan = newState(museum, allThieves().slice(0, this.seats).map((t) => t.kind), seed);
+    this.answers = planAnswers(this.plan);
 
     root.className = 'case';
     root.innerHTML =
@@ -190,9 +194,9 @@ class CaseScreen {
   private render(): void {
     const v = this.verdict();
     this.suggestion = v === false ? this.suggest() : null;
-    const view = playerView(newState(this.museum, this.picked.length ? this.picked : [allThieves()[0]!.kind], this.seed));
-    // With nobody picked yet, the van stands empty.
-    this.view.show(this.picked.length ? view : { ...view, crew: [] });
+    // The picked thieves stand on the van in seat order; empty seats stay empty.
+    const view = playerView(this.plan);
+    this.view.show({ ...view, crew: this.picked.map((kind, i) => ({ ...view.crew[i]!, kind })) });
 
     const daily = dailyNumber(this.seed);
     this.el.top.innerHTML =
