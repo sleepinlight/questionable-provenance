@@ -1,0 +1,8 @@
+services:
+  dev:
+    command: npx vite --host 0.0.0.0 --port "$PORT" --strictPort
+    env:
+      # Vite rejects unknown Host headers; the portal proxy uses its own hostname.
+      __VITE_ADDITIONAL_SERVER_ALLOWED_HOSTS: .onamp.dev
+    portal:
+      title: Game (dev server)
