@@ -18,6 +18,7 @@ export interface ActionChoice {
   kind: string;
   label: string;
   note: string;
+  /** The card's summary: the cheapest legal instance here, else the cheapest one the thief cannot afford, else the action's base cost. */
   cost: number;
   /** Paid again every turn to keep its effect going ("/T" on the card). */
   perTurn: boolean;
@@ -29,6 +30,8 @@ export interface ActionChoice {
   skill: boolean;
   /** Legal instances the crew can know about now. Empty with no state. */
   actions: Action[];
+  /** AP each of actions costs, in the same order. Instances can differ, such as the target's case and another case. */
+  costs: number[];
   /** Why there is none now, or null when there is one or there is no heist. */
   why: string | null;
 }
@@ -67,6 +70,7 @@ export function actionChoices(state: State | null, kind: ThiefKind): ActionChoic
         own: def.thieves !== undefined,
         skill: def.skill,
         actions,
+        costs: actions.map((a) => actionCost(def, state!, a)),
         why: state && thief && actions.length === 0 ? why(state, thief.ap, kind, def, cost) : null,
       };
     });

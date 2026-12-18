@@ -508,7 +508,7 @@ class Heist {
     // it leaves out anything aimed at a guard or fixture the crew has not seen.
     const offered = actionChoices(state, sel.kind)
       .filter((c) => c.kind !== 'move')
-      .flatMap((c) => c.actions.map((action) => ({ action, loud: c.noise !== null, cost: c.cost, skill: c.skill })));
+      .flatMap((c) => c.actions.map((action, i) => ({ action, loud: c.noise !== null, cost: c.costs[i]!, skill: c.skill })));
     for (const { action, loud, cost, skill } of offered) {
       // A dry run says where it acts and what on. step() is pure.
       const { state: after, events } = step(state, action);

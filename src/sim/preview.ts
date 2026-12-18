@@ -80,6 +80,7 @@ export function moveOptions(state: State, kind: ThiefKind): MoveOption[] {
 export function reachOptions(state: State, kind: ThiefKind): ReachOption[] {
   const thief = crewMember(state, kind);
   if (!thief) return [];
+  // Reach assumes a move costs the same everywhere: move has no costOf.
   const cost = actionDef('move')!.cost;
   const watched = watchedNow(state);
   const best = new Map<number, ReachOption>();

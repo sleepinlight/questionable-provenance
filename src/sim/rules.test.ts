@@ -271,6 +271,10 @@ describe('display case and the target (section 5, 3.7, 3.8)', () => {
     put(one, 'safecracker', 10, 7);
     expect(check(one, other)).toBeNull();
     expect(check(one, target)).toBe('crack needs 2 AP, 1 left');
+    // Next to both cases, each instance reports its own cost, and the card's summary is the cheaper.
+    const choice = actionChoices(s, 'safecracker').find((c) => c.kind === 'crack')!;
+    const costAt = (x: number) => choice.costs[choice.actions.findIndex((a) => a.at!.x === x)];
+    expect([costAt(11), costAt(9), choice.cost]).toEqual([2, 1, 1]);
   });
 
   it("shows the info card 2 AP at the target's case and 1 AP elsewhere, with the reason when short (#86)", () => {
