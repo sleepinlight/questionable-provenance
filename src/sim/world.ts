@@ -1,7 +1,7 @@
 // Read-only questions about a state: what is where, who can enter a tile,
 // what blocks sight, and what is watched. Mechanics and the core both use these.
 
-import { add, between, cone, DIRS, same } from './grid.ts';
+import { add, cone, DIRS, same } from './grid.ts';
 import { allMechanics, fixtureDef, thiefDef, type FixtureOf, type Mover, type Watch } from './registry.ts';
 import { HEAVY_CARRY_MOVE } from './tuning.ts';
 import type { Dir, Fixture, FixtureKind, Guard, MuseumMap, Point, State, Terrain, Thief, ThiefKind } from './types.ts';
@@ -149,36 +149,74 @@ export function fixtureBlocksSight(state: State, p: Point): boolean {
   return fixturesAt(state, p).some((f) => fixtureDef(f.kind).blocksSight?.(state, f) ?? false);
 }
 
-/** Clear sight from a to b: nothing opaque strictly between them. */
-export function sightClear(state: State, a: Point, b: Point): boolean {
-  return between(a, b).every((p) => !opaque(state, p));
+/** What sight needs to know about a state, built once and shared by every sight line checked in it. */
+export interface SightMap {
+  width: number;
+  /** Row-major: 1 where sight stops (walls, hedges, the van, closed doors). */
+  opaque: Uint8Array;
+  /** Fixtures that can give cover, by tile index. */
+  cover: Map<number, Fixture[]>;
+}
+
+export function sightMap(state: State): SightMap {
+  const { map } = state;
+  const opaque = new Uint8Array(map.width * map.height);
+  for (let i = 0; i < opaque.length; i++) opaque[i] = OPAQUE[map.terrain[i] as Terrain] ? 1 : 0;
+  const cover = new Map<number, Fixture[]>();
+  for (const f of state.fixtures) {
+    const def = fixtureDef(f.kind);
+    const i = tileIndex(map, f.pos);
+    if (def.blocksSight?.(state, f)) opaque[i] = 1;
+    if (def.covers) cover.set(i, [...(cover.get(i) ?? []), f]);
+  }
+  return { width: map.width, opaque, cover };
+}
+
+/** True if nothing opaque lies strictly between a and b on grid.ts's Bresenham line from a (between()), without allocating. */
+function lineClear(sight: SightMap, a: Point, b: Point): boolean {
+  const dx = Math.abs(b.x - a.x);
+  const dy = Math.abs(b.y - a.y);
+  const sx = a.x < b.x ? 1 : -1;
+  const sy = a.y < b.y ? 1 : -1;
+  let err = dx - dy;
+  let x = a.x;
+  let y = a.y;
+  for (;;) {
+    const e2 = 2 * err;
+    if (e2 > -dy) {
+      err -= dy;
+      x += sx;
+    }
+    if (e2 < dx) {
+      err += dx;
+      y += sy;
+    }
+    if (x === b.x && y === b.y) return true;
+    if (sight.opaque[y * sight.width + x] !== 0) return false;
+  }
+}
+
+/**
+ * The one line-of-sight rule every viewer uses (3.3, 3.10): nothing opaque
+ * strictly between from and to, and no fixture on `to` that gives cover from
+ * `from`. Guards and cameras look along the line from themselves; the crew's
+ * sight is symmetric (both), so a thief at a sees b exactly when a thief at
+ * b would see a.
+ */
+export function sightLine(state: State, sight: SightMap, from: Point, to: Point, both = false): boolean {
+  if (!lineClear(sight, from, to) && !(both && lineClear(sight, to, from))) return false;
+  const cover = sight.cover.get(to.y * sight.width + to.x);
+  return !cover?.some((f) => fixtureDef(f.kind).covers!(state, f, from));
 }
 
 /**
  * Tiles a 90 degree cone sees from origin: in bounds, not wall, hedge or van, and in
- * clear sight. A closed door's own tile is seen; what is behind it is not.
+ * sight (sightLine). A closed door's own tile is seen; what is behind it is not.
  */
-export function visibleCone(state: State, origin: Point, facing: Dir, length: number): Point[] {
-  // Fixtures that block sight, found once for the whole cone.
-  const blocking = new Set<number>();
-  for (const f of state.fixtures) {
-    if (fixtureDef(f.kind).blocksSight?.(state, f)) blocking.add(tileIndex(state.map, f.pos));
-  }
-  const blocked = (p: Point) => OPAQUE[terrainAt(state.map, p)] || blocking.has(tileIndex(state.map, p));
+export function visibleCone(state: State, origin: Point, facing: Dir, length: number, sight = sightMap(state)): Point[] {
   return cone(origin, facing, length).filter(
-    (p) => inBounds(state.map, p) && !OPAQUE[terrainAt(state.map, p)] && between(origin, p).every((q) => !blocked(q)),
+    (p) => inBounds(state.map, p) && !OPAQUE[terrainAt(state.map, p)] && sightLine(state, sight, origin, p),
   );
-}
-
-/** Opacity of every tile now, row-major: 1 where sight stops. */
-export function opaqueGrid(state: State): Uint8Array {
-  const { map } = state;
-  const grid = new Uint8Array(map.width * map.height);
-  for (let i = 0; i < grid.length; i++) grid[i] = OPAQUE[map.terrain[i] as Terrain] ? 1 : 0;
-  for (const f of state.fixtures) {
-    if (fixtureDef(f.kind).blocksSight?.(state, f)) grid[tileIndex(map, f.pos)] = 1;
-  }
-  return grid;
 }
 
 export function allWatches(state: State): Watch[] {

@@ -1,7 +1,6 @@
 // What the crew sees (SPEC.md 3.10). Thieves see all round, THIEF_SIGHT
-// tiles, blocked by walls and closed doors. Their sight lines are symmetric:
-// a thief at a sees b exactly when a thief at b would see a. Guards' cones
-// (world.ts) are a separate rule.
+// tiles, through the same line-of-sight rule as guards and cameras
+// (sightLine in world.ts), checked both ways so it is symmetric.
 //
 // observe() records what the crew has learned, in state, after every tile
 // anyone walks: rooms seen into, fixtures seen, where guards were last seen.
@@ -10,38 +9,13 @@
 import { chebyshev, dist2, same } from './grid.ts';
 import { FOOTSTEP_RANGE, THIEF_SIGHT } from './tuning.ts';
 import type { Guard, Point, State } from './types.ts';
-import { opaqueGrid, terrainAt, tileIndex } from './world.ts';
+import { sightLine, sightMap, terrainAt, tileIndex, type SightMap } from './world.ts';
 
-/** True if nothing opaque lies strictly between a and b on grid.ts's Bresenham line from a, without allocating. */
-function lineClear(grid: Uint8Array, w: number, a: Point, b: Point): boolean {
-  const dx = Math.abs(b.x - a.x);
-  const dy = Math.abs(b.y - a.y);
-  const sx = a.x < b.x ? 1 : -1;
-  const sy = a.y < b.y ? 1 : -1;
-  let err = dx - dy;
-  let x = a.x;
-  let y = a.y;
-  for (;;) {
-    const e2 = 2 * err;
-    if (e2 > -dy) {
-      err -= dy;
-      x += sx;
-    }
-    if (e2 < dx) {
-      err += dx;
-      y += sy;
-    }
-    if (x === b.x && y === b.y) return true;
-    if (grid[y * w + x] !== 0) return false;
-  }
-}
-
-/** True if a thief at a would see b, given the opacity grid. */
-export function crewSees(state: State, grid: Uint8Array, a: Point, b: Point): boolean {
+/** True if a thief at a would see b: within THIEF_SIGHT, by the shared line-of-sight rule, both ways. */
+export function crewSees(state: State, sight: SightMap, a: Point, b: Point): boolean {
   if (chebyshev(a, b) > THIEF_SIGHT) return false;
   if (a.x === b.x && a.y === b.y) return true;
-  const w = state.map.width;
-  return lineClear(grid, w, a, b) || lineClear(grid, w, b, a);
+  return sightLine(state, sight, a, b, true);
 }
 
 /** Where the crew looks from now: every thief, and every door peeked through this turn. */
@@ -50,7 +24,7 @@ export function eyes(state: State): Point[] {
 }
 
 /** True if the crew sees this guard now. The grounds and street are always in view (3.10). */
-export function guardInView(state: State, grid: Uint8Array, g: Pick<Guard, 'pos'>, from = eyes(state)): boolean {
+export function guardInView(state: State, grid: SightMap, g: Pick<Guard, 'pos'>, from = eyes(state)): boolean {
   const t = terrainAt(state.map, g.pos);
   if (t === 'ground' || t === 'street') return true;
   return from.some((e) => crewSees(state, grid, e, g.pos));
@@ -59,7 +33,7 @@ export function guardInView(state: State, grid: Uint8Array, g: Pick<Guard, 'pos'
 /** Record what the crew sees now: rooms seen into, fixtures seen, and where each guard in view stands. */
 export function observe(state: State): void {
   const { map } = state;
-  const grid = opaqueGrid(state);
+  const grid = sightMap(state);
   const from = eyes(state);
   if (state.surveyed.length < map.rooms.length || state.known.length < state.fixtures.length) {
     const surveyed = new Set(state.surveyed);
@@ -70,7 +44,7 @@ export function observe(state: State): void {
     const news: number[] = [...fixtureAt.keys()];
     for (let i = 0; i < map.roomOf.length; i++) {
       const room = map.roomOf[i] ?? -1;
-      if (room >= 0 && !surveyed.has(room) && grid[i] === 0 && !fixtureAt.has(i)) news.push(i);
+      if (room >= 0 && !surveyed.has(room) && grid.opaque[i] === 0 && !fixtureAt.has(i)) news.push(i);
     }
     for (const e of from) {
       for (const i of news) {
@@ -81,7 +55,7 @@ export function observe(state: State): void {
         if (!crewSees(state, grid, e, p)) continue;
         if (f) known.add(f);
         // Only open tiles count as seeing into a room: a closed door shows its face, not the room.
-        if (room >= 0 && grid[i] === 0) surveyed.add(room);
+        if (room >= 0 && grid.opaque[i] === 0) surveyed.add(room);
       }
     }
     // Seeing into a room reveals its fixtures for the rest of the heist.
@@ -105,7 +79,7 @@ export function observe(state: State): void {
  * where it stopped. `before` is every guard's position before the phase.
  */
 export function footsteps(state: State, before: Map<string, Point>): Point[] {
-  const grid = opaqueGrid(state);
+  const grid = sightMap(state);
   const out: Point[] = [];
   for (const g of state.guards) {
     const was = before.get(g.id);
