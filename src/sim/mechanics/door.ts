@@ -14,7 +14,7 @@ import { adjacent, same } from '../grid.ts';
 import { fixture, register, type ActionDef } from '../registry.ts';
 import { CLOSE_DOOR_AP, PEEK_AP } from '../tuning.ts';
 import type { Point, State } from '../types.ts';
-import { fixtureOf } from '../world.ts';
+import { fixtureOf, guardAt, npcAt, thiefAt } from '../world.ts';
 
 declare module '../types.ts' {
   interface FixtureKinds {
@@ -54,11 +54,7 @@ export function doorOpen(state: State, at: Point): boolean {
  * behind them and an open door stays open.
  */
 function occupied(state: State, at: Point): boolean {
-  return (
-    state.crew.some((t) => same(t.pos, at)) ||
-    state.guards.some((g) => !g.subdued && same(g.pos, at)) ||
-    state.npcs.some((n) => same(n.pos, at))
-  );
+  return thiefAt(state, at) !== undefined || guardAt(state, at) !== undefined || npcAt(state, at) !== undefined;
 }
 
 /** Check shared by picking and forcing: a locked door next to the thief. */

@@ -13,7 +13,7 @@
 import { same } from './grid.ts';
 import { fixtureDef, thiefDef } from './registry.ts';
 import type { Dir, State, Terrain } from './types.ts';
-import { tileIndex, watchedIndices } from './world.ts';
+import { guardAt, thiefAt, tileIndex, watchedIndices } from './world.ts';
 
 const TERRAIN: Record<Terrain, string> = {
   wall: '#',
@@ -40,8 +40,8 @@ export function renderText(state: State, options: TextOptions = {}): string {
     let row = '';
     for (let x = 0; x < map.width; x++) {
       const p = { x, y };
-      const thief = state.crew.find((t) => same(t.pos, p));
-      const guard = state.guards.find((g) => same(g.pos, p) && !g.subdued) ?? state.guards.find((g) => same(g.pos, p));
+      const thief = thiefAt(state, p);
+      const guard = guardAt(state, p) ?? state.guards.find((g) => same(g.pos, p));
       const fixture = state.fixtures.find((f) => same(f.pos, p));
       let ch: string;
       if (thief) {

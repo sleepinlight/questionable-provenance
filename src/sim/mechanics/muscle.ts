@@ -7,7 +7,7 @@ import { add, adjacent, DIRS, same } from '../grid.ts';
 import { register } from '../registry.ts';
 import { ACTION_AP, DRAG_MOVE, MOVE, NOISE } from '../tuning.ts';
 import type { Dir, Guard, Point, State, ThiefKind } from '../types.ts';
-import { canEnter, fixtureOf, guardAt, sees, sharesTile } from '../world.ts';
+import { canEnter, fixtureOf, guardAt, sees, tileTaken } from '../world.ts';
 import { lockedDoorNextTo, lockedDoorOptions } from './door.ts';
 
 declare module '../types.ts' {
@@ -111,7 +111,7 @@ register({
           body = p;
           p = to;
         }
-        if (!sharesTile(state, p) && state.crew.some((t) => t !== thief && same(t.pos, p))) return 'a move cannot end on another thief';
+        if (tileTaken(state, p, thief.kind)) return 'a move cannot end on another thief';
         return null;
       },
       apply(ctx, action, thief) {
