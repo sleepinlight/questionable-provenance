@@ -4,8 +4,7 @@
 // Score, winnable crews and wording of the rules come from the simulation.
 
 import { crewCount, score, thiefDef, winningCrews, type State, type ThiefKind } from '../sim/index.ts';
-import { artworkCanvas, makeArtwork } from '../art/index.ts';
-import { addToCollection } from '../art/collection.ts';
+import { addToCollection, artworkCanvas, makeArtwork } from '../art/index.ts';
 import { CREW } from '../crew/index.ts';
 import { recordScore } from './scores.ts';
 import { dailyNumber, museumFor } from './seeds.ts';
