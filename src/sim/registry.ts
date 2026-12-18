@@ -105,6 +105,13 @@ export interface FixtureDef<K extends FixtureKind = FixtureKind> {
   blocksMove?(state: State, f: FixtureOf<K>, mover: Mover): boolean;
   /** True if this fixture blocks sight through its tile. */
   blocksSight?(state: State, f: FixtureOf<K>): boolean;
+  /**
+   * Cover: true if this fixture hides whoever stands on its tile from a
+   * viewer at `from`, without blocking sight past it. Every viewer, guards,
+   * cameras and the crew, sees through sightLine (world.ts), so cover
+   * applies to all of them. No fixture gives cover yet (room features).
+   */
+  covers?(state: State, f: FixtureOf<K>, from: Point): boolean;
   /** True if the target on this fixture's tile cannot be taken yet. */
   sealsTarget?(state: State, f: FixtureOf<K>): boolean;
 }
@@ -134,6 +141,13 @@ export interface Mechanic {
   alarmTrigger?(state: State, watches: Watch[]): AlarmTrigger | null;
   /** Tiles holding evidence now (3.5): a guard or camera that sees one starts the alarm. */
   evidence?(state: State): Point[];
+  /**
+   * React to a watcher seeing a thief (3.3, 3.6): glimpses, close looks,
+   * the alarm. fresh is true when the thief has just come into the
+   * watcher's view; otherwise the same sighting goes on. The core has
+   * already emitted seen for a fresh sighting.
+   */
+  onSighting?(ctx: Ctx, sighting: { by: string; thief: Thief; fresh: boolean }): void;
   /** True if watcher `by` ignores this thief, as guards ignore a disguised Grifter. */
   concealed?(state: State, thief: Thief, by: string): boolean;
   /** React to a noise. Returns the ids of guards that heard it. */

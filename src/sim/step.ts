@@ -2,14 +2,14 @@
 // events that happened, in order. The input state is never changed.
 
 import { raiseAlarm } from './alarm.ts';
-import { add, chebyshev, manhattan, same } from './grid.ts';
+import { add } from './grid.ts';
 import './mechanics/index.ts';
 import { actionDef, allActions, allMechanics, thiefDef, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
 import { nextRandom } from './rng.ts';
 import { footsteps, observe } from './sight.ts';
-import { AP_PER_TURN, CLOSE_LOOK } from './tuning.ts';
-import type { Action, Guard, Point, SimEvent, State, StepResult, Thief } from './types.ts';
-import { allWatches, canEnter, crewMember, pathWhere, sees, terrainAt, tileIndex } from './world.ts';
+import { AP_PER_TURN } from './tuning.ts';
+import type { Action, Point, SimEvent, State, StepResult } from './types.ts';
+import { allWatches, canEnter, crewMember, sees, terrainAt, tileIndex } from './world.ts';
 
 /** Why this action is illegal now, or null if step() will accept it. */
 export function check(state: State, action: Action): string | null {
@@ -140,27 +140,11 @@ function policeArrive(ctx: Ctx): void {
   ctx.emit({ type: 'lost', reason: 'police' });
 }
 
-/** The guard who is up and nearest to p on foot, or null. Ties go to the first in state order. */
-function nearestGuard(state: State, p: Point): Guard | null {
-  let best: Guard | null = null;
-  let bestLen = Infinity;
-  for (const g of state.guards) {
-    if (g.subdued) continue;
-    const path = pathWhere(state, { type: 'guard', id: g.id }, g.pos, (q) => manhattan(q, p) <= 1);
-    const len = path ? path.length : Infinity;
-    if (len < bestLen) {
-      best = g;
-      bestLen = len;
-    }
-  }
-  return best;
-}
-
 /**
  * Ask every mechanic's alarmTrigger whether the alarm starts now; the first
  * trigger starts it. Sightings (close look, second sighting, camera) start it
- * from sighting() below, through the same raiseAlarm, because they depend on
- * a thief coming into view rather than on the state alone.
+ * from onSighting hooks (mechanics/sightings.ts), through the same raiseAlarm,
+ * because they depend on a thief coming into view rather than on the state alone.
  */
 function pullTriggers(state: State, emit: (e: SimEvent) => void, watches: Watch[]): void {
   if (state.alarm) return;
@@ -171,45 +155,6 @@ function pullTriggers(state: State, emit: (e: SimEvent) => void, watches: Watch[
       return;
     }
   }
-}
-
-/** Send a guard to look where a thief was glimpsed, spending its one benefit of the doubt. */
-function suspect(g: Guard, at: Point, emit: (e: SimEvent) => void): void {
-  g.doubted = true;
-  g.mode = 'investigate';
-  g.investigate = { ...at };
-  emit({ type: 'guardAlerted', guard: g.id, toward: { ...at } });
-}
-
-/**
- * One watcher sees one thief (3.3, 3.6). fresh is true when the thief has
- * just come into its view; otherwise this is the same sighting going on.
- */
-function sighting(state: State, emit: (e: SimEvent) => void, by: string, thief: Thief, fresh: boolean): void {
-  const at = { ...thief.pos };
-  if (fresh) emit({ type: 'seen', thief: thief.kind, by, at });
-  if (state.alarm) {
-    // Every hunting guard heads for the latest sighting.
-    for (const g of state.guards) if (g.mode === 'hunt' && !g.subdued) g.investigate = { ...at };
-    return;
-  }
-  const guard = state.guards.find((g) => g.id === by && !g.subdued);
-  if (guard) {
-    if (chebyshev(guard.pos, thief.pos) <= CLOSE_LOOK) raiseAlarm(state, emit, 'close look', by, at);
-    else if (!fresh) return;
-    else if (guard.doubted) raiseAlarm(state, emit, 'second sighting', by, at);
-    else {
-      emit({ type: 'glimpsed', thief: thief.kind, by, at });
-      suspect(guard, at, emit);
-    }
-    return;
-  }
-  // A camera cannot walk over: it sends the nearest guard, using up that guard's glimpse.
-  if (!fresh) return;
-  const sent = nearestGuard(state, at);
-  if (!sent) return;
-  if (sent.doubted) raiseAlarm(state, emit, 'camera', by, at);
-  else suspect(sent, at, emit);
 }
 
 /**
@@ -242,7 +187,8 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
         if (!sees(state, w.by, thief, watches)) continue;
         now.push({ by: w.by, thief: thief.kind });
         const fresh = !state.inView.some((v) => v.by === w.by && v.thief === thief.kind);
-        sighting(state, emit, w.by, thief, fresh);
+        if (fresh) emit({ type: 'seen', thief: thief.kind, by: w.by, at: { ...thief.pos } });
+        for (const m of allMechanics()) m.onSighting?.(ctx, { by: w.by, thief, fresh });
       }
     }
     state.inView = now;
