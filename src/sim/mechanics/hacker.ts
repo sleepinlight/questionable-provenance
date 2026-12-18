@@ -90,19 +90,19 @@ register({
     holding(
       'loop',
       'Loop camera',
-      'Feed a camera wired to this terminal a recording, so it sees nothing. Holds while you stay.',
+      'Feed a camera wired to this terminal a recording, so it sees nothing. Lasts through next turn; pay again each turn to keep it, and it ends if you move.',
       'sit at a terminal wired to a camera.',
     ),
     holding(
       'override',
       'Override door',
-      'Open a locked electronic door wired to this terminal, or lock an unlocked one. Holds while you stay.',
+      'Open a locked electronic door wired to this terminal, or lock an unlocked one. Lasts through next turn; pay again each turn to keep it, and it ends if you move.',
       'sit at a terminal wired to an electronic door.',
     ),
     holding(
       'cut',
-      'Switch off laser',
-      'Switch off a laser line wired to this terminal, end to end. Holds while you stay.',
+      'Cut laser',
+      'Cut a laser line wired to this terminal, end to end. Lasts through next turn; pay again each turn to keep it, and it ends if you move.',
       'sit at a terminal wired to a laser line.',
     ),
     {
