@@ -18,9 +18,13 @@ import { Overlay } from './overlay.ts';
 import { Scenery } from './scenery.ts';
 import { drawSheet, sheetBounds } from './sheet.ts';
 import { withWalkedSurvey } from './survey-stand-in.ts';
-import { CAMERA, COLOURS, FONT, LIGHT, MOTION, TIMING, walkMs, walkProgress } from './theme.ts';
+import { CAMERA, COLOURS, crowdOffsets, FONT, LIGHT, MOTION, TIMING, walkMs, walkProgress } from './theme.ts';
+
+/** No offset: a piece alone on its tile stands at its centre. */
+const NO_OFFSET: { dx: number; dy: number } = { dx: 0, dy: 0 };
 
 /** The 3D view, plus what the screenshot scripts need to aim the pointer. */
+
 export interface BoardView3D extends BoardView {
   /** Where a tile's centre is on screen, in pixels from the container's top left. */
   tileToScreen(tile: Point): { x: number; y: number };
@@ -172,6 +176,9 @@ class Board3D implements BoardView3D {
 
     const tl = gsap.timeline({ paused: true });
     let t = 0;
+    // Where thieves stand on a shared tile before and after this step.
+    const crowdBefore = crowdOffsets(before.crew);
+    const crowdAfter = crowdOffsets(view.crew);
     let security: number | null = null;
     const guardCursor = new Map<string, number>();
     const moveStart = new Map<string, number>();
@@ -191,7 +198,7 @@ class Board3D implements BoardView3D {
           const piece = this.pieces.get(`t:${e.thief}`);
           if (!piece) break;
           moveStart.set(e.thief, t);
-          t = this.walk(tl, piece, e.from, e.path, t) + TIMING.gap;
+          t = this.walk(tl, piece, e.from, e.path, t, true, crowdBefore.get(e.thief), crowdAfter.get(e.thief)) + TIMING.gap;
           break;
         }
         case 'dragged': {
@@ -325,11 +332,13 @@ class Board3D implements BoardView3D {
     void this.scenery?.setSurveyed(new Set(view.surveyed), animate);
 
     const live = new Set<string>();
+    // Thieves sharing a tile (the van) stand side by side, not inside each other.
+    const crowd = crowdOffsets(view.crew);
     for (const t of view.crew) {
       const id = `t:${t.kind}`;
       live.add(id);
       const piece = this.pieces.get(id) ?? this.addPiece(id, thiefFigure(t.kind), 'S');
-      this.place3(piece, t.pos);
+      this.place3(piece, t.pos, crowd.get(t.kind));
       this.setMark(piece, null);
     }
     for (const g of view.guards) {
@@ -449,9 +458,9 @@ class Board3D implements BoardView3D {
     return piece;
   }
 
-  private place3(piece: Piece, p: Point): void {
+  private place3(piece: Piece, p: Point, off = NO_OFFSET): void {
     gsap.killTweensOf(piece.figure.root.position);
-    piece.figure.root.position.set(p.x + 0.5, 0, p.y + 0.5);
+    piece.figure.root.position.set(p.x + 0.5 + off.dx, 0, p.y + 0.5 + off.dy);
     piece.figure.root.rotation.y = FACING[piece.facing];
     piece.figure.pose(0, 0);
   }
@@ -477,10 +486,19 @@ class Board3D implements BoardView3D {
    * last tile, turning at corners (MOTION in src/ui/palette.ts). Returns when
    * it ends on the timeline.
    */
-  private walk(tl: gsap.core.Timeline, piece: Piece, from: Point, path: readonly Point[], at: number, turn = true): number {
+  private walk(
+    tl: gsap.core.Timeline,
+    piece: Piece,
+    from: Point,
+    path: readonly Point[],
+    at: number,
+    turn = true,
+    startOff = NO_OFFSET,
+    endOff = NO_OFFSET,
+  ): number {
     const root = piece.figure.root;
     const n = path.length;
-    tl.call(() => root.position.set(from.x + 0.5, 0, from.y + 0.5), [], at);
+    tl.call(() => root.position.set(from.x + 0.5 + startOff.dx, 0, from.y + 0.5 + startOff.dy), [], at);
     if (n === 0) return at;
     const ms = walkMs(n);
     let start = 0;
@@ -496,7 +514,12 @@ class Board3D implements BoardView3D {
         const a = i === 0 ? from : path[i - 1]!;
         const b = path[i]!;
         const k = u - i;
-        root.position.set(a.x + 0.5 + (b.x - a.x) * k, 0, a.y + 0.5 + (b.y - a.y) * k);
+        // Step off a shared start tile's spot over the first tile, onto a shared end tile's spot over the last.
+        const o0 = i === 0 ? startOff : NO_OFFSET;
+        const o1 = i === n - 1 ? endOff : NO_OFFSET;
+        const ox = o0.dx + (o1.dx - o0.dx) * k;
+        const oz = o0.dy + (o1.dy - o0.dy) * k;
+        root.position.set(a.x + 0.5 + (b.x - a.x) * k + ox, 0, a.y + 0.5 + (b.y - a.y) * k + oz);
         if (turn) {
           const dir = dirBetween(a, b);
           const before = i === 0 ? start : FACING[dirBetween(i === 1 ? from : path[i - 2]!, a)];

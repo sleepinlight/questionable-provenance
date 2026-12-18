@@ -9,7 +9,7 @@
 import { MOTION, PALETTE, thiefColour } from '../ui/palette.ts';
 
 export { thiefColour };
-export { MOTION, walkMs, walkProgress } from '../ui/palette.ts';
+export { crowdOffsets, MOTION, walkMs, walkProgress } from '../ui/palette.ts';
 
 /** Colours shared with the interface and the flat view. */
 export const SHARED = {

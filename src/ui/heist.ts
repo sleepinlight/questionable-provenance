@@ -221,11 +221,12 @@ class Heist {
     const choice = this.choices().find((c) => same(c.tile, tile));
     const pick = choice && (button === 'left' ? choice.left : choice.right);
     if (pick) return { kind: 'act', action: pick, text: VERB[pick.kind] ?? pick.kind };
-    const thief = state.crew.find((t) => same(t.pos, tile));
-    if (thief && button === 'left') {
-      return thief.kind === this.selected
-        ? { kind: 'none', why: `${name(thief.kind)} is selected.` }
-        : { kind: 'select', thief: thief.kind };
+    // Several thieves can share a van tile: each click selects the next one there.
+    const here = state.crew.filter((t) => same(t.pos, tile));
+    if (here.length > 0 && button === 'left') {
+      const i = here.findIndex((t) => t.kind === this.selected);
+      if (i >= 0 && here.length === 1) return { kind: 'none', why: `${name(here[0]!.kind)} is selected.` };
+      return { kind: 'select', thief: here[(i + 1) % here.length]!.kind };
     }
     const sel = this.selectedThief();
     if (!sel) return { kind: 'none', why: 'Select a thief first: click one, or press 1 to 3.' };
