@@ -242,6 +242,13 @@ export const FIXTURE = {
   case: { w: 0.44, plinth: 0.28, glass: 0.24, post: 0.3 },
   /** The van is drawn cut away: low rails and wheels just outside its tiles, so the crew in it shows. */
   van: { rail: 0.14, wheel: 0.11 },
+  /** A laser beam across its tile at this height, and one pip per turn left in its phase. */
+  laser: { beam: 0.035, height: 0.32, pip: 0.07, gap: 0.04 },
+  /** A vent grille flush with the floor: slats across it. */
+  vent: { w: 0.7, h: 0.03, slats: 4 },
+  /** The climb point's ladder up the wall, and the skylight frame and pane. */
+  climb: { w: 0.4, h: 1.1, rail: 0.04, rungs: 5 },
+  skylight: { w: 0.8, frame: 0.06, h: 0.04 },
 } as const;
 
 /**
