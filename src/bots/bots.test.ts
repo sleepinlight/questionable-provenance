@@ -52,7 +52,9 @@ describe('fun metrics', () => {
     const verdict = (metric: string) => rows.find((r) => r.metric === metric)!.verdict;
     expect(verdict('Winnable')).toBe('out of range');
     expect(verdict('Ghost rate')).toBe('out of range');
-    expect(verdict('Crew spread')).toBe('not yet measurable');
+    // All six thieves exist since #9, so crew spread is measured: no trio wins, so it is out of range.
+    expect(verdict('Crew spread')).toBe('out of range');
+    expect(verdict('Dominance')).toBe('not yet measurable');
     expect(verdict('Luck')).toBe('healthy');
   });
 
