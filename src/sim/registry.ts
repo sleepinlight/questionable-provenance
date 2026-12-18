@@ -16,6 +16,8 @@ export type Mover = { type: 'thief'; kind: ThiefKind } | { type: 'guard'; id: st
 export interface Watch {
   by: string;
   tiles: Point[];
+  /** Tiles the watcher would see but for cover (3.3), with the id of the fixture giving it. */
+  covered?: { at: Point; fixture: string }[];
 }
 
 /** One reason to start the alarm now. at is what set it off; chase is where hunting guards head (a thief seen), or null to sweep. */
@@ -134,6 +136,8 @@ export interface FixtureDef<K extends FixtureKind = FixtureKind> {
    * to all of them. Low room features hide what is behind them (3.3).
    */
   covers?(state: State, f: FixtureOf<K>, from: Point, to: Point): boolean;
+  /** The margin note on a tile this fixture covers (3.3), such as "hidden behind the bench: too far to see over". */
+  coverNote?(f: FixtureOf<K>): string;
   /** A thief next to it can peek through it while it is shut (3.10): doors, mechanical or electronic. */
   peekable?: boolean;
   /** True if the target on this fixture's tile cannot be taken yet. */

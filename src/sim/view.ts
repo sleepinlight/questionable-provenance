@@ -6,6 +6,7 @@
 import { crewSees, eyes, guardInView } from './sight.ts';
 import { forecast } from './step.ts';
 import type { Alarm, Dir, Fixture, Guard, MuseumMap, NpcKind, Point, State, Thief, ThiefKind } from './types.ts';
+import { fixtureDef } from './registry.ts';
 import { allWatches, evidenceAt, sightMap, tileIndex } from './world.ts';
 
 /** A guard as the crew sees it: where it is and what it does, never its route. */
@@ -17,6 +18,16 @@ export interface NpcSighting {
   kind: NpcKind;
   pos: Point;
   facing: Dir;
+}
+
+/** A tile that only cover hides from a guard or camera the crew can see (3.3), and why, for marks and margin notes. */
+export interface CoveredTile {
+  at: Point;
+  /** The watcher it is hidden from. */
+  by: string;
+  /** Id of the fixture giving cover. */
+  fixture: string;
+  note: string;
 }
 
 export interface PlayerView {
@@ -40,6 +51,8 @@ export interface PlayerView {
   footsteps: Point[];
   /** Tiles watched now by guards and cameras the crew can see. */
   watched: Point[];
+  /** Tiles hidden by cover from those watchers and watched by none of them. */
+  covered: CoveredTile[];
   /** Turns left on the night clock (3.2). */
   clock: number;
   /** Null until the alarm starts; then the police countdown (3.6). */
@@ -81,6 +94,7 @@ export function playerView(state: State): PlayerView {
     lastSeen: state.lastSeen.filter((l) => !shown.has(l.guard)).map((l) => ({ guard: l.guard, pos: { ...l.pos } })),
     footsteps: state.footsteps.map((p) => ({ ...p })),
     watched: visibleWatched(state),
+    covered: visibleCovered(state),
     clock: state.clock,
     alarm: state.alarm && { ...state.alarm },
     arrested: [...state.arrested],
@@ -101,6 +115,25 @@ export function visibleWatchers(state: State): Set<string> {
 export function visibleWatched(state: State): Point[] {
   const visible = visibleWatchers(state);
   return unique(state, allWatches(state).filter((w) => visible.has(w.by)).flatMap((w) => w.tiles));
+}
+
+/** PlayerView.covered: one entry per tile, only behind fixtures the crew knows of. */
+function visibleCovered(state: State): CoveredTile[] {
+  const visible = visibleWatchers(state);
+  const known = new Set(state.known);
+  const watches = allWatches(state).filter((w) => visible.has(w.by));
+  const seen = new Set(watches.flatMap((w) => w.tiles.map((p) => tileIndex(state.map, p))));
+  const out = new Map<number, CoveredTile>();
+  for (const w of watches) {
+    for (const c of w.covered ?? []) {
+      const i = tileIndex(state.map, c.at);
+      const f = state.fixtures.find((x) => x.id === c.fixture);
+      if (seen.has(i) || out.has(i) || !f || !known.has(f.id)) continue;
+      const note = fixtureDef(f.kind).coverNote?.(f) ?? 'hidden by cover';
+      out.set(i, { at: { ...c.at }, by: w.by, fixture: f.id, note });
+    }
+  }
+  return [...out.values()];
 }
 
 export interface NextTurn {
