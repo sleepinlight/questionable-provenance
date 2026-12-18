@@ -19,6 +19,10 @@ export const MUSEUM_1_WIN =
 export const MUSEUM_1_FORGER_GHOST =
   'qp1~museum-1~FS~Smove.pEEES_Smove.pSS_Fmove.pEEEE_Fmove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pSWWS_Fmove.pSSSS_Fmove.pSS_end_Smove.pSEES_Smove.pSS_Fmove.pWW_end_Scrack.a8-14_Smove.pSW_end_Fmove.pSSEE_Fmove.pSSS_end_Fswap_end_Fmove.pNNNW_Fmove.pWNNN_Smove.pNENN_Smove.pNWWN_end_Fmove.pEENN_Fmove.pNNNN_Smove.pNNEE_Smove.pNNNN_end_Fmove.pNWW';
 
+/** The alarm starts and the crew still escapes: the Safecracker waits in the store with the piece until the night clock runs out, then walks out past the hunt. */
+export const MUSEUM_1_ALARM_ESCAPE =
+  'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+
 function play(text: string): State {
   const r = decodeReplay(text);
   let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
@@ -40,6 +44,21 @@ describe('museum 1', () => {
     const s = play(MUSEUM_1_WIN);
     expect(s.status).toBe('won');
     expect(s.turn).toBe(8);
+  });
+
+  it('is won with the alarm running: the night clock starts it while the piece is still inside, and nobody is arrested', () => {
+    const r = decodeReplay(MUSEUM_1_ALARM_ESCAPE);
+    let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
+    let inside: boolean | null = null;
+    for (const a of r.actions) {
+      const was = s.alarm;
+      s = step(s, a).state;
+      if (!was && s.alarm) inside = s.map.roomOf[s.crew[1]!.pos.y * s.map.width + s.crew[1]!.pos.x]! >= 0;
+    }
+    expect(inside).toBe(true);
+    expect(s.alarm).toMatchObject({ cause: 'night clock' });
+    expect(s.status).toBe('won');
+    expect(s.arrested).toEqual([]);
   });
 
   it('is won as a ghost by the Forger replay: the fake hangs in the case and the alarm never starts', () => {
