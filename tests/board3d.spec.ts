@@ -1,0 +1,143 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Issue #5's proof: the hand-made museum in the three.js view from three
+// camera positions, and the same winning replay the flat view plays
+// (tests/heist.spec.ts), clicked through this view tile by tile, with a
+// screenshot per turn.
+const MUSEUM_1_WIN =
+  'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+
+const CARD: Record<string, string> = { M: 'muscle', S: 'safecracker' };
+const DELTA: Record<string, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+const START: Record<string, { x: number; y: number }> = { M: { x: 3, y: 1 }, S: { x: 4, y: 1 } };
+const URL = '/?seed=museum-1&crew=MS&view=3d';
+
+async function settled(page: Page): Promise<void> {
+  await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
+}
+
+async function tileCenter(page: Page, tile: { x: number; y: number }): Promise<{ x: number; y: number }> {
+  return page.evaluate((t) => window.board3d!.tileCenter(t), tile);
+}
+
+async function clickTile(page: Page, tile: { x: number; y: number }): Promise<void> {
+  const c = await tileCenter(page, tile);
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.click(c.x, c.y);
+}
+
+/** Zoom by wheel notches about a tile, so that tile stays under the pointer. */
+async function zoomAt(page: Page, tile: { x: number; y: number }, notches: number): Promise<void> {
+  const c = await tileCenter(page, tile);
+  await page.mouse.move(c.x, c.y);
+  for (let i = 0; i < Math.abs(notches); i++) await page.mouse.wheel(0, notches > 0 ? 120 : -120);
+}
+
+async function open(page: Page): Promise<void> {
+  await page.goto(URL);
+  await expect(page.locator('.board3d canvas')).toBeVisible();
+  await expect(page.locator('.heist[data-turn="1"]')).toHaveCount(1);
+  await page.waitForFunction(() => !!window.board3d);
+}
+
+test('museum 1 in the 3D view from three camera positions', async ({ page }) => {
+  await open(page);
+  await page.screenshot({ path: 'screenshots/board3d-camera-1-whole.png' });
+
+  // Close on the cabinet and the target case: the wheel zooms about the pointer.
+  const before = await tileCenter(page, { x: 7, y: 14 });
+  await zoomAt(page, { x: 7, y: 14 }, -8);
+  const after = await tileCenter(page, { x: 7, y: 14 });
+  expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(2);
+  await page.screenshot({ path: 'screenshots/board3d-camera-2-cabinet.png' });
+
+  // Pan by dragging to the van and the street: the grabbed point follows the pointer.
+  const van = await tileCenter(page, { x: 4, y: 1 });
+  await page.mouse.move(640, 300);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(640 - (van.x - 640) * (i / 10), 300 - (van.y - 400) * (i / 10));
+  await page.mouse.up();
+  const moved = await tileCenter(page, { x: 4, y: 1 });
+  expect(Math.hypot(moved.x - 640, moved.y - 400)).toBeLessThan(120);
+  await page.screenshot({ path: 'screenshots/board3d-camera-3-van.png' });
+});
+
+test('the winning replay of museum 1 plays through the 3D view and ends on won', async ({ page }) => {
+  // Software WebGL in CI renders a frame in about 300 ms, so the walks take a while.
+  test.setTimeout(180_000);
+  await open(page);
+  const pos = { M: { ...START.M! }, S: { ...START.S! } } as Record<string, { x: number; y: number }>;
+  const shot = async () => {
+    const turn = await page.locator('.heist').getAttribute('data-turn');
+    await page.screenshot({ path: `screenshots/board3d-turn-${String(turn).padStart(2, '0')}.png` });
+  };
+  // Turn 1 with the Safecracker selected and the next-turn forecast on.
+  await page.keyboard.press('2');
+  await page.keyboard.press('n');
+  await shot();
+  await page.keyboard.press('n');
+
+  const actions = MUSEUM_1_WIN.split('~')[3]!.split('_');
+  for (const text of actions) {
+    if (text === 'end') {
+      await page.getByRole('button', { name: /End turn/i }).click();
+      await settled(page);
+      await page.keyboard.press('2');
+      await shot();
+      continue;
+    }
+    const [head, ...fields] = text.split('.');
+    const letter = head![0]!;
+    const kind = head!.slice(1);
+    await page.locator(`[data-thief="${CARD[letter]}"]`).click();
+    const at = fields.find((f) => f.startsWith('a'));
+    const path = fields.find((f) => f.startsWith('p'));
+    let tile: { x: number; y: number };
+    if (kind === 'move') {
+      tile = { ...pos[letter]! };
+      for (const d of path!.slice(1)) {
+        tile.x += DELTA[d]![0];
+        tile.y += DELTA[d]![1];
+      }
+      pos[letter] = tile;
+    } else if (at) {
+      const [x, y] = at.slice(1).split('-').map(Number);
+      tile = { x: x!, y: y! };
+    } else {
+      // take: the piece lies in the case the Safecracker just opened.
+      tile = { x: 8, y: 14 };
+    }
+    await clickTile(page, tile);
+    await settled(page);
+  }
+
+  await expect(page.locator('.heist')).toHaveAttribute('data-status', 'won');
+  await expect(page.locator('.heist')).toHaveAttribute('data-turn', '8');
+  const played = await page.evaluate(() => window.heist!.replay());
+  expect(played.split('_')).toHaveLength(MUSEUM_1_WIN.split('_').length);
+  await page.screenshot({ path: 'screenshots/board3d-won.png' });
+});
+
+test('rooms rise from the sheet the first time they are seen', async ({ page }) => {
+  // ?survey=walk stands in for fog of war until #6: a room is surveyed once a
+  // thief stands in it or beside it, so at the van every room is a drawing.
+  await page.goto('/?seed=museum-1&crew=MS&view=3d&survey=walk');
+  await expect(page.locator('.heist[data-turn="1"]')).toHaveCount(1);
+  await page.waitForFunction(() => !!window.board3d);
+  await page.screenshot({ path: 'screenshots/board3d-rise-1-unsurveyed.png' });
+  // The Safecracker walks to the store's locked door; the store rises.
+  await page.locator('[data-thief="safecracker"]').click();
+  await clickTile(page, { x: 7, y: 2 });
+  await settled(page);
+  await clickTile(page, { x: 7, y: 4 });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: 'screenshots/board3d-rise-2-rising.png' });
+  await settled(page);
+  await page.screenshot({ path: 'screenshots/board3d-rise-3-store-up.png' });
+});
+
+test('a replay in the URL loads in the 3D view', async ({ page }) => {
+  await page.goto(`/?replay=${MUSEUM_1_WIN}&view=3d`);
+  await expect(page.locator('.board3d canvas')).toBeVisible();
+  await expect(page.locator('.heist')).toHaveAttribute('data-status', 'won');
+});
