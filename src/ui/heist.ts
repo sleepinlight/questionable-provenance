@@ -266,13 +266,15 @@ class Heist {
       };
     }
     // A tile two moves away this turn: the click makes the first move toward it, by the outline's own route.
-    const far = button === 'left' && sel && sel.ap >= 1 ? this.reach().find((o) => same(o.to, tile) && o.moves > 1) : undefined;
-    if (sel && far) {
+    const far = button === 'left' && sel ? this.reach().find((o) => same(o.to, tile) && o.moves > 1) : undefined;
+    const first = sel && far ? { kind: 'move', thief: sel.kind, path: far.first } : null;
+    if (sel && far && first && check(state, first) === null) {
+      const cost = actionChoices(state, sel.kind).find((c) => c.kind === 'move')?.cost;
       const warn = far.exposed ? `. The way crosses ${far.exposed} watched tile${far.exposed > 1 ? 's' : ''}: you will be seen` : '';
       return {
         kind: 'act',
-        action: { kind: 'move', thief: sel.kind, path: far.first },
-        text: `${far.moves} moves away: this click makes the first (move ${far.first.length}, 1 AP), then click again${warn}`,
+        action: first,
+        text: `${far.moves} moves away: this click makes the first (move ${far.first.length}, ${cost} AP), then click again${warn}`,
       };
     }
     // Several thieves can share a van tile: each click selects the next one there.
