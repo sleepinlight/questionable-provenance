@@ -23,7 +23,7 @@ import { allActions, allMechanics, allThieves, fixtureDef, type Mover } from './
 import { check, step } from './step.ts';
 import { AP_PER_TURN, CAN_WIN_SEARCH_LIMIT } from './tuning.ts';
 import type { Fixture, Point, State, ThiefKind } from './types.ts';
-import { allWatches, evidenceAt, inBounds, passable, terrainAt, tileIndex } from './world.ts';
+import { allWatches, evidenceAt, inBounds, inVan, passable, tileIndex } from './world.ts';
 
 /** One obstacle on the plan and the thieves with a clean answer to it. */
 export interface PlanAnswer {
@@ -102,7 +102,7 @@ export function canWin(museum: Museum, crew: readonly ThiefKind[]): boolean {
     const s = queue.shift()!;
     const reach = new Map(s.crew.map((t) => [t.kind, reachable(s, t.kind)]));
     const holder = s.target.holder;
-    if (holder && [...reach.get(holder)!].some((i) => s.map.terrain[i] === 'van')) return true;
+    if (holder && [...reach.get(holder)!].some((i) => inVan(s, pointOf(s, i)))) return true;
     // Time passing is a move too: a fixture on a cycle opens later (time the cycle, section 5).
     const ended = step(s, { kind: 'end' }).state;
     if (ended.status === 'playing' && !seen.has(key(ended))) {
@@ -185,7 +185,7 @@ function placed(state: State, reach: Map<ThiefKind, Set<number>>, kind: ThiefKin
     if (t.kind === kind) return { ...t, pos: p, ap: AP_PER_TURN };
     const near = DIRS.map((d) => add(p, d)).find((q) => {
       const j = tileIndex(state.map, q);
-      return reach.get(t.kind)!.has(j) && (!taken.has(j) || terrainAt(state.map, q) === 'van');
+      return reach.get(t.kind)!.has(j) && (!taken.has(j) || inVan(state, q));
     });
     const pos = near ?? t.pos;
     taken.add(tileIndex(state.map, pos));
