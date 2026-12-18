@@ -264,8 +264,10 @@ function lineClear(sight: SightMap, a: Point, b: Point): boolean {
  * strictly between from and to, and no fixture giving cover from `from`,
  * asked of fixtures on `to` and on the last tile before it along the line
  * (so a fixture can hide whoever is behind it). Guards and cameras look
- * along the line from themselves; the crew's sight is symmetric (both), so a
- * thief at a sees b exactly when a thief at b would see a.
+ * along the line from themselves. The crew's walls and doors are symmetric
+ * (both): a thief at a sees past them to b exactly when a thief at b would
+ * see a. Cover is not: it is always asked from `from`, so a far thief does
+ * not see a teammate behind a bench while the teammate still sees them.
  */
 export function sightLine(state: State, sight: SightMap, from: Point, to: Point, both = false): boolean {
   if (!lineClear(sight, from, to) && !(both && lineClear(sight, to, from))) return false;
