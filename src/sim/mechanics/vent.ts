@@ -9,7 +9,7 @@
 import { parsePoint, same } from '../grid.ts';
 import { fixture, register } from '../registry.ts';
 import type { Point, State } from '../types.ts';
-import { fixtureOf } from '../world.ts';
+import { fixtureOf, terrainAt } from '../world.ts';
 
 declare module '../types.ts' {
   interface FixtureKinds {
@@ -36,7 +36,7 @@ register({
       if (tiles.length < 2) throw new Error('a vent duct joins at least two openings');
       const duct = `vent-${tiles[0]!.x}-${tiles[0]!.y}`;
       for (const pos of tiles) {
-        if (draft.map.terrain[pos.y * draft.map.width + pos.x] !== 'floor') throw new Error(`vent ${pos.x},${pos.y} is not on the floor`);
+        if (terrainAt(draft.map, pos) !== 'floor') throw new Error(`vent ${pos.x},${pos.y} is not on the floor`);
         if (draft.fixtures.some((f) => same(f.pos, pos))) throw new Error(`vent ${pos.x},${pos.y} is on another fixture`);
         draft.fixtures.push({ id: `vent-${pos.x}-${pos.y}`, kind: 'vent', pos, duct });
       }

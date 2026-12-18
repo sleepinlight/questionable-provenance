@@ -6,10 +6,10 @@
 // Museum header line: skylight <climb point x,y> <tile below x,y>
 // The climb point is on the grounds; the tile below is floor inside.
 
-import { parsePoint } from '../grid.ts';
+import { parsePoint, same } from '../grid.ts';
 import { fixture, register } from '../registry.ts';
 import type { Point, State } from '../types.ts';
-import { fixtureOf } from '../world.ts';
+import { fixtureOf, terrainAt } from '../world.ts';
 
 declare module '../types.ts' {
   interface FixtureKinds {
@@ -38,11 +38,10 @@ register({
     skylight(args, draft) {
       const [up, down, ...more] = args.split(/\s+/).filter((s) => s !== '').map(parsePoint);
       if (!up || !down || more.length > 0) throw new Error('skylight needs a climb point and the tile below');
-      const terrain = (p: Point) => draft.map.terrain[p.y * draft.map.width + p.x];
-      if (terrain(up) !== 'ground') throw new Error(`climb point ${up.x},${up.y} is not on the grounds`);
-      if (terrain(down) !== 'floor') throw new Error(`skylight ${down.x},${down.y} is not over the floor`);
+      if (terrainAt(draft.map, up) !== 'ground') throw new Error(`climb point ${up.x},${up.y} is not on the grounds`);
+      if (terrainAt(draft.map, down) !== 'floor') throw new Error(`skylight ${down.x},${down.y} is not over the floor`);
       for (const p of [up, down]) {
-        if (draft.fixtures.some((f) => f.pos.x === p.x && f.pos.y === p.y)) throw new Error(`skylight: ${p.x},${p.y} is on another fixture`);
+        if (draft.fixtures.some((f) => same(f.pos, p))) throw new Error(`skylight: ${p.x},${p.y} is on another fixture`);
       }
       draft.fixtures.push({ id: `climb-${up.x}-${up.y}`, kind: 'climb', pos: up, to: { ...down } });
       draft.fixtures.push({ id: `skylight-${down.x}-${down.y}`, kind: 'skylight', pos: down, from: { ...up } });

@@ -16,6 +16,7 @@
 import { parsePoint, same } from '../grid.ts';
 import { fixture, register, thiefDef, type FixtureOf, type Mover } from '../registry.ts';
 import type { State } from '../types.ts';
+import { terrainAt } from '../world.ts';
 
 declare module '../types.ts' {
   interface FixtureKinds {
@@ -77,15 +78,16 @@ register({
       const line = `laser-${tiles[0]!.x}-${tiles[0]!.y}`;
       const axis = tiles.every((p) => p.y === tiles[0]!.y) ? 'x' : 'y';
       for (const pos of tiles) {
-        if (draft.map.terrain[pos.y * draft.map.width + pos.x] !== 'floor') throw new Error(`laser ${pos.x},${pos.y} is not on the floor`);
+        if (terrainAt(draft.map, pos) !== 'floor') throw new Error(`laser ${pos.x},${pos.y} is not on the floor`);
         if (draft.fixtures.some((f) => same(f.pos, pos))) throw new Error(`laser ${pos.x},${pos.y} is on another fixture`);
         const lit = start === 'lit';
         draft.fixtures.push({ id: `laser-${pos.x}-${pos.y}`, kind: 'laser', pos, line, axis, ...cycle, lit, left: lit ? cycle.on : cycle.off, cut: false });
       }
     },
   },
-  // Lasers toggle with the rest of security (3.2). Hook order is by id, so
-  // after the guards have walked.
+  // Lasers toggle with the rest of security (3.2). Hooks run in mechanic id
+  // order, so 'laser' after 'guard': beams change after the guards have
+  // walked. Renaming either id changes that.
   securityPhase(ctx) {
     const toggled = new Map<string, boolean>();
     for (const f of ctx.state.fixtures) {
