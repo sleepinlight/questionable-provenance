@@ -97,3 +97,29 @@ test('thieves sharing a van tile stand apart, and clicks there take turns select
   await expect(page.locator('.crew-button[data-thief="muscle"]')).toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: 'screenshots/heist-shared-van.png' });
 });
+
+test('a click on a van tile a teammate holds moves the selected thief there', async ({ page }) => {
+  // The Safecracker steps one tile east off the van, then is sent back onto the Muscle's tile.
+  await page.goto('/?replay=qp1~museum-1~MS~Smove.pE&view=2d');
+  await settled(page);
+  await page.keyboard.press('2');
+  await clickTile(page, START.M!);
+  await settled(page);
+  expect(await page.evaluate(() => window.heist!.replay())).toBe('qp1~museum-1~MS~Smove.pE_Smove.pWW');
+  await expect(page.locator('.crew-button[data-thief="safecracker"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a subdued guard is dragged by right-clicking where the Muscle should end', async ({ page }) => {
+  // Turn 6 of a fun-report route: the Muscle stands at 7,12 with guard g2 subdued at 7,13.
+  const before =
+    'qp1~museum-1~MS~Mmove.pEEE_Mmove.pESS_Smove.pEEES_end_Mmove.pS_Mforce.a7-5_Smove.pSSSS_Smove.pSSSW_end_Mmove.pSSS_Smove.pWS_end_Mmove.pSSW_Smove.pSEES_Smove.pSS_end_Mmove.pWSS_Ssmash.a8-14_Smove.pSEEN_end_Mmove.pEES_Msubdue.a7-13_Smove.pSWWN_Stake_end';
+  await page.goto(`/?replay=${before}&view=2d`);
+  await settled(page);
+  await page.keyboard.press('1');
+  const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 7, y: 11 }));
+  await page.mouse.move(c.x, c.y);
+  await expect(page.locator('.heist-click')).toContainText('Right-click: drag the guard here');
+  await page.mouse.click(c.x, c.y, { button: 'right' });
+  await settled(page);
+  expect(await page.evaluate(() => window.heist!.replay())).toBe(`${before}_Mdrag.a7-13.pN`);
+});

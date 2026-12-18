@@ -6,6 +6,7 @@
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
 import { thiefDef, type Dir, type Fixture, type PlayerView, type Point, type SimEvent } from '../sim/index.ts';
 import { crowdOffsets, ink, MOTION, PALETTE, thiefColour, walkMs, walkProgress } from '../ui/palette.ts';
+import { lookOf } from './fixtures/index.ts';
 
 const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
 /** Milliseconds for a guard turning in place. Walks follow MOTION in src/ui/palette.ts. */
@@ -353,9 +354,8 @@ function schedule(events: readonly SimEvent[], poses: Map<string, Pose>): { twee
   for (const e of events) {
     switch (e.type) {
       case 'moved':
-      case 'guardMoved':
-      case 'dragged': {
-        const actor = e.type === 'guardMoved' ? `g:${e.guard}` : e.type === 'dragged' ? `g:${e.guard}` : `t:${e.thief}`;
+      case 'guardMoved': {
+        const actor = e.type === 'guardMoved' ? `g:${e.guard}` : `t:${e.thief}`;
         if (!poses.has(actor)) break;
         const start = laneStart(actor);
         tweens.push({ kind: 'walk', actor, start, path: e.path, from: e.from, facing: e.type === 'guardMoved' });
@@ -382,23 +382,32 @@ function schedule(events: readonly SimEvent[], poses: Map<string, Pose>): { twee
         floor = start + FLASH_MS;
         break;
       }
-      case 'doorPicked':
-      case 'doorForced':
-      case 'caseOpened':
-      case 'caseSmashed':
-      case 'subdued':
-      case 'targetTaken': {
-        const start = barrier();
-        const loud = e.type === 'doorForced' || e.type === 'caseSmashed';
-        tweens.push({ kind: 'flash', start, at: e.at, colour: loud ? PALETTE.note : `rgb(${PALETTE.ink})` });
-        floor = start + FLASH_MS * 0.5;
+      case 'knocked':
+        // The noise ring shows it.
         break;
-      }
       case 'turnEnded':
         floor = barrier();
         break;
-      default:
+      default: {
+        // Mechanics' events, read by their fields rather than their names.
+        const m = e as { thief?: string; guard?: string; at?: Point; from?: Point; path?: Point[] };
+        if (m.guard && m.from && m.path) {
+          // A guard moved by someone else, such as a body dragged by the Muscle: no turning.
+          const actor = `g:${m.guard}`;
+          if (!poses.has(actor)) break;
+          const start = laneStart(actor);
+          tweens.push({ kind: 'walk', actor, start, path: m.path, from: m.from, facing: false });
+          lanes.set(actor, start + walkMs(m.path.length));
+        } else if (m.thief && m.at) {
+          // A thief acted on a tile: a lock picked, a case smashed, the piece taken. Amber if it made a noise there.
+          const at = m.at;
+          const start = barrier();
+          const loud = events.some((n) => n.type === 'noise' && n.at.x === at.x && n.at.y === at.y);
+          tweens.push({ kind: 'flash', start, at, colour: loud ? PALETTE.note : `rgb(${PALETTE.ink})` });
+          floor = start + FLASH_MS * 0.5;
+        }
         break;
+      }
     }
   }
   const ends = tweens.map((t) =>
@@ -593,69 +602,12 @@ function drawHedges(g: CanvasRenderingContext2D, view: PlayerView, ts: number): 
 function drawFixture(g: CanvasRenderingContext2D, f: Fixture, view: PlayerView, ts: number, occupied: boolean): void {
   const px = f.pos.x * ts;
   const py = f.pos.y * ts;
-  if (f.kind === 'door') {
-    // Doors sit in a wall line; draw the leaf along it, across the gap. A
-    // door with wall above and below is in a vertical wall.
-    const { map } = view;
-    const wallAt = (x: number, y: number) => y >= 0 && y < map.height && map.terrain[y * map.width + x] === 'wall';
-    const vertical = wallAt(f.pos.x, f.pos.y - 1) && wallAt(f.pos.x, f.pos.y + 1);
-    g.fillStyle = PALETTE.seen;
-    g.fillRect(px, py, ts, ts);
-    if (occupied) {
-      g.strokeStyle = ink(0.6);
-      g.setLineDash([3, 3]);
-      g.lineWidth = 1;
-      g.strokeRect(px + 2, py + 2, ts - 4, ts - 4);
-      g.setLineDash([]);
-      return;
-    }
-    g.fillStyle = f.forced ? PALETTE.note : ink(0.9);
-    if (vertical) g.fillRect(px + ts * 0.38, py + 2, ts * 0.24, ts - 4);
-    else g.fillRect(px + 2, py + ts * 0.38, ts - 4, ts * 0.24);
-    if (f.locked) {
-      // A padlock: body and shackle.
-      g.fillStyle = PALETTE.sheet;
-      g.fillRect(px + ts * 0.36, py + ts * 0.42, ts * 0.28, ts * 0.2);
-      g.strokeStyle = PALETTE.sheet;
-      g.lineWidth = Math.max(1.5, ts * 0.05);
-      g.beginPath();
-      g.arc(px + ts / 2, py + ts * 0.42, ts * 0.09, Math.PI, 0);
-      g.stroke();
-    }
-    if (f.forced) {
-      // A crack across the leaf.
-      g.strokeStyle = PALETTE.sheet;
-      g.lineWidth = 2;
-      g.beginPath();
-      if (vertical) {
-        g.moveTo(px + ts * 0.34, py + ts * 0.45);
-        g.lineTo(px + ts * 0.66, py + ts * 0.55);
-      } else {
-        g.moveTo(px + ts * 0.45, py + ts * 0.34);
-        g.lineTo(px + ts * 0.55, py + ts * 0.66);
-      }
-      g.stroke();
-    }
+  const look = lookOf(f.kind);
+  if (look) {
+    look.draw(g, f, { px, py, ts, view, occupied });
     return;
   }
-  if (f.kind === 'case') {
-    g.strokeStyle = ink(0.9);
-    g.lineWidth = 2;
-    if (f.open || f.smashed) g.setLineDash([4, 3]);
-    g.strokeRect(px + 3, py + 3, ts - 6, ts - 6);
-    g.setLineDash([]);
-    if (f.smashed) {
-      g.strokeStyle = PALETTE.note;
-      g.beginPath();
-      g.moveTo(px + 4, py + 4);
-      g.lineTo(px + ts - 4, py + ts - 4);
-      g.moveTo(px + ts - 4, py + 4);
-      g.lineTo(px + 4, py + ts - 4);
-      g.stroke();
-    }
-    return;
-  }
-  // A fixture this view does not know yet: a plain marked tile.
+  // A fixture with no look in fixtures/ yet: a plain marked tile.
   g.strokeStyle = ink(0.5);
   g.lineWidth = 1;
   g.strokeRect(px + 4, py + 4, ts - 8, ts - 8);
@@ -917,11 +869,9 @@ function drawOverlay(g: CanvasRenderingContext2D, view: PlayerView, o: BoardOver
 /** Margin notes: what a click on the hovered tile does, and caveats on the forecast. */
 function drawNotes(g: CanvasRenderingContext2D, view: PlayerView, o: BoardOverlay, ts: number): void {
   if (o.nextTurn) {
-    // The forecast runs the security phase without the crew, so a door a
-    // thief holds open is forecast shut: tiles seen through it are missing.
     for (const f of view.fixtures) {
-      if (f.kind !== 'door' || !view.crew.some((t) => t.pos.x === f.pos.x && t.pos.y === f.pos.y)) continue;
-      note(g, ['HELD OPEN: FORECAST', 'TREATS IT AS SHUT'], f.pos, ts);
+      const lines = lookOf(f.kind)?.forecastNote?.(f, view);
+      if (lines) note(g, lines, f.pos, ts);
     }
   }
   const h = o.hover;
