@@ -1,0 +1,35 @@
+name: Browser tests
+
+# The Playwright tests in tests/, called by the pull request checks and by the
+# deploy, which publishes only when they pass. playwright.config.ts builds and
+# serves the game itself. The tests save screenshots but compare none, so the
+# few pixels the 3D view varies between runs cannot fail them.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      # Headless runs need only the headless shell, a smaller download.
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npx playwright test
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-failure
+          path: |
+            screenshots/
+            test-results/
+            playwright-report/
+          retention-days: 7

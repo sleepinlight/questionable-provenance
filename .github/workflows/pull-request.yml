@@ -33,3 +33,7 @@ jobs:
         # Naming bash turns on pipefail, so tee does not hide the exit code.
         shell: bash
         run: node tools/qp.mjs fun | tee -a "$GITHUB_STEP_SUMMARY"
+
+  # Runs beside check, so the browser tests add no wait to the slower fun step.
+  browser:
+    uses: ./.github/workflows/browser-tests.yml
