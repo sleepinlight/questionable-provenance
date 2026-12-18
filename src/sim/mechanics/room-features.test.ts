@@ -1,6 +1,7 @@
 // Room features (#77, SPEC.md 3.1): tall features block movement and sight,
 // low features and rope barriers block movement only, and every mover is
-// blocked by all of them, including kinds of mover added later.
+// blocked by all of them, including kinds of mover added later, except that
+// the Acrobat steps over benches and ropes, never glass or tall features (#8).
 
 import { describe, expect, it } from 'vitest';
 import { newState, parseMuseum } from '../museum.ts';
@@ -57,6 +58,19 @@ describe('room features', () => {
       const s = corridor(ch);
       const movers: Mover[] = [{ type: 'guard', id: 'g1' }, { type: 'thief', kind: 'muscle' }, { type: 'thief', kind: 'safecracker' }, staff];
       for (const m of movers) expect(passable(s, { x: 3, y: 3 }, m), `${ch} ${JSON.stringify(m)}`).toBe(false);
+    }
+  });
+
+  it('lets the Acrobat step over a bench and a rope, and not an island or a tall feature', () => {
+    const over = new Set(['B', ':']);
+    for (const { ch } of LOOKS) {
+      const s = setup([], ['VVV========', '###########', '#.........#', `#..${ch}......#`, '#.........#', '#........T#', '###########'], ['acrobat', 'muscle', 'safecracker']);
+      put(s, 'acrobat', 2, 3);
+      expect(passable(s, { x: 3, y: 3 }, { type: 'thief', kind: 'acrobat' }), ch).toBe(over.has(ch));
+      // Straight across the feature in one move, or refused.
+      expect(check(s, move('acrobat', 'EE')) === null, ch).toBe(over.has(ch));
+      // Everyone else is still blocked.
+      expect(passable(s, { x: 3, y: 3 }, { type: 'thief', kind: 'muscle' }), ch).toBe(false);
     }
   });
 

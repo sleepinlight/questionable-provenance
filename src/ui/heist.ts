@@ -433,7 +433,7 @@ class Heist {
       .flatMap((c) => c.actions.map((action) => ({ action, loud: c.noise !== null, cost: c.cost, skill: c.skill })));
     for (const { action, loud, cost, skill } of offered) {
       // A dry run says where it acts and what on. step() is pure.
-      const { events } = step(state, action);
+      const { state: after, events } = step(state, action);
       if (action.path) {
         const tile = walk(sel.pos, action.path).at(-1) ?? sel.pos;
         const e = entry(tile);
@@ -442,7 +442,9 @@ class Heist {
         continue;
       }
       const tile = action.at ?? events.map((e) => ('at' in e ? e.at : null)).find((p) => p) ?? sel.pos;
-      entry(tile).actions.push({ action, loud, cost, skill, what: actedOn(state, tile, sel.pos, events) });
+      // An action that takes the thief onto the tile, such as climbing or crawling, goes there.
+      const arrives = !same(tile, sel.pos) && after.crew.some((t) => t.kind === sel.kind && same(t.pos, tile));
+      entry(tile).actions.push({ action, loud, cost, skill, what: arrives ? 'there' : actedOn(state, tile, sel.pos, events) });
     }
     const reach = new Set(this.moves().map((o) => `${o.to.x},${o.to.y}`));
     const choices = [...byTile.values()].map(({ tile, actions, walked }) => {
@@ -657,11 +659,13 @@ function lostText(v: PlayerView, events: readonly SimEvent[]): string {
 /** What an action on this tile acts on, for its label: "the piece", "the door", "the guard", or nothing where the thief stands. */
 function actedOn(state: State, tile: Point, own: Point, events: readonly SimEvent[]): string {
   if (events.some((e) => e.type === 'targetTaken')) return 'the piece';
+  // An action at the thief's own tile, such as a knock, is not aimed at what she stands on.
+  if (same(tile, own)) return '';
   // A guard standing (or lying) in a doorway is what is acted on, not the door.
   if (state.guards.some((g) => same(g.pos, tile))) return 'the guard';
   const fixture = state.fixtures.find((f) => same(f.pos, tile));
   if (fixture) return `the ${fixture.kind}`;
-  return same(tile, own) ? '' : 'there';
+  return 'there';
 }
 
 function name(kind: ThiefKind): string {

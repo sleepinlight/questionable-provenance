@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeReplay, encodeReplay, handMadeMuseum, newState, step } from '../sim/index.ts';
+import { decodeReplay, encodeReplay, handMadeMuseum, newState, parseMuseum, step } from '../sim/index.ts';
 import { funMetrics, readHeist } from './fun.ts';
 import { checkStep } from './invariants.ts';
 import { fuzz } from './random.ts';
@@ -77,6 +77,33 @@ describe('fuzz', () => {
     expect(r.outcomes.won + r.outcomes.lost + r.outcomes.capped).toBe(100);
     expect(r.actions.take).toBeGreaterThan(0);
   }, 30_000);
+
+  it('plays the Acrobat clean through vents, a skylight and a cycling laser', () => {
+    // Climb point, vent and beam all close to the van, so random play uses them (#8).
+    const lab = parseMuseum(
+      'acrobat-lab',
+      [
+        'target light Test | Nobody | 2026 | note',
+        'room a Lab',
+        'laser dark 1 1 1,4 2,4 3,4 4,4 5,4',
+        'vent 1,3 5,5',
+        'skylight 3,1 5,3',
+        'guard g1 W 5,3 1,3',
+        '---',
+        'VVV======',
+        ',,,,,,,,,',
+        '#+#####,,',
+        '#aaaaa#,,',
+        '#aaaaa#,,',
+        '#:BTQa#,,',
+        '#######,,',
+      ].join('\n'),
+    );
+    const r = fuzz({ museum: lab, crews: [['acrobat', 'muscle', 'safecracker'], ['acrobat', 'forger', 'muscle']], heists: 300, maxTurns: 60 });
+    expect(r.failures).toEqual([]);
+    expect(r.actions.crawl).toBeGreaterThan(0);
+    expect(r.actions.climb).toBeGreaterThan(0);
+  }, 60_000);
 
   it('catches a step that puts a thief in a wall without spending AP', () => {
     const before = newState(museum, ['muscle', 'safecracker', 'forger'], 'museum-1');
