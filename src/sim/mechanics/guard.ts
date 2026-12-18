@@ -12,7 +12,7 @@ import { register, type Ctx } from '../registry.ts';
 import { sweepGoals } from '../alarm.ts';
 import { GUARD_HUNT_MOVE, GUARD_INVESTIGATE_MOVE, GUARD_PATROL_MOVE, GUARD_SIGHT } from '../tuning.ts';
 import type { Dir, Guard, Point, State } from '../types.ts';
-import { allWatches, passable, pathTo, pathWhere, routeSteps, sees, terrainAt, visibleCone } from '../world.ts';
+import { allWatches, inVan, passable, pathTo, pathWhere, routeSteps, sees, visibleCone } from '../world.ts';
 
 const FACINGS = new Set<string>(['N', 'E', 'S', 'W']);
 
@@ -54,7 +54,7 @@ register({
   },
 
   // An unconscious guard is evidence (3.5). A body in the van is never seen, since nobody sees into the van.
-  evidence: (state) => state.guards.filter((g) => g.subdued && terrainAt(state.map, g.pos) !== 'van').map((g) => ({ ...g.pos })),
+  evidence: (state) => state.guards.filter((g) => g.subdued && !inVan(state, g.pos)).map((g) => ({ ...g.pos })),
 
   onNoise(ctx, noise) {
     const heard: string[] = [];
