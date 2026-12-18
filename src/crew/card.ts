@@ -7,9 +7,8 @@
 // file, and whether an action is possible from legalActions(). Without a
 // state, as on the crew-pick screen, the card shows no blocked actions.
 
-import { actionDef, legalActions, moveRange, type ActionDef, type State, type Thief, type ThiefKind } from '../sim/index.ts';
-import { AP_PER_TURN, MOVE } from '../sim/tuning.ts';
-import { thiefColour } from '../ui/palette.ts';
+import { actionDef, AP_PER_TURN, legalActions, MOVE, moveRange, type ActionDef, type State, type Thief, type ThiefKind } from '../sim/index.ts';
+import { thiefColour } from '../look/index.ts';
 import { icon, WARN, WAVE, type IconName } from './icons.ts';
 import { portrait } from './portrait.ts';
 import { ANYONE, CREW, type CardAction } from './roster.ts';

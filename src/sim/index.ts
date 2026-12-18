@@ -15,3 +15,6 @@ export { allThieves, thiefDef, actionDef, register } from './registry.ts';
 export type { Mechanic, ThiefDef, ActionDef, FixtureDef, Ctx, Mover, Watch, Noise } from './registry.ts';
 export { allWatches, canEnter, passable, sharesTile, pathTo, moveRange, terrainAt, inBounds } from './world.ts';
 export { DIRS, DELTA, add, same, walk } from './grid.ts';
+// Rule numbers the crew card shows for thieves and actions the simulation has
+// not registered yet (src/crew). Registered ones read their ActionDef instead.
+export { ACTION_AP, AP_PER_TURN, DRAG_MOVE, MOVE, NOISE, PICK_AP, SWAP_AP } from './tuning.ts';

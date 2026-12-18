@@ -3,7 +3,7 @@
 // screen (#11) will show them. It is where the crew's look is reviewed, since
 // the heist can only seat the thieves the simulation has built so far.
 
-import { AP_PER_TURN } from '../sim/tuning.ts';
+import { AP_PER_TURN } from '../sim/index.ts';
 import { crewButton, infoCard } from './card.ts';
 import { portrait } from './portrait.ts';
 import { CREW, CREW_ORDER } from './roster.ts';
