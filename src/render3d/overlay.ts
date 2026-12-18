@@ -138,6 +138,19 @@ export interface ViewMarks {
   evidence: readonly Point[];
 }
 
+/** Chevrons along each next-turn walk, each pointing the way that step goes, the first from where the walker stands. */
+function chevrons(walks: readonly { from: Point; path: Point[] }[]): Mark[] {
+  const out: Mark[] = [];
+  for (const w of walks) {
+    w.path.forEach((p, i) => {
+      const prev = i > 0 ? (w.path[i - 1] as Point) : w.from;
+      const dir: Dir = p.x > prev.x ? 'E' : p.x < prev.x ? 'W' : p.y < prev.y ? 'N' : 'S';
+      out.push({ p, turn: TURN[dir] });
+    });
+  }
+  return out;
+}
+
 export class Overlay {
   readonly root = new Group();
   private readonly watched: Layer;
@@ -148,6 +161,7 @@ export class Overlay {
   private readonly path: Layer;
   private readonly pathExposed: Layer;
   private readonly guardPaths: Layer;
+  private readonly staffPaths: Layer;
   private readonly hover: Layer;
   private readonly lastSeen: Layer;
   private readonly heading: Layer;
@@ -171,10 +185,12 @@ export class Overlay {
     this.evidence = new Layer(64, flat(TEX.outline, COLOURS.alarm, 1), 0.017, 0.95);
     this.actions = new Layer(n, flat(TEX.diamond, overlay, 0.9), 0.018, 0.5);
     this.guardPaths = new Layer(n, flat(TEX.chevron, note, 0.7), 0.02, 0.5);
+    // Night staff watch nothing, so their next walk is ink, not the amber of watched tiles.
+    this.staffPaths = new Layer(n, flat(TEX.chevron, wall, 0.6), 0.02, 0.5);
     this.path = new Layer(n, flat(TEX.chevron, overlay, 1), 0.022, 0.7);
     this.pathExposed = new Layer(n, flat(TEX.chevron, note, 1), 0.022, 0.7);
     this.hover = new Layer(1, flat(TEX.hover, overlay, OVERLAY.hover), 0.024, 1);
-    for (const l of [this.nextTurn, this.watched, this.reachSafe, this.reachExposed, this.lastSeen, this.heading, this.evidence, this.actions, this.guardPaths, this.path, this.pathExposed, this.hover]) {
+    for (const l of [this.nextTurn, this.watched, this.reachSafe, this.reachExposed, this.lastSeen, this.heading, this.evidence, this.actions, this.guardPaths, this.staffPaths, this.path, this.pathExposed, this.hover]) {
       this.root.add(l.mesh);
     }
     this.selection = new Mesh(ring, new MeshBasicMaterial({ color: overlay, transparent: true, depthWrite: false, toneMapped: false }));
@@ -208,15 +224,8 @@ export class Overlay {
     (o.path && o.path.exposed > 0 ? this.path : this.pathExposed).set([]);
     this.hover.set(o.hover ? [{ p: o.hover }] : []);
     this.nextTurn.set(o.nextTurn ? o.nextTurn.watched.map((p) => ({ p })) : []);
-    const guardSteps: Mark[] = [];
-    for (const g of o.nextTurn?.guardPaths ?? []) {
-      g.path.forEach((p, i) => {
-        const prev = i > 0 ? (g.path[i - 1] as Point) : null;
-        const dir: Dir = !prev ? 'E' : p.x > prev.x ? 'E' : p.x < prev.x ? 'W' : p.y < prev.y ? 'N' : 'S';
-        guardSteps.push({ p, turn: prev ? TURN[dir] : 0 });
-      });
-    }
-    this.guardPaths.set(guardSteps);
+    this.guardPaths.set(chevrons(o.nextTurn?.guardPaths ?? []));
+    this.staffPaths.set(chevrons(o.nextTurn?.npcPaths ?? []));
   }
 
   /** A ring spreading from a tile: a noise or a footstep. */

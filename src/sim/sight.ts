@@ -74,16 +74,17 @@ export function observe(state: State): void {
 }
 
 /**
- * Footstep ripples after a security phase (3.10): each guard the crew cannot
- * see that moved, within FOOTSTEP_RANGE of a thief, leaves one on the tile
- * where it stopped. `before` is every guard's position before the phase.
+ * Footstep ripples after a security phase (3.10): each guard or night staff
+ * member the crew cannot see that moved, within FOOTSTEP_RANGE of a thief,
+ * leaves one on the tile where it stopped. `before` is every guard's and
+ * npc's position before the phase.
  */
 export function footsteps(state: State, before: Map<string, Point>): Point[] {
   const grid = sightMap(state);
   const out: Point[] = [];
-  for (const g of state.guards) {
+  for (const g of [...state.guards.filter((x) => !x.subdued), ...state.npcs]) {
     const was = before.get(g.id);
-    if (g.subdued || !was || same(was, g.pos) || guardInView(state, grid, g)) continue;
+    if (!was || same(was, g.pos) || guardInView(state, grid, g)) continue;
     if (state.crew.some((t) => dist2(t.pos, g.pos) <= FOOTSTEP_RANGE ** 2)) out.push({ ...g.pos });
   }
   return out;

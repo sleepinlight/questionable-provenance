@@ -9,11 +9,11 @@ import type { Action, Point, SimEvent, State } from '../sim/index.ts';
 export const INVARIANTS: Record<string, string> = {
   legal: 'step() accepts every action legalActions() offers, and check() agrees it is legal.',
   pure: 'step() leaves the state it was given unchanged.',
-  terrain: 'No thief, and no guard who is up, stands on a tile they cannot enter: wall, hedge, locked door, case; for guards, the van.',
-  overlap: 'No two thieves share a tile outside the van; no guard who is up shares a tile with a thief or another guard who is up.',
+  terrain: 'No thief, no guard who is up and no night staff stands on a tile they cannot enter: wall, hedge, locked door, case; for guards and staff, the van.',
+  overlap: 'No two thieves share a tile outside the van; no guard who is up and no night staff shares a tile with a thief, a guard who is up or other staff.',
   ap: 'AP stays between 0 and the per-turn allowance; every action but end spends at least 1 AP, and only from the thief acting.',
   turn: 'end either ends the heist or advances the turn by exactly 1 and refills every AP; no other action changes the turn.',
-  paths: 'Every walk (moved, guardMoved, dragged) goes one tile at a time from where the walker stood.',
+  paths: 'Every walk (moved, guardMoved, npcMoved, dragged) goes one tile at a time from where the walker stood.',
   target: 'The target is in exactly one place: lying on a tile, or held by a thief in the crew (or by the arrested holder of a lost heist).',
   outcome: 'won only with the holder on a van tile and a won event; lost only with a lost event, after the holder or the last thief was arrested or the police arrived; a finished heist offers no actions.',
   detection: `Before the alarm, no guard sees a thief within ${tuning.CLOSE_LOOK} tiles, and no guard or camera sees evidence (checked on every tile walked).`,
@@ -55,6 +55,11 @@ export function checkState(state: State, fullAP: number): Violation[] {
     if (thieves.has(key(g.pos)) || guards.has(key(g.pos))) out.push({ rule: 'overlap', detail: `guard ${g.id} on an occupied ${key(g.pos)}` });
     guards.add(key(g.pos));
   }
+  for (const n of state.npcs) {
+    if (!passable(state, n.pos, { type: 'npc', id: n.id })) out.push({ rule: 'terrain', detail: `staff ${n.id} on ${key(n.pos)}` });
+    if (thieves.has(key(n.pos)) || guards.has(key(n.pos))) out.push({ rule: 'overlap', detail: `staff ${n.id} on an occupied ${key(n.pos)}` });
+    guards.add(key(n.pos));
+  }
   const { at, holder } = state.target;
   if ((at === null) === (holder === null)) out.push({ rule: 'target', detail: `at ${JSON.stringify(at)}, holder ${holder}` });
   const heldByArrested = holder !== null && state.status === 'lost' && state.arrested.includes(holder);
@@ -83,6 +88,7 @@ export function checkState(state: State, fullAP: number): Violation[] {
 function walks(e: SimEvent): { from: Point; path: Point[]; who: string } | null {
   if (e.type === 'moved') return { from: e.from, path: e.path, who: e.thief };
   if (e.type === 'guardMoved') return { from: e.from, path: e.path, who: e.guard };
+  if (e.type === 'npcMoved') return { from: e.from, path: e.path, who: e.npc };
   if (e.type === 'dragged') return { from: e.from, path: e.path, who: `body of ${e.guard}` };
   return null;
 }
