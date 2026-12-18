@@ -7,12 +7,12 @@ import { describe, expect, it } from 'vitest';
 import { newState, parseMuseum } from '../museum.ts';
 import ROOM_FEATURES from '../test-museums/room-features.txt?raw';
 import type { Mover } from '../registry.ts';
-import { check, step } from '../step.ts';
+import { check, forecast, step } from '../step.ts';
 import { end, move, put, run, setup } from '../test-helpers.ts';
 import { renderText } from '../text.ts';
-import type { State } from '../types.ts';
+import type { State, ThiefKind } from '../types.ts';
 import { playerView } from '../view.ts';
-import { allWatches, passable, pathTo } from '../world.ts';
+import { allWatches, passable, pathTo, watcherOf } from '../world.ts';
 
 const LOOKS = [
   { ch: 'I', kind: 'tall', look: 'column' },
@@ -115,6 +115,89 @@ describe('room features', () => {
     expect(playerView(s).fixtures.some((f) => f.kind === 'tall')).toBe(false);
     s = run(s, [move('muscle', 'EEE')]).state;
     expect(playerView(s).fixtures).toContainEqual(expect.objectContaining({ kind: 'tall', look: 'column', pos: { x: 7, y: 3 } }));
+  });
+
+  describe('low cover (3.3)', () => {
+    const CREW = ['muscle', 'safecracker', 'forger'] as const;
+    /** A 13 by 13 open room with `ch` at 7,7; the crew waits in the van, out of every sight line. */
+    const room = (ch: string, header: string[], crew: readonly ThiefKind[] = CREW, camera?: number) => {
+      const rows = ['VVV==========', '#############'];
+      for (let y = 2; y < 15; y++) rows.push(y === 14 ? '#############' : `#${[...Array(11)].map((_, x) => (x + 1 === 7 && y === 7 ? ch : x + 1 === camera && y === 7 ? 'C' : '.')).join('')}#`);
+      rows[13] = '#..........T#';
+      return setup(header, rows, [...crew]);
+    };
+    const STEP = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] } as const;
+
+    it('hides the tile behind a bench or island from a guard 4 tiles away on every side, and not from 3', () => {
+      for (const ch of ['B', 'Q']) {
+        for (const [facing, [dx, dy]] of Object.entries(STEP)) {
+          // The guard looks along `facing` at the feature; the tile behind is one further on.
+          const behind = { x: 7 + dx, y: 7 + dy };
+          const far = room(ch, [`guard g1 ${facing} ${7 - 3 * dx},${7 - 3 * dy}`]);
+          const near = room(ch, [`guard g1 ${facing} ${7 - 2 * dx},${7 - 2 * dy}`]);
+          expect(watched(far, behind.x, behind.y), `${ch} ${facing} at 4`).toBe(false);
+          expect(watched(near, behind.x, behind.y), `${ch} ${facing} at 3`).toBe(true);
+          // The feature's own tile and the tile two behind it stay in view: cover is one tile deep.
+          expect(watched(far, 7, 7), `${ch} ${facing} feature`).toBe(true);
+          expect(watched(near, 7 + 2 * dx, 7 + 2 * dy), `${ch} ${facing} two behind`).toBe(true);
+        }
+      }
+    });
+
+    it('hides the tile behind a bench from a camera beyond 3 tiles, and not from 3', () => {
+      // Cameras see through the same sightLine; a camera at x on row 7 faces east toward the bench at 7,7.
+      const cam = (x: number) => room('B', [`camera ${x},7 E`], CREW, x);
+      expect(watched(cam(3), 8, 7)).toBe(false);
+      expect(watched(cam(5), 8, 7)).toBe(true);
+      expect(watched(cam(3), 9, 7)).toBe(true);
+    });
+
+    it('hides along the line of sight, so a diagonal look is covered too, and the near side is never covered', () => {
+      // From 3,3 the line to 8,8 runs over the bench at 7,7.
+      const s = room('B', ['guard g1 S 3,3']);
+      expect(watched(s, 8, 8)).toBe(false);
+      // 6,7 lies in front of the bench from a guard at 2,7: nothing low stands before it.
+      expect(watched(room('B', ['guard g1 E 2,7']), 6, 7)).toBe(true);
+      // A tall feature hides the tile behind it at any range, even from next door.
+      expect(watched(room('I', ['guard g1 E 6,7']), 8, 7)).toBe(false);
+    });
+
+    it('never hides the Acrobat stepping onto a bench in a far guard’s view, and hides her one step on, behind it', () => {
+      // The guard at 3,7 is 4 tiles from the bench at 7,7: beyond low-cover range.
+      const s = put(room('B', ['guard g1 E 3,7'], ['acrobat', 'muscle', 'safecracker']), 'acrobat', 7, 6);
+      const onBench = step(s, move('acrobat', 'S'));
+      expect(onBench.state.crew.find((t) => t.kind === 'acrobat')!.pos).toEqual({ x: 7, y: 7 });
+      expect(onBench.events).toContainEqual(expect.objectContaining({ type: 'glimpsed', thief: 'acrobat', by: 'g1' }));
+      // The same walk from the far side of the bench, ending behind it, is never seen.
+      const behind = step(put(room('B', ['guard g1 E 3,7'], ['acrobat', 'muscle', 'safecracker']), 'acrobat', 8, 6), move('acrobat', 'S'));
+      expect(behind.state.crew.find((t) => t.kind === 'acrobat')!.pos).toEqual({ x: 8, y: 7 });
+      expect(behind.events.map((e) => e.type)).not.toContain('glimpsed');
+      expect(watcherOf(behind.state, behind.state.crew.find((t) => t.kind === 'acrobat')!)).toBeNull();
+    });
+
+    it('lets a thief step behind a bench unseen at 4 tiles, and glimpses the same step at 3, through the real step', () => {
+      const walk = (gx: number) => step(put(room('B', [`guard g1 E ${gx},7`]), 'safecracker', 8, 6), move('safecracker', 'S'));
+      const hidden = walk(4);
+      expect(hidden.state.crew.find((t) => t.kind === 'safecracker')!.pos).toEqual({ x: 8, y: 7 });
+      expect(hidden.events.map((e) => e.type)).not.toContain('glimpsed');
+      expect(walk(5).events.map((e) => e.type)).toContain('glimpsed');
+    });
+
+    it('hides a guard behind a bench from the crew the same way, and shows the guard at 3 tiles', () => {
+      // The guard faces away from the thief, so only the crew's view is tested.
+      const crewSeesGuard = (tx: number) => playerView(put(room('B', ['guard g1 E 8,7']), 'safecracker', tx, 7)).guards.map((g) => g.id);
+      expect(crewSeesGuard(4)).toEqual([]);
+      expect(crewSeesGuard(5)).toEqual(['g1']);
+    });
+
+    it('agrees with the tint and the next-turn forecast the crew sees', () => {
+      // The crew sees the guard from beside it; the guard's tint skips the covered tile.
+      const s = put(room('B', ['guard g1 E 4,7']), 'safecracker', 4, 9);
+      const tiles = (ps: { x: number; y: number }[]) => ps.map((p) => `${p.x},${p.y}`);
+      expect(tiles(playerView(s).watched)).toContain('7,7');
+      expect(tiles(playerView(s).watched)).not.toContain('8,7');
+      expect(tiles(forecast(s).flatMap((w) => w.tiles))).not.toContain('8,7');
+    });
   });
 
   it('loads the test museum with all six looks', () => {
