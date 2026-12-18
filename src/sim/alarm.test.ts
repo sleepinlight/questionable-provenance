@@ -21,6 +21,7 @@ declare module './types.ts' {
     testcam: { facing: Dir };
     testchime: Record<string, never>;
     testwire: Record<string, never>;
+    testcover: Record<string, never>;
   }
   interface AlarmCauses {
     tripwire: true;
@@ -91,6 +92,31 @@ register({
     const wire = state.fixtures.find((f) => f.kind === 'testwire' && state.crew.some((t) => t.pos.x === f.pos.x && t.pos.y === f.pos.y));
     return wire ? { cause: 'tripwire', by: null, at: { ...wire.pos } } : null;
   },
+});
+
+// Cover, map character P: anyone may stand on it, and nobody sees whoever does.
+register({
+  id: 'zz-test-cover',
+  fixtures: [fixture({ kind: 'testcover', glyphs: { P: () => ({}) }, glyph: () => 'P', covers: () => true })],
+});
+
+describe('cover (one line-of-sight rule for every viewer)', () => {
+  it('a fixture with a covers hook hides whoever stands on it from guards and from the crew', () => {
+    const grid = [...OPEN];
+    grid[4] = '#....P......#';
+    // A thief on the cover tile, 3 tiles in front of a guard: no sighting.
+    const hidden = put(setup(['guard g1 E 2,4'], grid), 'safecracker', 5, 3);
+    const r = step(hidden, move('safecracker', 'S'));
+    expect(r.state.crew[1]!.pos).toEqual(at(5, 4));
+    expect(r.events.map((e) => e.type)).toEqual(['moved']);
+    // Without cover the same step is a glimpse.
+    const open = put(setup(['guard g1 E 2,4'], OPEN), 'safecracker', 5, 3);
+    expect(step(open, move('safecracker', 'S')).events.map((e) => e.type)).toContain('glimpsed');
+    // A guard posted on the cover tile, facing away, is hidden from a thief who would otherwise see it.
+    const crew = put(setup(['guard g1 E 5,4'], grid), 'safecracker', 2, 4);
+    expect(playerView(crew).guards).toEqual([]);
+    expect(playerView(put(setup(['guard g1 E 5,4'], OPEN), 'safecracker', 2, 4)).guards.map((g) => g.id)).toEqual(['g1']);
+  });
 });
 
 describe('alarm triggers (3.6)', () => {

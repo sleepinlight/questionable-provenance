@@ -6,7 +6,7 @@
 import { crewSees, eyes, guardInView } from './sight.ts';
 import { forecast } from './step.ts';
 import type { Alarm, Fixture, Guard, MuseumMap, Point, State, Thief, ThiefKind } from './types.ts';
-import { allWatches, evidenceAt, opaqueGrid, tileIndex } from './world.ts';
+import { allWatches, evidenceAt, sightMap, tileIndex } from './world.ts';
 
 /** A guard as the crew sees it: where it is and what it does, never its route. */
 export type GuardSighting = Pick<Guard, 'id' | 'pos' | 'facing' | 'mode' | 'investigate' | 'subdued' | 'doubted'>;
@@ -41,7 +41,7 @@ export interface PlayerView {
 }
 
 export function playerView(state: State): PlayerView {
-  const grid = opaqueGrid(state);
+  const grid = sightMap(state);
   const from = eyes(state);
   const guards = state.guards
     .filter((g) => guardInView(state, grid, g, from))
@@ -77,7 +77,7 @@ export function playerView(state: State): PlayerView {
 
 /** Ids of the guards and cameras the crew can see now: guards in view, and watchers that are known fixtures. */
 export function visibleWatchers(state: State): Set<string> {
-  const grid = opaqueGrid(state);
+  const grid = sightMap(state);
   const from = eyes(state);
   const out = new Set(state.known);
   for (const g of state.guards) if (!g.subdued && guardInView(state, grid, g, from)) out.add(g.id);
