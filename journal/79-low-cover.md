@@ -1,0 +1,9 @@
+# 79 Low cover behind benches and display islands
+
+- Built: `LOW_COVER_RANGE` (3) in `tuning.ts`, a `covers` hook on the `low` fixture, and one generic edit to `sightLine`: it now asks `covers` of fixtures on the target tile and on the last tile before it along the line. No fixture kind is named in `world.ts`, and `sightings.ts` is untouched.
+- Surprise: the design said "also ask the tile before", but a bench asked about its own tile could not tell an Acrobat standing on it from a thief behind it, because `covers(state, f, from)` did not know the target. I added `to` as a fourth argument (registry.ts, outside this issue's Owns list) and flagged it for Chaya. The bench answers no for its own tile.
+- Range is Chebyshev from viewer to the hidden tile, like the close look, so 3 sees over and 4 does not.
+- Proved it: unit tests for all four sides on both looks, the 3/4 boundary, a diagonal line, a thief on the bench, the real step (no glimpse at 4, glimpse at 3), the crew's view of a guard, and the tint and forecast. Mutating the on-bench rule or the boundary fails the tests. 5,000-heist fuzz on museum 1 and on the room-features hall; fun report with and without cover.
+- No-camping check (scratch): museum 1 has no low features yet; all 14 tiles behind cover in the room-features hall are watched or within 3 tiles of a patrol.
+- Fun report, with and without cover: identical on museum 1 (no low features until #81) and on the room-features hall (its benches sit within 3 tiles of the lobby patrol, so the guard always sees over them). Cover only shows up in the numbers once a museum puts benches far from a patrol.
+- Not done: cameras (#7 has not landed; `covers` does not care who views). The "forecast margin note" in the Owns list was never specified; asked Andy whether he wants one. Museum 1 gets benches in #81, so its fun numbers do not move here.

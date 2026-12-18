@@ -249,17 +249,44 @@ function lineClear(sight: SightMap, a: Point, b: Point): boolean {
   }
 }
 
+/** Tile index of the last tile before b on the Bresenham line from a (lineClear's line), or -1 when b is next to a or is a. */
+function lastBefore(sight: SightMap, a: Point, b: Point): number {
+  const dx = Math.abs(b.x - a.x);
+  const dy = Math.abs(b.y - a.y);
+  const sx = a.x < b.x ? 1 : -1;
+  const sy = a.y < b.y ? 1 : -1;
+  let err = dx - dy;
+  let x = a.x;
+  let y = a.y;
+  let prev = -1;
+  while (x !== b.x || y !== b.y) {
+    const e2 = 2 * err;
+    if (e2 > -dy) {
+      err -= dy;
+      x += sx;
+    }
+    if (e2 < dx) {
+      err += dx;
+      y += sy;
+    }
+    if (x !== b.x || y !== b.y) prev = y * sight.width + x;
+  }
+  return prev;
+}
+
 /**
  * The one line-of-sight rule every viewer uses (3.3, 3.10): nothing opaque
- * strictly between from and to, and no fixture on `to` that gives cover from
- * `from`. Guards and cameras look along the line from themselves; the crew's
- * sight is symmetric (both), so a thief at a sees b exactly when a thief at
- * b would see a.
+ * strictly between from and to, and no fixture giving cover from `from`,
+ * asked of fixtures on `to` and on the last tile before it along the line
+ * (so a fixture can hide whoever is behind it). Guards and cameras look
+ * along the line from themselves; the crew's sight is symmetric (both), so a
+ * thief at a sees b exactly when a thief at b would see a.
  */
 export function sightLine(state: State, sight: SightMap, from: Point, to: Point, both = false): boolean {
   if (!lineClear(sight, from, to) && !(both && lineClear(sight, to, from))) return false;
-  const cover = sight.cover.get(to.y * sight.width + to.x);
-  return !cover?.some((f) => fixtureDef(f.kind).covers!(state, f, from));
+  if (sight.cover.size === 0) return true;
+  const covered = (i: number) => sight.cover.get(i)?.some((f) => fixtureDef(f.kind).covers!(state, f, from, to)) ?? false;
+  return !covered(to.y * sight.width + to.x) && !covered(lastBefore(sight, from, to));
 }
 
 /**
