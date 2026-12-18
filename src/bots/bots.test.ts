@@ -18,6 +18,37 @@ describe('search bot', () => {
     expect(played.status).toBe('won');
     expect(played.turn).toBe(r.state.turn);
   }, 30_000);
+
+  // #154's test museum, but the cleaner walks the whole one-tile corridor to
+  // the case and back, round through the cupboard at 4,3. Nobody can pass it
+  // in the corridor. Starting in the cupboard, a thief can hold it there by
+  // standing in the doorway; starting at the case end, the crew must wait off
+  // its route until it turns into the cupboard (#156).
+  it.each([
+    ['from the cupboard', 'S 4,3 4,6 9,6'],
+    ['from the case end', 'W 9,6 4,6 4,3'],
+  ])('wins when night staff walk the whole of the only corridor, %s', (_, route) => {
+    const corridor = parseMuseum(
+      'corridor',
+      [
+        'target light Test | Nobody | 2026 | note',
+        `staff c1 cleaner ${route}`,
+        '---',
+        '=VVV=========',
+        ',,,,,,,,,,,,,',
+        '#.###########',
+        '#.##.########',
+        '#.##.########',
+        '#.##.########',
+        '#.........T##',
+        '#############',
+      ].join('\n'),
+    );
+    const crew: ThiefKind[] = ['forger', 'muscle', 'safecracker'];
+    const r = searchHeist(newState(corridor, crew, 'corridor'));
+    expect(r.won).toBe(true);
+    expect(replayState(corridor, decodeReplay(encodeReplay({ seed: 'corridor', crew, actions: r.actions }))).status).toBe('won');
+  }, 30_000);
 });
 
 describe('fun metrics', () => {

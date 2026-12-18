@@ -286,21 +286,21 @@ class Heist {
     // A move wins over selecting whoever stands there: thieves share van
     // tiles, and the carrier must be able to walk into an occupied one.
     const sel = this.selectedThief();
+    const cost = sel && this.moveCost(sel.kind);
     const option = button === 'left' && sel && sel.ap >= 1 ? this.moves().find((o) => same(o.to, tile)) : undefined;
     if (sel && option) {
       return {
         kind: 'act',
         action: { kind: 'move', thief: sel.kind, path: option.path },
         text: option.exposed
-          ? `move ${option.path.length}, 1 AP. Crosses ${option.exposed} watched tile${option.exposed > 1 ? 's' : ''}: you will be seen`
-          : `move ${option.path.length}, 1 AP`,
+          ? `move ${option.path.length}, ${cost} AP. Crosses ${option.exposed} watched tile${option.exposed > 1 ? 's' : ''}: you will be seen`
+          : `move ${option.path.length}, ${cost} AP`,
       };
     }
     // A tile two moves away this turn: the click makes the first move toward it, by the outline's own route.
     const far = button === 'left' && sel ? this.reach().find((o) => same(o.to, tile) && o.moves > 1) : undefined;
     const first = sel && far ? { kind: 'move', thief: sel.kind, path: far.first } : null;
     if (sel && far && first && check(state, first) === null) {
-      const cost = actionChoices(state, sel.kind).find((c) => c.kind === 'move')?.cost;
       const warn = far.exposed ? `. The way crosses ${far.exposed} watched tile${far.exposed > 1 ? 's' : ''}: you will be seen` : '';
       return {
         kind: 'act',
@@ -470,6 +470,11 @@ class Heist {
     return this.reachCache.options;
   }
 
+  /** What a move costs this thief now, as the simulation charges it. */
+  private moveCost(thief: ThiefKind): number | undefined {
+    return actionChoices(this.state, thief).find((c) => c.kind === 'move')?.cost;
+  }
+
   private moves() {
     const sel = this.selectedThief();
     return sel && sel.ap >= 1 ? moveOptions(this.state, sel.kind) : [];
@@ -548,6 +553,7 @@ class Heist {
     const forecast = this.forecast && state.status === 'playing' ? nextTurn(state) : null;
     if (!playing) return { selected: this.selected, reachable: [], path: null, actions: [], nextTurn: forecast, hover: null };
     const sel = this.selectedThief();
+    const cost = sel ? this.moveCost(sel.kind) : undefined;
     const options = this.moves();
     const hovered = this.hover && options.find((o) => same(o.to, this.hover!));
     // Two moves away: draw the first move, which is what a click there makes.
@@ -558,10 +564,10 @@ class Heist {
       selected: this.selected,
       reachable: this.reach().map((o) => ({ tile: o.to, moves: o.moves, exposed: o.exposed })),
       path:
-        sel && hovered && !onAction
-          ? { tiles: walk(sel.pos, hovered.path), dirs: hovered.path, exposed: hovered.exposed }
-          : sel && far && !onAction
-            ? { tiles: walk(sel.pos, far.first), dirs: far.first, exposed: far.exposed }
+        sel && hovered && !onAction && cost !== undefined
+          ? { tiles: walk(sel.pos, hovered.path), dirs: hovered.path, exposed: hovered.exposed, cost }
+          : sel && far && !onAction && cost !== undefined
+            ? { tiles: walk(sel.pos, far.first), dirs: far.first, exposed: far.exposed, cost }
             : null,
       actions: this.choices().map((c) => ({
         tile: c.tile,
