@@ -1,0 +1,189 @@
+// The mechanics registry. Each thief and each obstacle is one file in
+// src/sim/mechanics/ that calls register() when it loads; mechanics/index.ts
+// loads every file in that folder, so adding a mechanic edits no core file.
+//
+// A mechanic declares what it adds (a thief, fixtures, actions, museum header
+// keywords) and fills in only the hooks it needs. The core calls hooks in
+// order of mechanic id, so results never depend on load order.
+
+import type { Action, Dir, Fixture, FixtureKind, Point, SimEvent, State, Thief, ThiefKind } from './types.ts';
+import type { MuseumDraft } from './museum.ts';
+
+/** Something that moves on the board: fixtures use this to decide what blocks whom. */
+export type Mover = { type: 'thief'; kind: ThiefKind } | { type: 'guard'; id: string };
+
+/** Tiles one guard, camera or other watcher sees right now. */
+export interface Watch {
+  by: string;
+  tiles: Point[];
+}
+
+export interface Noise {
+  at: Point;
+  radius: number;
+  cause: string;
+}
+
+/**
+ * Handed to hooks that change state. ctx.state is a private copy that hooks
+ * mutate in place; step() returns it as the new state.
+ */
+export interface Ctx {
+  readonly state: State;
+  emit(event: SimEvent): void;
+  /** Make a noise: emits the event and tells every mechanic's onNoise. */
+  noise(noise: Noise): void;
+  /**
+   * Walk a thief or guard along path, one tile at a time. After each tile a
+   * walking guard faces the way it stepped, onStep runs, the heist is won if
+   * the target's holder is on the van, and every thief is checked against
+   * everything watched (3.3). Stops early when the heist ends or the next
+   * tile cannot be entered. Emits moved or guardMoved for the tiles walked,
+   * then any seen, lost or won. Returns the tiles walked.
+   */
+  walk(mover: Mover, path: readonly Dir[], onStep?: (from: Point) => void): Point[];
+  /** Check every thief against everything watched now. Call after anything that changes what is watched without a walk, such as a guard turning. */
+  sweep(): void;
+  /** True once the heist has been won or lost. */
+  over(): boolean;
+  /** Seeded random number in [0, 1). The only randomness the rules may use. */
+  random(): number;
+}
+
+export interface ThiefDef {
+  kind: ThiefKind;
+  /** One capital letter, used in replays (crew "MS") and the text rendering. */
+  letter: string;
+  name: string;
+  move: number;
+  /** Heavy loot: full speed, slow (HEAVY_CARRY_MOVE), or cannot carry. */
+  heavy: 'full' | 'slow' | 'none';
+}
+
+export interface ActionDef {
+  kind: string;
+  /** AP spent. */
+  cost: number;
+  /** Skills cannot be used while carrying loot (3.8). */
+  skill: boolean;
+  /** Thieves who may use it. Absent means every thief. */
+  thieves?: ThiefKind[];
+  /**
+   * Why this action is illegal, or null if it is legal. The core has already
+   * checked the thief exists, may use it, has the AP, and for skills is not
+   * carrying.
+   */
+  check(state: State, action: Action, thief: Thief): string | null;
+  /** Carry out a legal action on ctx.state. AP is already spent. */
+  apply(ctx: Ctx, action: Action, thief: Thief): void;
+  /** Every legal instance for this thief now, for bots and the interface. */
+  options(state: State, thief: Thief): Action[];
+}
+
+export type FixtureOf<K extends FixtureKind> = Extract<Fixture, { kind: K }>;
+
+export interface FixtureDef<K extends FixtureKind = FixtureKind> {
+  kind: K;
+  /**
+   * Map characters this fixture reads from the museum grid. Each returns the
+   * new fixture's own fields; the tile under it is floor.
+   */
+  glyphs: Record<string, (draft: MuseumDraft, pos: Point) => Omit<FixtureOf<K>, 'id' | 'kind' | 'pos'>>;
+  /** Character in the text rendering. */
+  glyph(f: FixtureOf<K>): string;
+  /** True if this fixture stops the mover entering its tile. */
+  blocksMove?(state: State, f: FixtureOf<K>, mover: Mover): boolean;
+  /** True if this fixture blocks sight through its tile. */
+  blocksSight?(state: State, f: FixtureOf<K>): boolean;
+  /** True if the target on this fixture's tile cannot be taken yet. */
+  sealsTarget?(state: State, f: FixtureOf<K>): boolean;
+}
+
+/** Type-check a fixture definition against its own kind, for a mechanic's fixtures list. */
+export function fixture<K extends FixtureKind>(def: FixtureDef<K>): FixtureDef<any> {
+  return def as FixtureDef<any>;
+}
+
+export interface Mechanic {
+  /** Unique id, such as "door" or "safecracker". Hooks run in id order. */
+  id: string;
+  thief?: ThiefDef;
+  /** Each entry is a FixtureDef for its own kind: wrap each in fixture(). */
+  fixtures?: FixtureDef<any>[];
+  actions?: ActionDef[];
+  /** Header keywords in the museum text format, such as "guard". */
+  parse?: Record<string, (args: string, draft: MuseumDraft) => void>;
+  /** Tiles watched right now. */
+  watches?(state: State): Watch[];
+  /** True if watcher `by` ignores this thief, as guards ignore a disguised Grifter. */
+  concealed?(state: State, thief: Thief, by: string): boolean;
+  /** React to a noise. Returns the ids of guards that heard it. */
+  onNoise?(ctx: Ctx, noise: Noise): string[];
+  /** Run this mechanic's part of the security phase. */
+  securityPhase?(ctx: Ctx): void;
+}
+
+const mechanics: Mechanic[] = [];
+
+export function register(m: Mechanic): void {
+  if (mechanics.some((o) => o.id === m.id)) throw new Error(`mechanic ${m.id} registered twice`);
+  const glyphs = new Set(mechanics.flatMap((o) => (o.fixtures ?? []).flatMap((f) => Object.keys(f.glyphs))));
+  for (const f of m.fixtures ?? []) {
+    for (const g of Object.keys(f.glyphs)) {
+      if (glyphs.has(g)) throw new Error(`map character ${g} claimed twice`);
+    }
+  }
+  const kinds = new Set(allActions().map((a) => a.kind));
+  for (const a of m.actions ?? []) {
+    if (kinds.has(a.kind) || a.kind === 'end') throw new Error(`action ${a.kind} registered twice`);
+  }
+  if (m.thief && allThieves().some((t) => t.letter === m.thief?.letter)) {
+    throw new Error(`thief letter ${m.thief.letter} registered twice`);
+  }
+  mechanics.push(m);
+  mechanics.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  thieves = mechanics.flatMap((o) => (o.thief ? [o.thief] : []));
+  actions = mechanics.flatMap((o) => o.actions ?? []);
+  fixtures = new Map(mechanics.flatMap((o) => (o.fixtures ?? []).map((f) => [f.kind as string, f as FixtureDef] as const)));
+}
+
+// Lists rebuilt on each register(), since the hooks above read them constantly.
+let thieves: ThiefDef[] = [];
+let actions: ActionDef[] = [];
+let fixtures = new Map<string, FixtureDef>();
+
+export function allMechanics(): readonly Mechanic[] {
+  return mechanics;
+}
+
+export function allThieves(): readonly ThiefDef[] {
+  return thieves;
+}
+
+export function thiefDef(kind: ThiefKind): ThiefDef {
+  const t = allThieves().find((d) => d.kind === kind);
+  if (!t) throw new Error(`unknown thief ${kind}`);
+  return t;
+}
+
+export function thiefByLetter(letter: string): ThiefDef | undefined {
+  return allThieves().find((d) => d.letter === letter);
+}
+
+export function allActions(): readonly ActionDef[] {
+  return actions;
+}
+
+export function actionDef(kind: string): ActionDef | undefined {
+  return allActions().find((a) => a.kind === kind);
+}
+
+export function fixtureDef(kind: FixtureKind): FixtureDef {
+  const f = fixtures.get(kind);
+  if (!f) throw new Error(`unknown fixture ${kind}`);
+  return f;
+}
+
+export function allFixtureDefs(): FixtureDef[] {
+  return [...fixtures.values()];
+}

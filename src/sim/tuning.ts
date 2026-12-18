@@ -1,2 +1,55 @@
-// Every number in SPEC.md sections 3 and 4 lives here.
-export {};
+// Every number in SPEC.md sections 3 and 4 lives here. Numbers marked "chosen"
+// are not in the spec; issue #2's report lists them.
+
+/** Action points per thief per turn (3.2). */
+export const AP_PER_TURN = 2;
+/** AP for a move or a skill unless stated (3.2). */
+export const ACTION_AP = 1;
+
+/** Move range per thief (section 4). */
+export const MOVE = {
+  muscle: 3,
+  safecracker: 4,
+  forger: 4,
+  hacker: 4,
+  acrobat: 5,
+  grifter: 4,
+} as const;
+
+/** Move range of anyone but the Muscle carrying heavy loot (3.8). */
+export const HEAVY_CARRY_MOVE = 2;
+/** Muscle drags a body at this move (section 4). */
+export const DRAG_MOVE = 2;
+/** Safecracker's lock pick takes the whole turn (section 4). */
+export const PICK_AP = 2;
+/** Forger's swap (section 4). */
+export const SWAP_AP = 2;
+
+/** Guard vision cone: 90 degrees, this many tiles long (3.3). */
+export const GUARD_SIGHT = 5;
+/** Camera cone length (3.3). */
+export const CAMERA_SIGHT = 6;
+/** A guard this close gets a close look (3.3). */
+export const CLOSE_LOOK = 2;
+
+/** Tiles a guard walks per security phase on patrol. Chosen. */
+export const GUARD_PATROL_MOVE = 2;
+/** Tiles a guard walks per security phase toward a noise. Chosen. */
+export const GUARD_INVESTIGATE_MOVE = 2;
+/** Tiles a hunting guard moves per turn (3.6). */
+export const GUARD_HUNT_MOVE = 4;
+
+/** Noise radius in tiles by cause (3.4). */
+export const NOISE = {
+  force: 6,
+  smash: 5,
+  knock: 4,
+} as const;
+
+/** Footsteps are heard from guards within this many tiles of a thief (3.10). */
+export const FOOTSTEP_RANGE = 8;
+
+/** Night clock for a full-size museum, in turns (3.2). Hand-made museums set their own. */
+export const NIGHT_CLOCK = 30;
+/** Police countdown for a full-size museum, in turns (3.6). */
+export const POLICE_COUNTDOWN = 10;

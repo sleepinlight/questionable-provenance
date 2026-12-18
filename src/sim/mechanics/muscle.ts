@@ -1,0 +1,107 @@
+// The Muscle (section 4): subdues an adjacent guard who cannot see them,
+// forces a mechanical door (loud, and evidence), carries heavy loot at full
+// speed, and drags a subdued guard at move 2.
+
+import { add, adjacent, same } from '../grid.ts';
+import { register } from '../registry.ts';
+import { ACTION_AP, DRAG_MOVE, MOVE, NOISE } from '../tuning.ts';
+import type { Guard, Point, State, Thief, ThiefKind } from '../types.ts';
+import { allWatches, canEnter, fixtureOf, guardAt } from '../world.ts';
+import { lockedDoorNextTo, lockedDoorOptions } from './door.ts';
+
+declare module '../types.ts' {
+  interface EventKinds {
+    subdued: { thief: ThiefKind; guard: string; at: Point };
+    /** A body was dragged along these tiles, start excluded. */
+    dragged: { thief: ThiefKind; guard: string; from: Point; path: Point[] };
+  }
+}
+
+function sees(state: State, guard: Guard, thief: Thief): boolean {
+  return allWatches(state).some((w) => w.by === guard.id && w.tiles.some((p) => same(p, thief.pos)));
+}
+
+function downedAt(state: State, at: Point | undefined): Guard | undefined {
+  return at && state.guards.find((g) => g.subdued && same(g.pos, at));
+}
+
+register({
+  id: 'muscle',
+  thief: { kind: 'muscle', letter: 'M', name: 'Muscle', move: MOVE.muscle, heavy: 'full' },
+  actions: [
+    {
+      kind: 'subdue',
+      cost: ACTION_AP,
+      skill: true,
+      thieves: ['muscle'],
+      check(state, action, thief) {
+        const g = action.at && guardAt(state, action.at);
+        if (!g) return 'no guard there';
+        if (!adjacent(g.pos, thief.pos)) return 'not next to the guard';
+        if (sees(state, g, thief)) return 'the guard can see the Muscle';
+        return null;
+      },
+      apply(ctx, action, thief) {
+        const g = guardAt(ctx.state, action.at!)!;
+        g.subdued = true;
+        g.mode = 'patrol';
+        g.investigate = null;
+        ctx.emit({ type: 'subdued', thief: thief.kind, guard: g.id, at: { ...g.pos } });
+      },
+      options: (state, thief) =>
+        state.guards
+          .filter((g) => !g.subdued && adjacent(g.pos, thief.pos))
+          .map((g) => ({ kind: 'subdue', thief: thief.kind, at: { ...g.pos } })),
+    },
+    {
+      kind: 'force',
+      cost: ACTION_AP,
+      skill: true,
+      thieves: ['muscle'],
+      check: (state, action, thief) => lockedDoorNextTo(state, action.at, thief.pos),
+      apply(ctx, action, thief) {
+        const door = fixtureOf(ctx.state, action.at!, 'door')!;
+        door.locked = false;
+        door.forced = true;
+        ctx.emit({ type: 'doorForced', thief: thief.kind, at: { ...door.pos } });
+        ctx.noise({ at: { ...door.pos }, radius: NOISE.force, cause: 'force' });
+      },
+      options: (state, thief) => lockedDoorOptions({ kind: 'force' }, state, thief),
+    },
+    {
+      // Drag the subdued guard at `at` (next to the Muscle) along path; the
+      // body follows into the tile the Muscle just left.
+      kind: 'drag',
+      cost: ACTION_AP,
+      skill: true,
+      thieves: ['muscle'],
+      check(state, action, thief) {
+        const g = downedAt(state, action.at);
+        if (!g) return 'no subdued guard there';
+        if (!adjacent(g.pos, thief.pos)) return 'not next to the body';
+        const path = action.path ?? [];
+        if (path.length === 0) return 'a drag needs a path';
+        if (path.length > DRAG_MOVE) return `the Muscle drags at most ${DRAG_MOVE}`;
+        let p = thief.pos;
+        for (const d of path) {
+          p = add(p, d);
+          if (same(p, g.pos)) return 'cannot walk onto the body being dragged';
+          if (!canEnter(state, p, { type: 'thief', kind: thief.kind })) return `cannot enter ${p.x},${p.y}`;
+        }
+        if (state.crew.some((t) => t !== thief && same(t.pos, p))) return 'a move cannot end on another thief';
+        return null;
+      },
+      apply(ctx, action, thief) {
+        const g = downedAt(ctx.state, action.at)!;
+        const from = { ...g.pos };
+        const body: Point[] = [];
+        ctx.walk({ type: 'thief', kind: thief.kind }, action.path ?? [], (left) => {
+          g.pos = { ...left };
+          body.push({ ...left });
+        });
+        if (body.length > 0) ctx.emit({ type: 'dragged', thief: thief.kind, guard: g.id, from, path: body });
+      },
+      options: () => [],
+    },
+  ],
+});

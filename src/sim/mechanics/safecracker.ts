@@ -1,0 +1,39 @@
+// The Safecracker (section 4): picks a mechanical lock silently over a whole
+// turn, and opens a display case silently.
+
+import { register } from '../registry.ts';
+import { ACTION_AP, MOVE, PICK_AP } from '../tuning.ts';
+import { fixtureOf } from '../world.ts';
+import { closedCaseNextTo, closedCaseOptions } from './display-case.ts';
+import { lockedDoorNextTo, lockedDoorOptions } from './door.ts';
+
+register({
+  id: 'safecracker',
+  thief: { kind: 'safecracker', letter: 'S', name: 'Safecracker', move: MOVE.safecracker, heavy: 'slow' },
+  actions: [
+    {
+      kind: 'pick',
+      cost: PICK_AP,
+      skill: true,
+      thieves: ['safecracker'],
+      check: (state, action, thief) => lockedDoorNextTo(state, action.at, thief.pos),
+      apply(ctx, action, thief) {
+        fixtureOf(ctx.state, action.at!, 'door')!.locked = false;
+        ctx.emit({ type: 'doorPicked', thief: thief.kind, at: { ...action.at! } });
+      },
+      options: (state, thief) => lockedDoorOptions({ kind: 'pick' }, state, thief),
+    },
+    {
+      kind: 'crack',
+      cost: ACTION_AP,
+      skill: true,
+      thieves: ['safecracker'],
+      check: (state, action, thief) => closedCaseNextTo(state, action.at, thief.pos),
+      apply(ctx, action, thief) {
+        fixtureOf(ctx.state, action.at!, 'case')!.open = true;
+        ctx.emit({ type: 'caseOpened', thief: thief.kind, at: { ...action.at! } });
+      },
+      options: (state, thief) => closedCaseOptions('crack', state, thief),
+    },
+  ],
+});
