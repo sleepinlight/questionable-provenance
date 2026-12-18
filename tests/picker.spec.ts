@@ -9,7 +9,7 @@ test('the title link opens the picker; a picked crew starts the heist', async ({
   // Thieves the simulation has not registered cannot be picked.
   const hacker = page.locator('[data-thief="hacker"]');
   await expect(hacker).toHaveAttribute('aria-disabled', 'true');
-  await hacker.click();
+  await hacker.click({ force: true });
   await expect(hacker).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('.pick-go')).toBeDisabled();
 
