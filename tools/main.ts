@@ -18,11 +18,7 @@
 
 import { basename } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { funMetrics, measureMuseum } from '../src/bots/fun.ts';
-import { INVARIANTS } from '../src/bots/invariants.ts';
-import { fuzz } from '../src/bots/random.ts';
-import { replaySteps } from '../src/bots/replay.ts';
-import { searchHeist } from '../src/bots/search.ts';
+import { funMetrics, fuzz, INVARIANTS, measureMuseum, replaySteps, searchHeist } from '../src/bots/index.ts';
 import {
   allThieves,
   decodeReplay,
