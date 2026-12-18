@@ -281,12 +281,13 @@ class Heist {
     const sel = this.selectedThief();
     const option = button === 'left' && sel && sel.ap >= 1 ? this.moves().find((o) => same(o.to, tile)) : undefined;
     if (sel && option) {
+      const cost = actionChoices(state, sel.kind).find((c) => c.kind === 'move')?.cost;
       return {
         kind: 'act',
         action: { kind: 'move', thief: sel.kind, path: option.path },
         text: option.exposed
-          ? `move ${option.path.length}, 1 AP. Crosses ${option.exposed} watched tile${option.exposed > 1 ? 's' : ''}: you will be seen`
-          : `move ${option.path.length}, 1 AP`,
+          ? `move ${option.path.length}, ${cost} AP. Crosses ${option.exposed} watched tile${option.exposed > 1 ? 's' : ''}: you will be seen`
+          : `move ${option.path.length}, ${cost} AP`,
       };
     }
     // A tile two moves away this turn: the click makes the first move toward it, by the outline's own route.
