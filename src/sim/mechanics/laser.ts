@@ -1,7 +1,8 @@
 // Laser lines (section 5): beams across the floor that light and go dark on a
 // fixed cycle, toggling in the security phase (3.2). A thief who is not
 // acrobatic (registry.ts) cannot step into a lit beam, so the answers are the
-// Acrobat, who slips through, the Hacker, who switches a line off (cut), or
+// Acrobat, who slips through, the Hacker, who switches a line off from a
+// terminal it is wired to (cutLine, held as in terminal.ts), or
 // timing the cycle. A beam that lights while such a thief stands in it trips
 // the alarm (3.6). Guards walk through: the system knows its own staff.
 //
@@ -15,12 +16,13 @@
 
 import { parsePoint, same } from '../grid.ts';
 import { fixture, register, thiefDef, type FixtureOf, type Mover } from '../registry.ts';
-import type { State } from '../types.ts';
+import type { Fixture, State } from '../types.ts';
 import { terrainAt } from '../world.ts';
+import { held, hold, lapse, type Held } from './terminal.ts';
 
 declare module '../types.ts' {
   interface FixtureKinds {
-    laser: {
+    laser: Held & {
       /** Id of the line's first tile, shared by every tile of the line. */
       line: string;
       /** The line runs along x (east-west) or y (north-south), for drawing the beam. */
@@ -31,8 +33,6 @@ declare module '../types.ts' {
       lit: boolean;
       /** Turns left in the current phase, counting this one: 1 means it toggles in the next security phase. */
       left: number;
-      /** Switched off at a terminal (the Hacker): dark whatever the cycle says. */
-      cut: boolean;
     };
   }
   interface EventKinds {
@@ -46,9 +46,24 @@ declare module '../types.ts' {
 
 type Laser = FixtureOf<'laser'>;
 
+/** True while the Hacker holds this line switched off at a terminal: dark whatever the cycle says. */
+export function laserCut(f: Laser): boolean {
+  return held(f);
+}
+
 /** True while this laser tile's beam is live: lit on its cycle and not switched off. */
 export function laserLive(f: Laser): boolean {
-  return f.lit && !f.cut;
+  return f.lit && !laserCut(f);
+}
+
+/**
+ * Switch off a whole laser line from a terminal (the Hacker): every tile of
+ * the line is held together, so the beam is off end to end and comes back
+ * end to end when the hold lapses or is released (terminal.ts).
+ */
+export function cutLine(state: State, f: Fixture): void {
+  if (f.kind !== 'laser') return;
+  for (const t of state.fixtures) if (t.kind === 'laser' && t.line === f.line) hold(state, t);
 }
 
 /** True if a lit beam stops this mover entering: only thieves who are not acrobatic, and not one already standing in it. */
@@ -81,17 +96,21 @@ register({
         if (terrainAt(draft.map, pos) !== 'floor') throw new Error(`laser ${pos.x},${pos.y} is not on the floor`);
         if (draft.fixtures.some((f) => same(f.pos, pos))) throw new Error(`laser ${pos.x},${pos.y} is on another fixture`);
         const lit = start === 'lit';
-        draft.fixtures.push({ id: `laser-${pos.x}-${pos.y}`, kind: 'laser', pos, line, axis, ...cycle, lit, left: lit ? cycle.on : cycle.off, cut: false });
+        draft.fixtures.push({ id: `laser-${pos.x}-${pos.y}`, kind: 'laser', pos, line, axis, ...cycle, lit, left: lit ? cycle.on : cycle.off, hacked: 0 });
       }
     },
   },
   // Lasers toggle with the rest of security (3.2). Hooks run in mechanic id
   // order, so 'laser' after 'guard': beams change after the guards have
   // walked. Renaming either id changes that.
+  // A cut nobody paid for this turn lapses here too, so the beam is back by
+  // the end of the phase, before the alarm triggers are asked. The cycle keeps
+  // running while a line is cut, as a looped camera keeps sweeping.
   securityPhase(ctx) {
     const toggled = new Map<string, boolean>();
     for (const f of ctx.state.fixtures) {
       if (f.kind !== 'laser') continue;
+      lapse(ctx.state, f);
       f.left -= 1;
       if (f.left > 0) continue;
       f.lit = !f.lit;

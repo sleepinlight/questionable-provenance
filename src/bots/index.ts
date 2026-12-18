@@ -3,3 +3,4 @@ export { replayState, replaySteps } from './replay.ts';
 export { fuzz, fuzzHeist, makeRandom, type FuzzOptions, type FuzzReport } from './random.ts';
 export { INVARIANTS, checkState, checkStep, stateHash, type Violation } from './invariants.ts';
 export { searchHeist, type SearchOptions, type SearchResult } from './search.ts';
+export { funMetrics, measureMuseum } from './fun.ts';

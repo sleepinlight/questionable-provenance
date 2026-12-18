@@ -6,6 +6,7 @@
 import { Group, Mesh, MeshBasicMaterial } from 'three';
 import { boxMesh, lambert, unitBox } from '../mesh.ts';
 import { COLOURS, FIXTURE } from '../theme.ts';
+import { laserCut, laserLive } from '../../sim/index.ts';
 import { look } from './look.ts';
 
 /** Most pips drawn; a longer phase shows this many. */
@@ -43,10 +44,10 @@ look({
       object: group,
       owners: [],
       update(f) {
-        const live = f.lit && !f.cut;
+        const live = laserLive(f);
         beam.visible = live;
         pips.forEach((p, i) => {
-          p.visible = !f.cut && i < f.left;
+          p.visible = !laserCut(f) && i < f.left;
           p.material = lambert(f.lit ? COLOURS.alarm : COLOURS.wall);
         });
       },
