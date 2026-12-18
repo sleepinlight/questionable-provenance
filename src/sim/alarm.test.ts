@@ -36,10 +36,10 @@ register({
     state.fixtures.flatMap((f) => (f.kind === 'testcam' ? [{ by: f.id, tiles: visibleCone(state, f.pos, f.facing, CAMERA_SIGHT) }] : [])),
 });
 
-// A chime, map character Q, that makes a small noise every security phase: a noise source that is not the crew.
+// A chime, map character J, that makes a small noise every security phase: a noise source that is not the crew.
 register({
   id: 'zz-test-chime',
-  fixtures: [fixture({ kind: 'testchime', glyphs: { Q: () => ({}) }, glyph: () => 'Q', blocksMove: () => true })],
+  fixtures: [fixture({ kind: 'testchime', glyphs: { J: () => ({}) }, glyph: () => 'J', blocksMove: () => true })],
   securityPhase(ctx) {
     for (const f of ctx.state.fixtures) if (f.kind === 'testchime') ctx.noise({ at: { ...f.pos }, radius: 1, cause: 'chime' });
   },
@@ -94,16 +94,16 @@ register({
   },
 });
 
-// Cover, map character P: anyone may stand on it, and nobody sees whoever does.
+// Cover, map character Y: anyone may stand on it, and nobody sees whoever does.
 register({
   id: 'zz-test-cover',
-  fixtures: [fixture({ kind: 'testcover', glyphs: { P: () => ({}) }, glyph: () => 'P', covers: () => true })],
+  fixtures: [fixture({ kind: 'testcover', glyphs: { Y: () => ({}) }, glyph: () => 'Y', covers: () => true })],
 });
 
 describe('cover (one line-of-sight rule for every viewer)', () => {
   it('a fixture with a covers hook hides whoever stands on it from guards and from the crew', () => {
     const grid = [...OPEN];
-    grid[4] = '#....P......#';
+    grid[4] = '#....Y......#';
     // A thief on the cover tile, 3 tiles in front of a guard: no sighting.
     const hidden = put(setup(['guard g1 E 2,4'], grid), 'safecracker', 5, 3);
     const r = step(hidden, move('safecracker', 'S'));
@@ -613,7 +613,7 @@ describe('travel orders (3.2)', () => {
 
   it('stops when a noise is heard', () => {
     // A test chime at 10,1 rings in every security phase.
-    const s = setup([], ['=VVV=============', ',,,,,,,,,,Q,,,,,,', ',,,,,,,,,,,,,,,,T']);
+    const s = setup([], ['=VVV=============', ',,,,,,,,,,J,,,,,,', ',,,,,,,,,,,,,,,,T']);
     const r = travel(s, [{ thief: 'safecracker', to: at(15, 2) }]);
     expect(r.stop).toBe('noise');
     expect(r.actions.at(-1)).toEqual({ kind: 'end' });

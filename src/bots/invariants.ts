@@ -9,7 +9,7 @@ import type { Action, Point, SimEvent, State } from '../sim/index.ts';
 export const INVARIANTS: Record<string, string> = {
   legal: 'step() accepts every action legalActions() offers, and check() agrees it is legal.',
   pure: 'step() leaves the state it was given unchanged.',
-  terrain: 'No thief, no guard who is up and no night staff stands on a tile they cannot enter: wall, hedge, locked door, case; for guards and staff, the van.',
+  terrain: 'No thief, no guard who is up and no night staff stands on a tile they cannot enter: wall, hedge, locked door, case, room feature; for guards and staff, the van.',
   overlap: 'No two thieves share a tile outside the van; no guard who is up and no night staff shares a tile with a thief, a guard who is up or other staff.',
   ap: 'AP stays between 0 and the per-turn allowance; every action but end spends at least 1 AP, and only from the thief acting.',
   turn: 'end either ends the heist or advances the turn by exactly 1 and refills every AP; no other action changes the turn.',

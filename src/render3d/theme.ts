@@ -244,6 +244,35 @@ export const FIXTURE = {
   van: { rail: 0.14, wheel: 0.11 },
 } as const;
 
+/**
+ * Room features (the Room features design), in tiles. Tall ones stand as tall
+ * as the back walls, or drop to a wall stub with this height outlined when
+ * something walkable lies behind them (layout.ts, cutawayHeight). Low ones and
+ * ropes stay under a stub's height at their tile's edges, so they never hide a
+ * neighbour. Each model fits inside the boxes layout.ts gives for it.
+ */
+export const FEATURE = {
+  /** Gap between a feature and its tile's edge on sides where it does not join a neighbour. */
+  inset: 0.14,
+  /** A tall feature at full height, the outline drawn round its stub. */
+  tall: SIZE.wallTall,
+  /** The outline's opacity, and its dashes in tiles of the outlined box. */
+  outline: 0.6,
+  dash: { dashSize: 0.07, gapSize: 0.05 },
+  column: { r: 0.2, base: 0.06, capital: 0.06 },
+  /** A partition's thickness; paintings hang on both faces. */
+  partition: { t: 0.14 },
+  /** The plinth's height under the sculpture. */
+  sculpture: { plinth: 0.42 },
+  /** Benches and display islands: their full height. */
+  low: 0.2,
+  bench: { seat: 0.05, depth: 0.36 },
+  /** A low glass vitrine on a short plinth. */
+  island: { plinth: 0.08 },
+  /** Brass posts at tile centres, velvet rope hung to each joined neighbour. */
+  rope: { post: 0.34, postW: 0.06, at: 0.17, thick: 0.025 },
+} as const;
+
 /** Lights, after the mockup: one warm key light, a cool fill, warm torches, a spotlight on the target. */
 export const LIGHT = {
   hemi: { sky: '#e6ecff', ground: '#1a2c55', intensity: 1.15 },
