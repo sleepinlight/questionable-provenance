@@ -4,7 +4,7 @@
 // the paths in events, and reports pointer input in tiles.
 
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
-import { thiefDef, type Dir, type Fixture, type PlayerView, type Point, type SimEvent } from '../sim/index.ts';
+import { same, thiefDef, type Dir, type Fixture, type PlayerView, type Point, type SimEvent } from '../sim/index.ts';
 import { crowdOffsets, ink, MOTION, PALETTE, PANELS, thiefColour, walkMs, walkProgress } from '../look/index.ts';
 import { lookOf } from './fixtures/index.ts';
 
@@ -306,6 +306,7 @@ class FlatView implements BoardView {
     drawRoomNames(g, view, ts);
     if (!this.playing) {
       for (const p of view.watched) tint(g, p, ts, 'rgba(245,165,36,0.42)');
+      for (const c of view.covered) coverMark(g, c.at, ts);
       drawOverlay(g, view, this.overlay, ts);
     }
     drawTarget(g, view, ts);
@@ -838,12 +839,16 @@ function drawOverlay(g: CanvasRenderingContext2D, view: PlayerView, o: BoardOver
   for (const r of o.reachable) {
     const px = r.tile.x * ts;
     const py = r.tile.y * ts;
-    g.fillStyle = r.exposed ? 'rgba(245,165,36,0.18)' : ink(0.1);
+    // Tiles two moves away are fainter; the hovered one shows its number of moves.
+    const far = r.moves > 1 ? 0.5 : 1;
+    g.fillStyle = r.exposed ? `rgba(245,165,36,${0.18 * far})` : ink(0.1 * far);
     g.fillRect(px + 2, py + 2, ts - 4, ts - 4);
-    g.strokeStyle = r.exposed ? PALETTE.note : ink(0.45);
+    g.strokeStyle = r.exposed ? PALETTE.note : ink(0.45 * far);
     g.lineWidth = 1;
     g.strokeRect(px + 2.5, py + 2.5, ts - 5, ts - 5);
-    if (r.exposed) label(g, '!', px + ts / 2, py + ts / 2, ts * 1.2, PALETTE.note, 'center', 'middle');
+    const hovered = o.hover && same(o.hover, r.tile);
+    const mark = hovered ? String(r.moves) : r.exposed ? '!' : '';
+    if (mark) label(g, mark, px + ts / 2, py + ts / 2, ts * 1.2, r.exposed ? PALETTE.note : ink(0.95), 'center', 'middle');
   }
   for (const a of o.actions) {
     const px = a.tile.x * ts;
@@ -887,11 +892,29 @@ function drawNotes(g: CanvasRenderingContext2D, view: PlayerView, o: BoardOverla
     note(g, action.label.toUpperCase().split('\n'), h, ts);
     return;
   }
+  const lines: string[] = [];
   if (o.path) {
-    const lines = [`MOVE ${o.path.tiles.length} · 1 AP`];
+    lines.push(`MOVE ${o.path.tiles.length} · ${o.path.cost} AP`);
     if (o.path.exposed) lines.push(`SEEN ON ${o.path.exposed} TILE${o.path.exposed > 1 ? 'S' : ''}`);
-    note(g, lines, h, ts);
   }
+  const cover = view.covered.find((c) => c.at.x === h.x && c.at.y === h.y);
+  if (cover) lines.push(cover.note.toUpperCase());
+  if (lines.length > 0) note(g, lines, h, ts);
+}
+
+/** A closed eye on a tile only cover hides from the guards and cameras in view (3.3). */
+function coverMark(g: CanvasRenderingContext2D, at: Point, ts: number): void {
+  const cx = (at.x + 0.5) * ts, cy = (at.y + 0.38) * ts, r = ts * 0.22;
+  g.strokeStyle = ink(0.85);
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.arc(cx, cy, r, Math.PI * 0.2, Math.PI * 0.8);
+  for (const k of [-1, 0, 1]) {
+    const a = Math.PI / 2 + k * 0.42;
+    g.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+    g.lineTo(cx + Math.cos(a) * r * 1.4, cy + Math.sin(a) * r * 1.4);
+  }
+  g.stroke();
 }
 
 function note(g: CanvasRenderingContext2D, lines: string[], at: Point, ts: number): void {

@@ -18,6 +18,7 @@ import {
   fixtureName,
   inVan,
   moveOptions,
+  reachOptions,
   newState,
   nextTurn,
   passable,
@@ -33,10 +34,12 @@ import {
   type Action,
   type Point,
   type SimEvent,
+  type ReachOption,
   type State,
   type ThiefKind,
 } from '../sim/index.ts';
 import { crewButton, infoCard } from '../crew/index.ts';
+import { thiefColour } from '../look/index.ts';
 import { showDebrief } from './debrief.ts';
 import { museumFor } from './seeds.ts';
 import './heist.css';
@@ -139,7 +142,7 @@ function load(params: URLSearchParams): { history: Entry[]; note: string } | { e
 
 class Heist {
   private readonly view: BoardView;
-  private readonly el: Record<'top' | 'crew' | 'info' | 'click' | 'log' | 'banner' | 'forecast' | 'undo' | 'end' | 'message', HTMLElement>;
+  private readonly el: Record<'top' | 'crew' | 'info' | 'click' | 'log' | 'banner' | 'forecast' | 'undo' | 'end' | 'message' | 'cardToggle', HTMLElement>;
   private selected: ThiefKind | null;
   private hover: Point | null = null;
   private forecast = false;
@@ -149,7 +152,12 @@ class Heist {
   private cardAct: string | null = null;
   /** Markup last written to the crew bar and card, so a hover elsewhere does not rebuild them. */
   private drawn = { crew: '', info: '' };
+  /** Saved settings: the card's open or hidden state, and the debrief's scores and collection. */
+  private readonly store = siteStore();
+  /** Whether the info card is shown (C hides it). */
+  private cardOpen = savedCardOpen(this.store);
   private choiceCache: { state: State; thief: ThiefKind; choices: TileChoice[] } | null = null;
+  private reachCache: { state: State; thief: ThiefKind; options: ReachOption[] } | null = null;
 
   constructor(
     private readonly root: HTMLElement,
@@ -166,7 +174,9 @@ class Heist {
     const crew = el('div', 'crew-bar');
     const info = el('section', 'info-card');
     info.setAttribute('aria-label', 'Selected thief');
-    dock.append(crew, info);
+    const cardToggle = el('button', 'heist-card-toggle');
+    cardToggle.type = 'button';
+    dock.append(crew, info, cardToggle);
     const click = el('div', 'heist-click');
     const log = el('ol', 'heist-log');
     const message = el('div', 'heist-message');
@@ -187,7 +197,7 @@ class Heist {
     side.querySelector('.heist-buttons')!.append(forecast, undo, end);
     screen.append(board, top, side, dock, message);
     root.append(screen);
-    this.el = { top, crew, info, click, log, banner, forecast, undo, end, message };
+    this.el = { top, crew, info, click, log, banner, forecast, undo, end, message, cardToggle };
     screen.dataset.busy = 'false';
     message.hidden = true;
 
@@ -199,6 +209,7 @@ class Heist {
     forecast.addEventListener('click', () => this.toggleForecast());
     undo.addEventListener('click', () => this.undo());
     end.addEventListener('click', () => void this.act({ kind: 'end' }));
+    cardToggle.addEventListener('click', () => this.toggleCard());
     crew.addEventListener('click', (e) => {
       const kind = (e.target as Element).closest<HTMLElement>('[data-thief]')?.dataset.thief;
       if (kind && !this.busy) this.select(kind);
@@ -277,14 +288,26 @@ class Heist {
     // A move wins over selecting whoever stands there: thieves share van
     // tiles, and the carrier must be able to walk into an occupied one.
     const sel = this.selectedThief();
+    const cost = sel && this.moveCost(sel.kind);
     const option = button === 'left' && sel && sel.ap >= 1 ? this.moves().find((o) => same(o.to, tile)) : undefined;
     if (sel && option) {
       return {
         kind: 'act',
         action: { kind: 'move', thief: sel.kind, path: option.path },
         text: option.exposed
-          ? `move ${option.path.length}, 1 AP. Crosses ${option.exposed} watched tile${option.exposed > 1 ? 's' : ''}: you will be seen`
-          : `move ${option.path.length}, 1 AP`,
+          ? `move ${option.path.length}, ${cost} AP. Crosses ${option.exposed} watched tile${option.exposed > 1 ? 's' : ''}: you will be seen`
+          : `move ${option.path.length}, ${cost} AP`,
+      };
+    }
+    // A tile two moves away this turn: the click makes the first move toward it, by the outline's own route.
+    const far = button === 'left' && sel ? this.reach().find((o) => same(o.to, tile) && o.moves > 1) : undefined;
+    const first = sel && far ? { kind: 'move', thief: sel.kind, path: far.first } : null;
+    if (sel && far && first && check(state, first) === null) {
+      const warn = far.exposed ? `. The way crosses ${far.exposed} watched tile${far.exposed > 1 ? 's' : ''}: you will be seen` : '';
+      return {
+        kind: 'act',
+        action: first,
+        text: `${far.moves} moves away: this click makes the first (move ${far.first.length}, ${cost} AP), then click again${warn}`,
       };
     }
     // Several thieves can share a van tile: each click selects the next one there.
@@ -328,6 +351,7 @@ class Heist {
       if (t) this.select(t.kind);
     } else if (k === 'n' || k === 'N') this.toggleForecast();
     else if (k === 'z' || k === 'Z') this.undo();
+    else if (k === 'c' || k === 'C') this.toggleCard();
     else if (k === 'Enter' || k === 'e' || k === 'E') void this.act({ kind: 'end' });
     else if (k === 'Escape') {
       this.selected = null;
@@ -340,6 +364,17 @@ class Heist {
     this.selected = kind;
     const t = this.state.crew.find((x) => x.kind === kind);
     if (t) this.view.focus(t.pos);
+    this.refresh();
+  }
+
+  /** Hide or show the info card. The choice is kept for the next heist when storage allows. */
+  private toggleCard(): void {
+    this.cardOpen = !this.cardOpen;
+    try {
+      this.store.setItem(CARD_KEY, this.cardOpen ? 'open' : 'closed');
+    } catch {
+      // Storage can be full or blocked; the card still hides for this heist.
+    }
     this.refresh();
   }
 
@@ -430,6 +465,21 @@ class Heist {
     return this.state.crew.find((t) => t.kind === this.selected) ?? null;
   }
 
+  /** Every tile the selected thief can end on this turn, cached per state and selection. */
+  private reach() {
+    const sel = this.selectedThief();
+    if (!sel) return [];
+    if (this.reachCache?.state !== this.state || this.reachCache.thief !== sel.kind) {
+      this.reachCache = { state: this.state, thief: sel.kind, options: reachOptions(this.state, sel.kind) };
+    }
+    return this.reachCache.options;
+  }
+
+  /** What a move costs this thief now, as the simulation charges it. */
+  private moveCost(thief: ThiefKind): number | undefined {
+    return actionChoices(this.state, thief).find((c) => c.kind === 'move')?.cost;
+  }
+
   private moves() {
     const sel = this.selectedThief();
     return sel && sel.ap >= 1 ? moveOptions(this.state, sel.kind) : [];
@@ -507,17 +557,22 @@ class Heist {
     if (!playing) return { selected: this.selected, reachable: [], path: null, actions: [], nextTurn: forecast, hover: null };
     const sel = this.selectedThief();
     const view = playerView(state);
+    const cost = sel ? this.moveCost(sel.kind) : undefined;
     const options = this.moves();
     const hovered = this.hover && options.find((o) => same(o.to, this.hover!));
+    // Two moves away: draw the first move, which is what a click there makes.
+    const far = !hovered && this.hover ? this.reach().find((o) => same(o.to, this.hover!) && o.moves > 1) : undefined;
     // A left click on a tile action replaces the move, so its path is not drawn.
     const onAction = this.hover && this.choices().some((c) => c.left && same(c.tile, this.hover!));
     return {
       selected: this.selected,
-      reachable: options.map((o) => ({ tile: o.to, exposed: o.exposed })),
+      reachable: this.reach().map((o) => ({ tile: o.to, moves: o.moves, exposed: o.exposed })),
       path:
-        sel && hovered && !onAction
-          ? { tiles: walk(sel.pos, hovered.path), dirs: hovered.path, exposed: hovered.exposed }
-          : null,
+        sel && hovered && !onAction && cost !== undefined
+          ? { tiles: walk(sel.pos, hovered.path), dirs: hovered.path, exposed: hovered.exposed, cost }
+          : sel && far && !onAction && cost !== undefined
+            ? { tiles: walk(sel.pos, far.first), dirs: far.first, exposed: far.exposed, cost }
+            : null,
       actions: this.choices().map((c) => ({
         tile: c.tile,
         label: [tileName(view, c.tile), c.left && `click: ${c.left.label}`, c.right && `right-click: ${c.right.label}`].filter(Boolean).join('\n'),
@@ -532,7 +587,15 @@ class Heist {
     this.view.setOverlay(this.overlay());
     const screen = this.el.top.closest<HTMLElement>('.heist')!;
     screen.dataset.status = state.status;
+    const open = this.cardOpen;
+    screen.dataset.card = open ? 'open' : 'closed';
+    this.el.cardToggle.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} the card (C)`);
+    this.el.cardToggle.replaceChildren(el('span', '', open ? 'Hide' : 'Show card'), el('kbd', '', 'C'));
     screen.dataset.turn = String(state.turn);
+    // The legend's reach swatch wears the selected thief's colour, as the board does.
+    const sel = this.selectedThief();
+    if (sel) screen.style.setProperty('--reach', thiefColour(sel.kind));
+    else screen.style.removeProperty('--reach');
 
     const view = playerView(state);
     screen.dataset.alarm = view.alarm ? 'on' : 'off';
@@ -590,7 +653,7 @@ class Heist {
           replay: this.replay(),
           played: this.history.length > this.loaded,
           view: this.opts.params.get('view'),
-          store: localStorage,
+          store: this.store,
         });
       }
     }
@@ -604,7 +667,7 @@ class Heist {
     if (!this.hover) {
       if (!sel) return 'Select a thief: click one, or press 1 to 3.';
       if (sel.ap < 1) return `${name(sel.kind)} is out of AP. Select another thief or end the turn.`;
-      return `Point at a tile. Boxes show where ${name(sel.kind)} can end a move; amber boxes are watched.`;
+      return `Point at a tile. The outlined floor is where ${name(sel.kind)} can get this turn, and a tile shows the moves it takes; amber is watched.`;
     }
     const left = this.clickAt(this.hover, 'left');
     const right = this.clickAt(this.hover, 'right');
@@ -675,6 +738,29 @@ function describe(e: SimEvent): string | null {
       const what = fields.type.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
       return `${name(fields.thief)}: ${what}${fields.guard ? ` ${fields.guard}` : ''}.`;
     }
+  }
+}
+
+type Store = Pick<Storage, 'getItem' | 'setItem'>;
+
+/** Where the heist screen keeps whether the info card is hidden, across heists. */
+const CARD_KEY = 'questionable-provenance.card.v1';
+
+/** Site storage, or one that keeps nothing when the browser blocks it: then even reading localStorage throws. */
+function siteStore(): Store {
+  try {
+    return localStorage;
+  } catch {
+    return { getItem: () => null, setItem: () => {} };
+  }
+}
+
+/** Whether the card was left open; open when nothing is saved or storage fails. */
+function savedCardOpen(store: Store): boolean {
+  try {
+    return store.getItem(CARD_KEY) !== 'closed';
+  } catch {
+    return true;
   }
 }
 
@@ -749,9 +835,10 @@ function legend(): HTMLElement {
   const rows: [string, string][] = [
     ['watched', 'Watched now. Stepping here is seen.'],
     ['next', 'Watched during next security phase (N).'],
-    ['reach', 'Where the selected thief can end a move.'],
+    ['reach', 'Where the selected thief can get this turn. Point at a tile for 1 or 2 moves.'],
     ['exposed', 'Reachable, but only through watched tiles.'],
     ['action', 'A skill: point at it to read what it does.'],
+    ['cover', 'Hidden behind a bench or island from a far guard or camera. Point at it to read why.'],
   ];
   for (const [kind, text] of rows) box.append(el('dt', `swatch ${kind}`), el('dd', '', text));
   return box;

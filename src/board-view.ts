@@ -61,18 +61,25 @@ export interface BoardOverlay {
   selected: ThiefKind | null;
 
   /**
-   * Tiles the selected thief can end a move on. exposed is how many watched
-   * tiles the safest path there crosses: 0 is safe, more is drawn as a
-   * warning (amber, SPEC.md 3.3).
+   * Tiles the selected thief can end on this turn with the AP left, and how
+   * many moves each takes (1 or 2), shown on the hovered one. exposed is how
+   * many watched tiles the safest way there crosses: 0 is safe, more is drawn
+   * as a warning (amber, SPEC.md 3.3).
    */
-  reachable: { tile: Point; exposed: number }[];
+  reachable: { tile: Point; moves: number; exposed: number }[];
 
   /**
    * The path a click on the hovered tile would walk, start excluded, in order,
    * with the step direction into each tile so arrows can be drawn. Null when
    * the hovered tile is not a move.
    */
-  path: { tiles: Point[]; dirs: Dir[]; exposed: number } | null;
+  path: {
+    tiles: Point[];
+    dirs: Dir[];
+    exposed: number;
+    /** The move's AP cost from the sim. */
+    cost: number;
+  } | null;
 
   /**
    * Tiles where a click would do something other than move, with a short

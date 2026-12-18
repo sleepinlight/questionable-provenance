@@ -32,8 +32,14 @@ jobs:
         with:
           path: dist
 
+  # Runs beside build; a failing browser test stops the deploy (Chaya, Dec 18).
+  browser:
+    uses: ./.github/workflows/browser-tests.yml
+    permissions:
+      contents: read
+
   deploy:
-    needs: build
+    needs: [build, browser]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
