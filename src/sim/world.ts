@@ -225,8 +225,13 @@ export function sightMap(state: State): SightMap {
   return { width: map.width, opaque, cover };
 }
 
-/** True if nothing opaque lies strictly between a and b on grid.ts's Bresenham line from a (between()), without allocating. */
-function lineClear(sight: SightMap, a: Point, b: Point): boolean {
+/**
+ * Visit every tile strictly between a and b on grid.ts's Bresenham line from a
+ * (between()), in order, without allocating. Stops and returns false as soon
+ * as visit does. Sight and cover both walk lines through here, so they always
+ * agree on which tiles a line crosses.
+ */
+function walkLine(a: Point, b: Point, visit: (x: number, y: number) => boolean): boolean {
   const dx = Math.abs(b.x - a.x);
   const dy = Math.abs(b.y - a.y);
   const sx = a.x < b.x ? 1 : -1;
@@ -245,33 +250,13 @@ function lineClear(sight: SightMap, a: Point, b: Point): boolean {
       y += sy;
     }
     if (x === b.x && y === b.y) return true;
-    if (sight.opaque[y * sight.width + x] !== 0) return false;
+    if (!visit(x, y)) return false;
   }
 }
 
-/** Tile index of the last tile before b on the Bresenham line from a (lineClear's line), or -1 when b is next to a or is a. */
-function lastBefore(sight: SightMap, a: Point, b: Point): number {
-  const dx = Math.abs(b.x - a.x);
-  const dy = Math.abs(b.y - a.y);
-  const sx = a.x < b.x ? 1 : -1;
-  const sy = a.y < b.y ? 1 : -1;
-  let err = dx - dy;
-  let x = a.x;
-  let y = a.y;
-  let prev = -1;
-  while (x !== b.x || y !== b.y) {
-    const e2 = 2 * err;
-    if (e2 > -dy) {
-      err -= dy;
-      x += sx;
-    }
-    if (e2 < dx) {
-      err += dx;
-      y += sy;
-    }
-    if (x !== b.x || y !== b.y) prev = y * sight.width + x;
-  }
-  return prev;
+/** True if nothing opaque lies strictly between a and b on the line from a. */
+function lineClear(sight: SightMap, a: Point, b: Point): boolean {
+  return walkLine(a, b, (x, y) => sight.opaque[y * sight.width + x] === 0);
 }
 
 /**
@@ -286,7 +271,10 @@ export function sightLine(state: State, sight: SightMap, from: Point, to: Point,
   if (!lineClear(sight, from, to) && !(both && lineClear(sight, to, from))) return false;
   if (sight.cover.size === 0) return true;
   const covered = (i: number) => sight.cover.get(i)?.some((f) => fixtureDef(f.kind).covers!(state, f, from, to)) ?? false;
-  return !covered(to.y * sight.width + to.x) && !covered(lastBefore(sight, from, to));
+  // The last tile before `to` on the same line from `from`, or -1 when `to` is next to `from`.
+  let before = -1;
+  walkLine(from, to, (x, y) => ((before = y * sight.width + x), true));
+  return !covered(to.y * sight.width + to.x) && !covered(before);
 }
 
 /**
