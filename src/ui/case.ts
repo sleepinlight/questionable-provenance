@@ -6,13 +6,13 @@
 //
 // Every decision is the simulation's: which thieves can be picked and how
 // many (the registry, crewSize), what the plan shows (playerView), who
-// answers what (planAnswers) and whether a crew can win (canWin). This
-// screen only lays them out. The van choice comes with #10's multi-van format.
+// answers what (planAnswers) and which crews can win (winningCrews, run in
+// the crews worker so picking never freezes, #113). This screen only lays
+// them out. The van choice comes with #10's multi-van format.
 
 import type { BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
 import {
   allThieves,
-  canWin,
   crewSize,
   newState,
   planAnswers,
@@ -28,6 +28,7 @@ import {
 import { thiefColour } from '../look/index.ts';
 import { baseMove, CREW, CREW_ORDER, moveScale, portrait } from '../crew/index.ts';
 import { artworkCanvas, makeArtwork } from '../art/index.ts';
+import { askWinningCrews, crewKey } from './crews.ts';
 import { dailyNumber, museumFor } from './seeds.ts';
 import './case.css';
 
@@ -58,7 +59,9 @@ class CaseScreen {
   private readonly answers: PlanAnswer[];
   private readonly view: BoardView;
   private readonly el: Record<'top' | 'plan' | 'roster' | 'detail' | 'crew', HTMLElement>;
-  private readonly verdicts = new Map<string, boolean>();
+  /** Crews that can win this museum, from the crews worker; null until it answers, 'unknown' if it could not. */
+  private winners: ThiefKind[][] | 'unknown' | null = null;
+  private readonly stopCrews: () => void;
   private picked: ThiefKind[] = [];
   /** The thief the pointer is on: the plan shows only their answers. */
   private focus: ThiefKind | null = null;
@@ -101,10 +104,17 @@ class CaseScreen {
     root.addEventListener('click', (e) => this.click(e));
     root.addEventListener('pointerover', (e) => this.point(e));
     root.addEventListener('pointerleave', () => this.point(null));
+    // Which crews can win takes a second or more to work out, so a worker does it while the player picks.
+    this.stopCrews = askWinningCrews(seed, (answer) => {
+      // Without an answer every crew may start, as when canWin gives up at its search limit.
+      this.winners = answer?.winners ?? 'unknown';
+      this.render();
+    });
     this.render();
   }
 
   destroy(): void {
+    this.stopCrews();
     this.view.destroy();
     this.root.replaceChildren();
   }
@@ -163,30 +173,20 @@ class CaseScreen {
 
   // ---- rules, read from the simulation -----------------------------------------
 
-  /** Whether the picked crew can win: null until every seat is filled. */
-  private verdict(): boolean | null {
+  /** Whether the picked crew can win: null until every seat is filled, 'checking' until the crews worker answers. */
+  private verdict(): boolean | null | 'checking' {
     if (this.picked.length < this.seats) return null;
-    return this.canWin(this.picked);
-  }
-
-  private canWin(crew: readonly ThiefKind[]): boolean {
-    const key = [...crew].sort().join('+');
-    if (!this.verdicts.has(key)) this.verdicts.set(key, canWin(this.museum, crew));
-    return this.verdicts.get(key)!;
+    if (!this.winners) return 'checking';
+    if (this.winners === 'unknown') return true;
+    const key = crewKey(this.picked);
+    return this.winners.some((c) => crewKey(c) === key);
   }
 
   /** The winning crew closest to the pick: swap out as few thieves as possible. */
   private suggest(): ThiefKind[] | null {
-    const kinds = [...this.built.keys()];
-    const crews: ThiefKind[][] = [];
-    const build = (from: number, crew: ThiefKind[]) => {
-      if (crew.length === this.seats) crews.push(crew);
-      else for (let i = from; i < kinds.length; i++) build(i + 1, [...crew, kinds[i]!]);
-    };
-    build(0, []);
     const kept = (crew: ThiefKind[]) => crew.filter((k) => this.picked.includes(k)).length;
-    crews.sort((a, b) => kept(b) - kept(a));
-    return crews.find((c) => this.canWin(c)) ?? null;
+    if (!Array.isArray(this.winners)) return null;
+    return [...this.winners].sort((a, b) => kept(b) - kept(a))[0] ?? null;
   }
 
   // ---- drawing ----------------------------------------------------------------
@@ -211,14 +211,14 @@ class CaseScreen {
         return k ? `<span class="case-slot full">${portrait(k, 'mini')}${CREW[k]?.role ?? thiefDef(k).name}</span>` : `<span class="case-slot">Empty seat</span>`;
       }).join('') +
       `<button type="button" class="case-go"${v === true ? '' : ' disabled'}>${
-        v === null ? `Pick ${this.seats - this.picked.length} more` : v ? 'Start the heist' : 'This crew cannot win here'
+        v === null ? `Pick ${this.seats - this.picked.length} more` : v === 'checking' ? 'Checking the crew…' : v ? 'Start the heist' : 'This crew cannot win here'
       }</button>`;
     this.el.detail.innerHTML = this.detail(v);
     this.draw();
   }
 
   /** The note above the seats: what the crew covers, or why it cannot start and who could. */
-  private detail(v: boolean | null): string {
+  private detail(v: boolean | null | 'checking'): string {
     if (v === false) {
       const s = this.suggestion;
       return (
