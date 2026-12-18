@@ -136,7 +136,8 @@ export function measureMuseum(museum: Museum, crews: ThiefKind[][], options: Fun
   const fastest = new Map<ThiefKind[], number>();
   let searches = 0;
 
-  const search = (crew: ThiefKind[], board: Museum, exclude: string[], maxTurns: number): Win | null => {
+  /** Search with `crew` seated in this order; results count for `key`, the crew as listed. */
+  const search = (crew: ThiefKind[], board: Museum, exclude: string[], maxTurns: number, key = crew): Win | null => {
     searches += 1;
     const r = searchHeist(newState(board, crew, id), { exclude, maxTurns });
     if (!r.won) return null;
@@ -150,16 +151,31 @@ export function measureMuseum(museum: Museum, crews: ThiefKind[][], options: Fun
     const win = { crew, actions: r.actions, replay: encodeReplay({ seed: id, crew, actions: r.actions }), reading };
     const have = routes.get(reading.route);
     if (!have || have.reading.turns > reading.turns) routes.set(reading.route, win);
-    fastest.set(crew, Math.min(fastest.get(crew) ?? Infinity, reading.turns));
+    fastest.set(key, Math.min(fastest.get(key) ?? Infinity, reading.turns));
     return win;
   };
 
   const noGuards = new Map<ThiefKind[], number | null>();
+  // Crew order decides who starts on which van tile, and seating is the
+  // player's choice. Try the listed seating first and the others only when it
+  // finds no win, so a crew wins if any seating does (Chaya, #99).
+  const noGuardsBoard = { ...museum, guards: [] };
   const first = crews.map((crew) => {
-    const r = searchHeist(newState({ ...museum, guards: [] }, crew, id));
-    searches += 1;
-    noGuards.set(crew, r.won ? r.state.turn : null);
-    return { crew, win: search(crew, museum, [], SEARCH_TURNS) };
+    let unguarded: number | null = null;
+    for (const seat of seatings(crew)) {
+      searches += 1;
+      const r = searchHeist(newState(noGuardsBoard, seat, id));
+      if (r.won) {
+        unguarded = r.state.turn;
+        break;
+      }
+    }
+    noGuards.set(crew, unguarded);
+    for (const seat of seatings(crew)) {
+      const win = search(seat, museum, [], SEARCH_TURNS, crew);
+      if (win) return { crew, seat, win };
+    }
+    return { crew, seat: crew, win: null };
   });
 
   const best = Math.min(...fastest.values());
@@ -167,7 +183,7 @@ export function measureMuseum(museum: Museum, crews: ThiefKind[][], options: Fun
     // More routes: each way in alone, then the same search with each skill a win used forbidden.
     const doors = exits(museum.map);
     const boards = [museum, ...(doors.length > 1 ? doors.map((d) => onlyEntrance(museum, d)) : [])];
-    type Job = { crew: ThiefKind[]; board: number; exclude: string[] };
+    type Job = { crew: ThiefKind[]; seat: ThiefKind[]; board: number; exclude: string[] };
     const queue: Job[] = [];
     const seen = new Set<string>();
     const push = (job: Job) => {
@@ -178,14 +194,14 @@ export function measureMuseum(museum: Museum, crews: ThiefKind[][], options: Fun
       }
     };
     const skills = (win: Win) => [...new Set(win.actions.map((a) => a.kind))].filter((k) => !['move', 'end', 'take'].includes(k));
-    for (const { crew, win } of first) {
+    for (const { crew, seat, win } of first) {
       seen.add(`${crew}|0|`); // searched above
       if (!win) continue;
-      for (const k of skills(win)) push({ crew, board: 0, exclude: [k] });
-      for (let b = 1; b < boards.length; b++) push({ crew, board: b, exclude: [] });
+      for (const k of skills(win)) push({ crew, seat, board: 0, exclude: [k] });
+      for (let b = 1; b < boards.length; b++) push({ crew, seat, board: b, exclude: [] });
     }
     for (let job = queue.shift(); job && searches < o.maxSearches; job = queue.shift()) {
-      const win = search(job.crew, boards[job.board]!, job.exclude, best + ROUTE_WINDOW);
+      const win = search(job.seat, boards[job.board]!, job.exclude, best + ROUTE_WINDOW, job.crew);
       if (win) for (const k of skills(win)) push({ ...job, exclude: [...job.exclude, k] });
     }
   }
@@ -326,4 +342,15 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
 
   rows.push(row('Luck', `${m.luck.won} of ${m.luck.heists} random heists won (${pct(m.luck.won, m.luck.heists)})`, 'under 2%', m.luck.won / Math.max(1, m.luck.heists) < 0.02));
   return rows;
+}
+
+/** The crew as listed, then every other order of it. */
+export function seatings(crew: ThiefKind[]): ThiefKind[][] {
+  const out: ThiefKind[][] = [];
+  const place = (left: ThiefKind[], seated: ThiefKind[]) => {
+    if (left.length === 0) return void out.push(seated);
+    left.forEach((k, i) => place([...left.slice(0, i), ...left.slice(i + 1)], [...seated, k]));
+  };
+  place(crew, []);
+  return out;
 }

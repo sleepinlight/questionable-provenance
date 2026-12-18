@@ -2,7 +2,7 @@
 // shows (#11).
 
 import { describe, expect, it } from 'vitest';
-import { canWin, planAnswers, winningCrews } from './crews.ts';
+import { canWin, crewCount, planAnswers, winningCrews } from './crews.ts';
 import { allThieves, fixture, register } from './registry.ts';
 import { newState, parseMuseum } from './museum.ts';
 import { handMadeMuseum } from './museums/index.ts';
@@ -100,6 +100,7 @@ describe('canWin', () => {
     // Even the Forger with two stand-ins who have no skills.
     const n = allThieves().length;
     expect(winningCrews(m)).toHaveLength((n * (n - 1) * (n - 2)) / 6);
+    expect(crewCount(m)).toBe((n * (n - 1) * (n - 2)) / 6);
   }, MUSEUM_1_MS);
 });
 

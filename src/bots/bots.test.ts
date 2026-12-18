@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeReplay, encodeReplay, handMadeMuseum, newState, parseMuseum, step } from '../sim/index.ts';
-import { funMetrics, readHeist } from './fun.ts';
+import { funMetrics, readHeist, seatings } from './fun.ts';
 import { checkStep } from './invariants.ts';
 import { fuzz } from './random.ts';
 import { replayState } from './replay.ts';
@@ -67,6 +67,16 @@ describe('fun metrics', () => {
     expect(length('museum-x', [17, 17, 30]).verdict).toBe('out of range');
     expect(length('museum-x', [26]).verdict).toBe('out of range');
     expect(length('museum-1', [8, 9]).range).toContain('flagged only on tutorial museums');
+  });
+});
+
+describe('fun metrics: seating (#99)', () => {
+  it('tries the crew as listed first, then every other seating exactly once', () => {
+    const orders = seatings(['forger', 'muscle', 'safecracker']);
+    expect(orders[0]).toEqual(['forger', 'muscle', 'safecracker']);
+    expect(orders).toHaveLength(6);
+    expect(new Set(orders.map((o) => o.join())).size).toBe(6);
+    expect(orders.every((o) => [...o].sort().join() === 'forger,muscle,safecracker')).toBe(true);
   });
 });
 
