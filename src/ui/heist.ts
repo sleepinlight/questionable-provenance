@@ -4,7 +4,7 @@
 // actions for step(), and hands the board view only what it should draw.
 //
 // URL: ?replay=<replay> loads a heist and plays its actions; otherwise
-// ?seed=<museum> (default museum-1) and ?crew=<letters> (default MSF) start a
+// ?seed=<museum> and ?crew=<letters> (a full crew, picked on the case-the-joint screen) start a
 // new one. After every action the address bar holds the replay so far, so a
 // reload resumes and any heist can be shared as one link.
 
@@ -15,8 +15,6 @@ import {
   check,
   decodeReplay,
   encodeReplay,
-  handMadeIds,
-  handMadeMuseum,
   moveOptions,
   newState,
   nextTurn,
@@ -36,6 +34,8 @@ import {
   type ThiefKind,
 } from '../sim/index.ts';
 import { crewButton, infoCard } from '../crew/index.ts';
+import { showDebrief } from './debrief.ts';
+import { museumFor } from './seeds.ts';
 import './heist.css';
 
 export interface HeistOptions {
@@ -68,31 +68,35 @@ interface TileChoice {
   right: TileAction | null;
 }
 
-export function startHeist(root: HTMLElement, options: HeistOptions): void {
+/** Starts the heist screen in root; returns a function that takes it down. */
+export function startHeist(root: HTMLElement, options: HeistOptions): () => void {
   const loaded = load(options.params);
   if ('error' in loaded) {
-    // A link that cannot start (an old two-thief replay, a crew too small) still leads back to picking a crew.
-    const box = root.appendChild(el('div', 'heist-error', `This heist cannot start: ${loaded.error.replace(/\.$/, "")}.`));
+    // A link that cannot start (an old two-thief replay, no crew picked) still leads back to picking a crew.
+    const box = root.appendChild(el('div', 'heist-error', `This heist cannot start: ${loaded.error.replace(/\.$/, '')}.`));
     const seed = pickerSeed(options.params);
-    const back = new URLSearchParams({ seed });
-    if (options.params.get('view')) back.set('view', options.params.get('view')!);
-    const link = box.appendChild(el('a', 'heist-error-link', `Pick a crew for ${handMadeMuseum(seed).map.name}`));
-    link.setAttribute('href', `?${back}`);
-    return;
+    const museum = seed === null ? null : museumFor(seed);
+    if (seed !== null && museum) {
+      const back = new URLSearchParams({ seed });
+      if (options.params.get('view')) back.set('view', options.params.get('view')!);
+      const link = box.appendChild(el('a', 'heist-error-link', `Pick a crew for ${museum.map.name}`));
+      link.setAttribute('href', `?${back}`);
+    }
+    return () => root.replaceChildren();
   }
-  new Heist(root, options, loaded.history, loaded.note);
+  const heist = new Heist(root, options, loaded.history, loaded.note);
+  return () => heist.destroy();
 }
 
-/** The museum a failed link meant, if it is one we have, else the first. */
-function pickerSeed(params: URLSearchParams): string {
-  let seed = params.get('seed');
+/** The seed a failed link meant: the replay's, else ?seed, or null when it names none. */
+function pickerSeed(params: URLSearchParams): string | null {
   try {
     const text = params.get('replay');
-    if (text) seed = decodeReplay(text).seed;
+    if (text) return decodeReplay(text).seed;
   } catch {
     // An unreadable replay names no museum.
   }
-  return seed && handMadeIds.includes(seed) ? seed : handMadeIds[0]!;
+  return params.get('seed');
 }
 
 function load(params: URLSearchParams): { history: Entry[]; note: string } | { error: string } {
@@ -100,8 +104,9 @@ function load(params: URLSearchParams): { history: Entry[]; note: string } | { e
     const text = params.get('replay');
     if (text) {
       const replay = decodeReplay(text);
-      if (!handMadeIds.includes(replay.seed)) return { error: `No museum called ${replay.seed} yet.` };
-      const history: Entry[] = [{ state: newState(handMadeMuseum(replay.seed), replay.crew, replay.seed), action: null, events: [] }];
+      const museum = museumFor(replay.seed);
+      if (!museum) return { error: `No museum for the seed ${replay.seed}.` };
+      const history: Entry[] = [{ state: newState(museum, replay.crew, replay.seed), action: null, events: [] }];
       for (const [i, action] of replay.actions.entries()) {
         const state = history[history.length - 1]!.state;
         const why = check(state, action);
@@ -111,14 +116,18 @@ function load(params: URLSearchParams): { history: Entry[]; note: string } | { e
       }
       return { history, note: `Replay loaded: ${replay.actions.length} actions.` };
     }
-    const seed = params.get('seed') ?? 'museum-1';
-    if (!handMadeIds.includes(seed)) return { error: `No museum called ${seed} yet. Try ?seed=${handMadeIds[0] ?? 'museum-1'}.` };
-    const crew = [...(params.get('crew') ?? 'MSF')].map((letter) => {
+    // The crew always comes from the case-the-joint screen: no default crew.
+    const seed = params.get('seed') ?? '';
+    const museum = museumFor(seed);
+    if (!museum) return { error: `No museum for the seed "${seed}".` };
+    const letters = params.get('crew');
+    if (!letters) return { error: 'No crew picked. Case the joint first.' };
+    const crew = [...letters].map((letter) => {
       const def = allThieves().find((t) => t.letter === letter.toUpperCase());
       if (!def) throw new Error(`No thief with the letter ${letter}.`);
       return def.kind;
     });
-    return { history: [{ state: newState(handMadeMuseum(seed), crew, seed), action: null, events: [] }], note: '' };
+    return { history: [{ state: newState(museum, crew, seed), action: null, events: [] }], note: '' };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
@@ -139,11 +148,12 @@ class Heist {
   private choiceCache: { state: State; thief: ThiefKind; choices: TileChoice[] } | null = null;
 
   constructor(
-    root: HTMLElement,
+    private readonly root: HTMLElement,
     private readonly opts: HeistOptions,
     private readonly history: Entry[],
     note: string,
   ) {
+    this.loaded = history.length;
     const screen = el('div', 'heist');
     const board = el('div', 'heist-board');
     const top = el('header', 'heist-top');
@@ -199,10 +209,25 @@ class Heist {
     };
     info.addEventListener('click', showAct);
     info.addEventListener('pointerover', showAct);
-    window.addEventListener('keydown', (e) => this.key(e));
+    window.addEventListener('keydown', this.onKey);
     window.heist = { text: () => renderText(this.state), replay: () => this.replay() };
     if (note) this.say(note);
     this.refresh();
+  }
+
+  private readonly onKey = (e: KeyboardEvent): void => this.key(e);
+  /** How many history entries came from the address: a heist that ends within them was replayed, not played. */
+  private readonly loaded: number;
+  /** Takes down the debrief once the heist ends. */
+  private closeDebrief: (() => void) | null = null;
+
+  /** Take the screen down: the board view, the key listener and the test hook. */
+  destroy(): void {
+    window.removeEventListener('keydown', this.onKey);
+    this.closeDebrief?.();
+    this.view.destroy();
+    delete window.heist;
+    this.root.replaceChildren();
   }
 
   private get state(): State {
@@ -543,6 +568,18 @@ class Heist {
         ),
         again,
       );
+      if (!this.busy && !this.closeDebrief) {
+        const first = this.history[0]!.state;
+        this.closeDebrief = showDebrief(this.root.querySelector<HTMLElement>('.heist')!, {
+          state,
+          crew: first.crew.map((t) => t.kind),
+          story: won ? wonText(view) : lostText(view, this.history[this.history.length - 1]!.events),
+          replay: this.replay(),
+          played: this.history.length > this.loaded,
+          view: this.opts.params.get('view'),
+          store: localStorage,
+        });
+      }
     }
   }
 
@@ -569,7 +606,7 @@ class Heist {
   private replay(): string {
     return encodeReplay({
       seed: this.state.seed,
-      crew: this.state.crew.map((t) => t.kind),
+      crew: this.history[0]!.state.crew.map((t) => t.kind),
       actions: this.history.flatMap((h) => (h.action ? [h.action] : [])),
     });
   }
