@@ -120,9 +120,9 @@ describe('room features', () => {
   describe('low cover (3.3)', () => {
     const CREW = ['muscle', 'safecracker', 'forger'] as const;
     /** A 13 by 13 open room with `ch` at 7,7; the crew waits in the van, out of every sight line. */
-    const room = (ch: string, header: string[], crew: readonly ThiefKind[] = CREW) => {
+    const room = (ch: string, header: string[], crew: readonly ThiefKind[] = CREW, camera?: number) => {
       const rows = ['VVV==========', '#############'];
-      for (let y = 2; y < 15; y++) rows.push(y === 14 ? '#############' : `#${[...Array(11)].map((_, x) => (x + 1 === 7 && y === 7 ? ch : '.')).join('')}#`);
+      for (let y = 2; y < 15; y++) rows.push(y === 14 ? '#############' : `#${[...Array(11)].map((_, x) => (x + 1 === 7 && y === 7 ? ch : x + 1 === camera && y === 7 ? 'C' : '.')).join('')}#`);
       rows[13] = '#..........T#';
       return setup(header, rows, [...crew]);
     };
@@ -142,6 +142,14 @@ describe('room features', () => {
           expect(watched(near, 7 + 2 * dx, 7 + 2 * dy), `${ch} ${facing} two behind`).toBe(true);
         }
       }
+    });
+
+    it('hides the tile behind a bench from a camera beyond 3 tiles, and not from 3', () => {
+      // Cameras see through the same sightLine; a camera at x on row 7 faces east toward the bench at 7,7.
+      const cam = (x: number) => room('B', [`camera ${x},7 E`], CREW, x);
+      expect(watched(cam(3), 8, 7)).toBe(false);
+      expect(watched(cam(5), 8, 7)).toBe(true);
+      expect(watched(cam(3), 9, 7)).toBe(true);
     });
 
     it('hides along the line of sight, so a diagonal look is covered too, and the near side is never covered', () => {
