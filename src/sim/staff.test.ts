@@ -117,6 +117,28 @@ describe('night staff (#51)', () => {
     expect(r.state.footsteps).toEqual([{ x: 3, y: 3 }]);
   });
 
+  it('leave doors as they found them: a closed door is open only while they stand in it, an open one stays open', () => {
+    // Two rooms joined by a door at 6,3; the guard looks east along row 3 through it.
+    const DOOR = ['=VVV=========', '#############', '#.....#.....#', '#.....+.....#', '#.....#.....#', '#..........T#', '#############'];
+    let s = setup(['guard g1 E 2,3', 'staff c1 cleaner E 5,3 8,3'], DOOR);
+    const door = () => s.fixtures.find((f) => f.kind === 'door')!;
+    const guardSees = (x: number) => allWatches(s).some((w) => w.by === 'g1' && w.tiles.some((p) => p.x === x && p.y === 3));
+    expect(guardSees(7)).toBe(false);
+    s = step(s, end).state; // the cleaner steps into the doorway
+    expect(staff(s).pos).toEqual({ x: 6, y: 3 });
+    expect(guardSees(7)).toBe(true); // past the door: it stands open while she is in it
+    s = step(s, end).state; // and through it
+    expect(staff(s).pos).toEqual({ x: 7, y: 3 });
+    expect(guardSees(7)).toBe(false);
+    expect(door()).toMatchObject({ open: false });
+    // A door standing open stays open behind them.
+    s = setup(['guard g1 E 2,3', 'staff c1 cleaner E 5,3 8,3'], DOOR);
+    (s.fixtures.find((f) => f.kind === 'door') as { open: boolean }).open = true;
+    s = run(s, [end, end]).state;
+    expect(door()).toMatchObject({ open: true });
+    expect(guardSees(7)).toBe(true);
+  });
+
   it('show as & in the text rendering', () => {
     const s = setup(['staff c1 cleaner E 2,3 6,3'], HALL);
     expect(renderText(s, { rulers: false }).split('\n')[4]).toBe('#.&.........#');

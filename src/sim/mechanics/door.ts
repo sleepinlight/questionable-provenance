@@ -37,10 +37,19 @@ declare module '../types.ts' {
   }
 }
 
-/** True while the door stands open, or a thief or a guard who is up stands in the doorway. */
+/**
+ * True while the door stands open, or a thief, a guard who is up, or night
+ * staff stand in the doorway. Staff leave doors as they found them (Chaya,
+ * #51): a closed door closes again behind them and an open one stays open,
+ * so they never change `open`.
+ */
 export function doorOpen(state: State, at: Point): boolean {
   if (fixtureOf(state, at, 'door')?.open) return true;
-  return state.crew.some((t) => same(t.pos, at)) || state.guards.some((g) => !g.subdued && same(g.pos, at));
+  return (
+    state.crew.some((t) => same(t.pos, at)) ||
+    state.guards.some((g) => !g.subdued && same(g.pos, at)) ||
+    state.npcs.some((n) => same(n.pos, at))
+  );
 }
 
 /** Check shared by picking and forcing: a locked door next to the thief. */
