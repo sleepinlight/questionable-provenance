@@ -586,7 +586,7 @@ class Board3D implements BoardView3D {
     }, at);
   }
 
-  /** Doors stand open exactly while someone is in the doorway. */
+  /** Doors stand open while someone is in the doorway, and for good once flung open. */
   private openDoors(): void {
     if (this.view) this.syncFixtures(this.view);
   }

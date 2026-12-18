@@ -4,7 +4,7 @@
 //   thief       its crew letter (M Muscle, S Safecracker), lowercase while holding the target
 //   guard       ^ > v < by facing, ? while investigating or looking, z when subdued
 //   staff       & night staff and other npcs
-//   fixture     its mechanic's glyph: + door, L locked, F forced, C case, O opened, X smashed
+//   fixture     its mechanic's glyph: + door, G gallery door, / open door, L locked, F forced, C case, O opened, X smashed
 //   watched     * on a tile a guard or camera sees now
 //   terrain     # wall, . floor, , ground, = street, % hedge, V van
 //

@@ -201,10 +201,8 @@ export const DEFAULT_STAFF = STAFF.cleaner as FigureLook;
 export const SIZE = {
   /** A wall face behind a room: the back walls of the paper model. */
   wallTall: 1.05,
-  /** Cutaway stubs: walls facing the camera from outside, and faces next to a walkable tile. */
+  /** Cutaway stubs: walls facing the camera from outside, and faces next to a walkable tile that is not a doorway. */
   wallStub: 0.2,
-  /** The half of a back wall next to a doorway, the most the cutaway rule allows there. */
-  wallCut: 0.55,
   /** Thickness of a wall face. */
   wallFace: 0.12,
   hedge: 0.22,

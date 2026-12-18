@@ -33,7 +33,8 @@ Stretch, only if layer 4 is in good shape, in this order: tonight's complication
 - Tile types: floor, wall, door, vent opening, terminal, display case, laser line, and outside: ground, street, hedge, climb point, van.
 - The map is the whole site: the building, the grounds around it and a strip of street. The crew starts at the van on the street and the van is the only way out.
 - **The van is a safe space**, the start and the end of the heist. Thieves may share van tiles, so the whole crew fits. A thief in the van is never seen and never arrested. The van blocks sight like a wall for guards and cameras, so nobody sees into it or through it. Guards never step onto van tiles and walk round the van. The Muscle can drag a body into the van, where it is hidden: nobody sees into the van, so a body there is never evidence (3.5). The van has no lock or other action.
-- Doors are **mechanical** or **electronic**, and open, closed or locked. Doors close behind whoever passes. Closed doors block vision.
+- Doors are **mechanical** or **electronic**, and open, closed or locked. A closed door closes again behind whoever passes. A door standing open stays open. Closed doors block vision; open doors do not.
+- **Gallery doors** lead between the public rooms: galleries and the lobby. They start the heist closed and are flung open when the alarm starts (3.6). Doors to security rooms, vaults, stores and the outside are not gallery doors and stay as they are.
 - What the player can see is covered in 3.10.
 
 ### 3.2 Turn structure
@@ -71,6 +72,7 @@ A picked lock, a looped camera and a forged swap leave no evidence. A body hidde
 
 ### 3.6 Alarm
 - The alarm is global and does not reset. It starts when a guard or camera raises it (3.3, 3.5) or when the night clock runs out (3.2). Every trigger starts it the same way, so a new trigger is one more entry in the list, and anything that reacts to the alarm reacts to all of them.
+- The guards fling every gallery door open in the first security phase after the alarm starts, whatever started it, and those doors stay open (3.1). The next-turn toggle (3.3) shows what guards will see through them.
 - All guards switch to **hunt**: move 4 tiles per turn toward the last place any guard or camera saw a thief. With no sighting they sweep toward the target room, then the doors to the outside.
 - Hunting guards still hear noise (3.4): they keep hunting but head for it, so a knock can lure them away.
 - A hunting guard that ends a step next to a thief it can see **arrests** that thief, who is removed.

@@ -1,12 +1,13 @@
 // Mechanical doors (3.1, section 5). Closed doors open for anyone who walks
-// into them and close behind whoever passes, so a door is open exactly while
+// into them and close behind whoever passes, so a closed door is open while
 // someone stands in it. Closed doors block sight. Locked doors block everyone,
 // guards included, until the Safecracker picks the lock (safecracker.ts) or
 // the Muscle forces it (muscle.ts). Electronic doors are a separate mechanic.
 // A forced door is evidence (3.5). Any thief next to a closed door can peek
-// through it (3.10).
+// through it (3.10). Gallery doors are flung open in the first security phase
+// after the alarm starts, whatever started it (3.6), and stay open.
 //
-// Map characters: + closed door, L locked door.
+// Map characters: + closed door, G closed gallery door, L locked door.
 
 import { adjacent, same } from '../grid.ts';
 import { fixture, register, type ActionDef } from '../registry.ts';
@@ -20,18 +21,25 @@ declare module '../types.ts' {
       locked: boolean;
       /** Forced open by the Muscle: the lock is broken, which is evidence (3.5). */
       forced: boolean;
+      /** Between galleries: flung open once the alarm is on (3.6). */
+      gallery: boolean;
+      /** Standing open with nobody in it. Stays open. */
+      open: boolean;
     };
   }
   interface EventKinds {
     doorPicked: { thief: ThiefKind; at: Point };
     doorForced: { thief: ThiefKind; at: Point };
+    /** Guards flung a gallery door open because the alarm is on. */
+    doorFlung: { at: Point };
     /** A thief looked through a closed door: the crew sees from the doorway until the turn ends. */
     peeked: { thief: ThiefKind; at: Point };
   }
 }
 
-/** True while a thief or a guard who is up stands in the doorway. */
+/** True while the door stands open, or a thief or a guard who is up stands in the doorway. */
 export function doorOpen(state: State, at: Point): boolean {
+  if (fixtureOf(state, at, 'door')?.open) return true;
   return state.crew.some((t) => same(t.pos, at)) || state.guards.some((g) => !g.subdued && same(g.pos, at));
 }
 
@@ -58,15 +66,30 @@ register({
     fixture({
       kind: 'door',
       glyphs: {
-        '+': () => ({ locked: false, forced: false }),
-        L: () => ({ locked: true, forced: false }),
+        '+': () => ({ locked: false, forced: false, gallery: false, open: false }),
+        G: () => ({ locked: false, forced: false, gallery: true, open: false }),
+        L: () => ({ locked: true, forced: false, gallery: false, open: false }),
       },
-      glyph: (f) => (f.locked ? 'L' : f.forced ? 'F' : '+'),
+      glyph: (f) => (f.locked ? 'L' : f.forced ? 'F' : f.open ? '/' : f.gallery ? 'G' : '+'),
       blocksMove: (_state, f) => f.locked,
       blocksSight: (state, f) => !doorOpen(state, f.pos),
     }),
   ],
   evidence: (state) => state.fixtures.filter((f) => f.kind === 'door' && f.forced).map((f) => ({ ...f.pos })),
+  // Whatever started the alarm, guards fling the gallery doors open to hunt.
+  // Runs before the guards' phase (mechanic id order), so they hunt through them.
+  securityPhase(ctx) {
+    if (!ctx.state.alarm) return;
+    let flung = false;
+    for (const f of ctx.state.fixtures) {
+      if (f.kind !== 'door' || !f.gallery || f.open) continue;
+      f.open = true;
+      flung = true;
+      ctx.emit({ type: 'doorFlung', at: { ...f.pos } });
+    }
+    // Guards now see through the open doorways.
+    if (flung) ctx.sweep();
+  },
   actions: [
     {
       // Look through a closed door next to the thief without opening it (3.10).
