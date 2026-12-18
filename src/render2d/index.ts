@@ -5,12 +5,11 @@
 
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
 import { thiefDef, type Dir, type Fixture, type PlayerView, type Point, type SimEvent } from '../sim/index.ts';
-import { ink, PALETTE, thiefColour } from '../ui/palette.ts';
+import { ink, MOTION, PALETTE, thiefColour, walkMs, walkProgress } from '../ui/palette.ts';
 
 const MONO = "ui-monospace, 'SF Mono', Menlo, Consolas, monospace";
-/** Milliseconds per tile walked and per quarter turn. */
-const STEP_MS = 150;
-const TURN_MS = 110;
+/** Milliseconds for a guard turning in place. Walks follow MOTION in src/ui/palette.ts. */
+const TURN_MS = MOTION.turnMs;
 const RING_MS = 700;
 const FLASH_MS = 600;
 /** Pointer travel in pixels before a press becomes a pan. */
@@ -352,7 +351,7 @@ function schedule(events: readonly SimEvent[], poses: Map<string, Pose>): { twee
         if (!poses.has(actor)) break;
         const start = laneStart(actor);
         tweens.push({ kind: 'walk', actor, start, path: e.path, from: e.from, facing: e.type === 'guardMoved' });
-        lanes.set(actor, start + e.path.length * STEP_MS);
+        lanes.set(actor, start + walkMs(e.path.length));
         break;
       }
       case 'guardTurned': {
@@ -395,7 +394,7 @@ function schedule(events: readonly SimEvent[], poses: Map<string, Pose>): { twee
     }
   }
   const ends = tweens.map((t) =>
-    t.kind === 'walk' ? t.start + t.path.length * STEP_MS : t.kind === 'turn' ? t.start + TURN_MS : t.start + (t.kind === 'ring' ? RING_MS : FLASH_MS),
+    t.kind === 'walk' ? t.start + walkMs(t.path.length) : t.kind === 'turn' ? t.start + TURN_MS : t.start + (t.kind === 'ring' ? RING_MS : FLASH_MS),
   );
   return { tweens, end: Math.max(0, ...ends) };
 }
@@ -413,16 +412,26 @@ function posesAt(base: Map<string, Pose>, tweens: Tween[], now: number): Map<str
       pose.angle = k >= 1 ? t.to : lerpAngle(pose.angle, t.to, k);
       continue;
     }
-    const u = Math.min(t.path.length, (now - t.start) / STEP_MS);
-    const i = Math.floor(u);
+    const n = t.path.length;
+    const u = walkProgress(now - t.start, n);
+    const i = Math.min(Math.floor(u), n - 1);
     const a = i === 0 ? t.from : (t.path[i - 1] as Point);
-    const b = t.path[Math.min(i, t.path.length - 1)] as Point;
+    const b = t.path[i] as Point;
     const k = u - i;
     pose.x = a.x + (b.x - a.x) * k;
     pose.y = a.y + (b.y - a.y) * k;
-    if (t.facing && (b.x !== a.x || b.y !== a.y)) pose.angle = Math.atan2(b.y - a.y, b.x - a.x);
+    if (t.facing) {
+      // Turn toward each tile's heading over turnMs at a corner, not in one snap.
+      const before = i === 0 ? pose.angle : headingOf(i === 1 ? t.from : (t.path[i - 2] as Point), a);
+      const into = Math.min(1, (k * MOTION.stepMs) / MOTION.turnMs);
+      pose.angle = lerpAngle(before, headingOf(a, b), into);
+    }
   }
   return out;
+}
+
+function headingOf(a: Point, b: Point): number {
+  return Math.atan2(b.y - a.y, b.x - a.x);
 }
 
 function lerpAngle(a: number, b: number, k: number): number {

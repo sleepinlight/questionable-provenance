@@ -42,3 +42,32 @@ export function thiefColour(kind: ThiefKind): string {
 export function ink(alpha: number): string {
   return `rgba(${PALETTE.ink},${alpha})`;
 }
+
+/**
+ * How pieces walk, in both views. A walk goes tile to tile along its path at
+ * a steady pace, then eases into the last tile. The ease is the power curve
+ * 1 - (1 - k)^settle over settle steps' time, so the piece slows from
+ * walking pace to a stop without a jump in speed.
+ */
+export const MOTION = {
+  /** Milliseconds per tile at walking pace. */
+  stepMs: 170,
+  /** Ease into the last tile: its power, and how many steps' time it takes. 1 is no easing. */
+  settle: 2,
+  /** Milliseconds to turn to a new heading at a corner. */
+  turnMs: 120,
+} as const;
+
+/** Milliseconds a walk of this many tiles takes. */
+export function walkMs(tiles: number): number {
+  return tiles <= 0 ? 0 : (tiles - 1 + MOTION.settle) * MOTION.stepMs;
+}
+
+/** Tiles walked, fractional, after ms of a walk of this many tiles. */
+export function walkProgress(ms: number, tiles: number): number {
+  if (tiles <= 0) return 0;
+  const steady = (tiles - 1) * MOTION.stepMs;
+  if (ms <= steady) return Math.max(0, ms / MOTION.stepMs);
+  const k = Math.min(1, (ms - steady) / (MOTION.settle * MOTION.stepMs));
+  return tiles - 1 + 1 - (1 - k) ** MOTION.settle;
+}

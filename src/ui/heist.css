@@ -50,8 +50,12 @@
 .heist-side {
   top: 14px;
   right: 14px;
-  width: 280px;
   padding: 12px 14px;
+  box-sizing: border-box;
+  width: 308px;
+  /* Stops above the crew bar and info card. */
+  max-height: calc(100% - var(--dock) - 42px);
+  overflow-y: auto;
 }
 
 .heist-h {

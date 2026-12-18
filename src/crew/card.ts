@@ -115,7 +115,7 @@ export function crewButton(kind: ThiefKind, key: number, ap: number, selected: b
     `<button type="button" class="crew-button${ap === 0 ? ' spent' : ''}" data-thief="${kind}" aria-pressed="${selected}" aria-label="${key} ${role}, ${ap} AP${holding ? ', holding the piece' : ''}">` +
     `<span class="crew-mini">${portrait(kind, 'mini')}</span>` +
     `<span class="crew-name"><kbd>${key}</kbd> ${role}</span>` +
-    (holding ? `<span class="crew-holding">Piece</span>` : '') +
+    (holding ? `<span class="crew-holding" title="Holding the piece"></span>` : '') +
     `${bars(ap, AP_PER_TURN)}</button>`
   );
 }
