@@ -31,3 +31,20 @@ h1 {
   letter-spacing: 0.32em;
   text-transform: uppercase;
 }
+
+.title-play {
+  position: fixed;
+  top: 52px;
+  left: 20px;
+  color: var(--ink);
+  font-size: 12px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  text-decoration: none;
+  border: 1px solid rgba(233, 228, 216, 0.4);
+  padding: 8px 12px;
+}
+
+.title-play:hover {
+  border-color: var(--ink);
+}

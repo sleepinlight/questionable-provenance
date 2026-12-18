@@ -1,0 +1,8 @@
+# 3: Flat view, playable in the browser
+
+- Built: `src/render2d/` implements `BoardView` on Canvas 2D: board, fixtures, guards with facing wedges, pan, zoom, focus, and event tweens where guards walk at the same time in the security phase. `src/ui/heist.ts` owns input: select a thief, reachable tiles with amber for exposed ones, path preview with arrow, skill tiles (left click quiet answer, right click loud one), end turn, undo of the last unseen move, and a next-turn toggle. A "click will" panel names what the hovered tile does.
+- URL: `?seed=` and `?crew=` start a heist and `?replay=` loads one. After every action the address bar holds the replay so far. `?collection` still opens the wall, and `/` links museum 1 until the title screen exists.
+- Forecast: `nextTurn` runs without the crew, so a door a thief holds open is forecast shut. The view writes "held open: forecast treats it as shut" on that door; `src/sim` is unchanged.
+- Proved: `tests/heist.spec.ts` plays the museum 1 winning replay with real clicks and keys, saves `screenshots/heist-turn-NN.png`, and asserts the heist ends on won at turn 8. A second test loads the replay from the URL. 47 unit tests pass, and the build passes.
+- Surprised: the interface picks its own safest path to each tile, so three moves walk the same tiles in a different order than the hand-written replay. The test checks the outcome, not the path string.
+- Unclear in the screenshots: hedges read as empty circles; the "Cabinet" label overlaps the target; nothing says how many turns the night has left (the clock is #6); the won banner covers the board.
