@@ -96,8 +96,10 @@ test('a heist won here ends on the debrief: score, other crews, the share line, 
   await expect(debrief.locator('.debrief-score .total')).toContainText('1340');
   await expect(debrief.locator('.debrief-best')).toHaveText('First win for this crew here.');
   // How many crews can win depends on how many thieves are built, so check the line's form, not its count.
+  // A worker counts them (#113): the line says it is counting, then fills in.
   await expect(debrief.locator('.debrief-others')).toHaveText(
     /^(Yours is the only crew there is to pick for now\.|None of the other \d+ crews could pull this off\.|\d+ other crews? can pull this off\.)$/,
+    { timeout: 20_000 },
   );
   await expect(debrief.locator('.debrief-share code')).toHaveText('Questionable Provenance museum-1 · Muscle / Safecracker / Forger · 8 turns · ghost');
   await page.screenshot({ path: 'screenshots/debrief.png' });

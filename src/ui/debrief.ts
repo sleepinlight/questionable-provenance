@@ -3,11 +3,12 @@
 // heist adds its piece to the collection (src/art) and records the team's best.
 // Score, winnable crews and wording of the rules come from the simulation.
 
-import { crewCount, score, thiefDef, winningCrews, type State, type ThiefKind } from '../sim/index.ts';
+import { score, thiefDef, type State, type ThiefKind } from '../sim/index.ts';
 import { addToCollection, artworkCanvas, makeArtwork } from '../art/index.ts';
 import { CREW } from '../crew/index.ts';
 import { recordScore } from './scores.ts';
-import { dailyNumber, museumFor } from './seeds.ts';
+import type { CrewsAnswer, CrewsQuestion } from './crews.worker.ts';
+import { dailyNumber } from './seeds.ts';
 import './debrief.css';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
@@ -72,9 +73,6 @@ export function showDebrief(host: HTMLElement, o: DebriefOptions): () => void {
       saved = false;
     }
   }
-  const museum = museumFor(state.seed);
-  const team = [...crew].sort().join('+');
-  const others = museum ? winningCrews(museum).filter((c) => [...c].sort().join('+') !== team).length : 0;
   const share = shareLine(state, crew);
   const link = (params: Record<string, string>) => {
     const p = new URLSearchParams(params);
@@ -94,7 +92,7 @@ export function showDebrief(host: HTMLElement, o: DebriefOptions): () => void {
         `<tr class="total"><td>Score</td><td>${points.total}</td></tr></table>` +
         `<p class="debrief-best">${!o.played ? 'A replay: watched, not stolen. Nothing goes on your wall.' : !saved ? 'Could not save this win: the browser refused the storage.' : best === null ? 'First win for this crew here.' : best >= points.total ? `This crew's best here: ${best}.` : `New best for this crew. The old one was ${best}.`}</p>`
       : '') +
-    `<p class="debrief-others">${othersLine(others, museum ? crewCount(museum) : 1)}</p>` +
+    `<p class="debrief-others" aria-busy="true">Counting the other crews…</p>` +
     `<div class="debrief-share"><code></code><button type="button" class="debrief-copy">Copy</button></div>` +
     `<nav class="debrief-links"><a href="${link({ seed: state.seed })}">Case it again</a><a href="./">Title</a>` +
     (won ? `<a href="?collection">The collection</a>` : '') +
@@ -115,5 +113,17 @@ export function showDebrief(host: HTMLElement, o: DebriefOptions): () => void {
     );
   });
   host.append(box);
-  return () => box.remove();
+  // Judging every crew takes a second or more, so a worker does it and the line fills in.
+  const others = box.querySelector<HTMLElement>('.debrief-others')!;
+  const worker = new Worker(new URL('./crews.worker.ts', import.meta.url), { type: 'module' });
+  worker.onmessage = (e: MessageEvent<CrewsAnswer>) => {
+    others.textContent = e.data ? othersLine(e.data.others, e.data.crews) : '';
+    others.removeAttribute('aria-busy');
+    worker.terminate();
+  };
+  worker.postMessage({ seed: state.seed, crew } satisfies CrewsQuestion);
+  return () => {
+    worker.terminate();
+    box.remove();
+  };
 }
