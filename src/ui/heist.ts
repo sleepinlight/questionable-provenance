@@ -4,7 +4,7 @@
 // actions for step(), and hands the board view only what it should draw.
 //
 // URL: ?replay=<replay> loads a heist and plays its actions; otherwise
-// ?seed=<museum> (default museum-1) and ?crew=<letters> (default MS) start a
+// ?seed=<museum> and ?crew=<letters> (a full crew, picked on the case-the-joint screen) start a
 // new one. After every action the address bar holds the replay so far, so a
 // reload resumes and any heist can be shared as one link.
 
@@ -15,7 +15,9 @@ import {
   check,
   decodeReplay,
   encodeReplay,
+  inVan,
   moveOptions,
+  reachOptions,
   newState,
   nextTurn,
   playerView,
@@ -30,10 +32,12 @@ import {
   type Action,
   type Point,
   type SimEvent,
+  type ReachOption,
   type State,
   type ThiefKind,
 } from '../sim/index.ts';
 import { crewButton, infoCard } from '../crew/index.ts';
+import { thiefColour } from '../look/index.ts';
 import { showDebrief } from './debrief.ts';
 import { museumFor } from './seeds.ts';
 import './heist.css';
@@ -73,11 +77,31 @@ interface TileChoice {
 export function startHeist(root: HTMLElement, options: HeistOptions): () => void {
   const loaded = load(options.params);
   if ('error' in loaded) {
-    root.append(el('div', 'heist-error', loaded.error));
+    // A link that cannot start (an old two-thief replay, no crew picked) still leads back to picking a crew.
+    const box = root.appendChild(el('div', 'heist-error', `This heist cannot start: ${loaded.error.replace(/\.$/, '')}.`));
+    const seed = pickerSeed(options.params);
+    const museum = seed === null ? null : museumFor(seed);
+    if (seed !== null && museum) {
+      const back = new URLSearchParams({ seed });
+      if (options.params.get('view')) back.set('view', options.params.get('view')!);
+      const link = box.appendChild(el('a', 'heist-error-link', `Pick a crew for ${museum.map.name}`));
+      link.setAttribute('href', `?${back}`);
+    }
     return () => root.replaceChildren();
   }
   const heist = new Heist(root, options, loaded.history, loaded.note);
   return () => heist.destroy();
+}
+
+/** The seed a failed link meant: the replay's, else ?seed, or null when it names none. */
+function pickerSeed(params: URLSearchParams): string | null {
+  try {
+    const text = params.get('replay');
+    if (text) return decodeReplay(text).seed;
+  } catch {
+    // An unreadable replay names no museum.
+  }
+  return params.get('seed');
 }
 
 function load(params: URLSearchParams): { history: Entry[]; note: string } | { error: string } {
@@ -127,6 +151,7 @@ class Heist {
   /** Markup last written to the crew bar and card, so a hover elsewhere does not rebuild them. */
   private drawn = { crew: '', info: '' };
   private choiceCache: { state: State; thief: ThiefKind; choices: TileChoice[] } | null = null;
+  private reachCache: { state: State; thief: ThiefKind; options: ReachOption[] } | null = null;
 
   constructor(
     private readonly root: HTMLElement,
@@ -197,8 +222,11 @@ class Heist {
   }
 
   private readonly onKey = (e: KeyboardEvent): void => this.key(e);
-  /** How many history entries came from the address: a heist that ends within them was replayed, not played. */
-  private readonly loaded: number;
+  /**
+   * How many history entries came from the address: a heist that ends within them was replayed, not played.
+   * Undo lowers it, so an action played after undoing into the loaded ones counts as played here.
+   */
+  private loaded: number;
   /** Takes down the debrief once the heist ends. */
   private closeDebrief: (() => void) | null = null;
 
@@ -259,6 +287,18 @@ class Heist {
         text: option.exposed
           ? `move ${option.path.length}, 1 AP. Crosses ${option.exposed} watched tile${option.exposed > 1 ? 's' : ''}: you will be seen`
           : `move ${option.path.length}, 1 AP`,
+      };
+    }
+    // A tile two moves away this turn: the click makes the first move toward it, by the outline's own route.
+    const far = button === 'left' && sel ? this.reach().find((o) => same(o.to, tile) && o.moves > 1) : undefined;
+    const first = sel && far ? { kind: 'move', thief: sel.kind, path: far.first } : null;
+    if (sel && far && first && check(state, first) === null) {
+      const cost = actionChoices(state, sel.kind).find((c) => c.kind === 'move')?.cost;
+      const warn = far.exposed ? `. The way crosses ${far.exposed} watched tile${far.exposed > 1 ? 's' : ''}: you will be seen` : '';
+      return {
+        kind: 'act',
+        action: first,
+        text: `${far.moves} moves away: this click makes the first (move ${far.first.length}, ${cost} AP), then click again${warn}`,
       };
     }
     // Several thieves can share a van tile: each click selects the next one there.
@@ -376,6 +416,7 @@ class Heist {
   private undo(): void {
     if (this.busy || !this.undoable()) return;
     const last = this.history.pop()!;
+    this.loaded = Math.min(this.loaded, this.history.length);
     this.selected = last.action?.thief ?? this.selected;
     this.log = [];
     this.view.show(playerView(this.state));
@@ -398,6 +439,16 @@ class Heist {
 
   private selectedThief() {
     return this.state.crew.find((t) => t.kind === this.selected) ?? null;
+  }
+
+  /** Every tile the selected thief can end on this turn, cached per state and selection. */
+  private reach() {
+    const sel = this.selectedThief();
+    if (!sel) return [];
+    if (this.reachCache?.state !== this.state || this.reachCache.thief !== sel.kind) {
+      this.reachCache = { state: this.state, thief: sel.kind, options: reachOptions(this.state, sel.kind) };
+    }
+    return this.reachCache.options;
   }
 
   private moves() {
@@ -480,15 +531,19 @@ class Heist {
     const sel = this.selectedThief();
     const options = this.moves();
     const hovered = this.hover && options.find((o) => same(o.to, this.hover!));
+    // Two moves away: draw the first move, which is what a click there makes.
+    const far = !hovered && this.hover ? this.reach().find((o) => same(o.to, this.hover!) && o.moves > 1) : undefined;
     // A left click on a tile action replaces the move, so its path is not drawn.
     const onAction = this.hover && this.choices().some((c) => c.left && same(c.tile, this.hover!));
     return {
       selected: this.selected,
-      reachable: options.map((o) => ({ tile: o.to, exposed: o.exposed })),
+      reachable: this.reach().map((o) => ({ tile: o.to, moves: o.moves, exposed: o.exposed })),
       path:
         sel && hovered && !onAction
           ? { tiles: walk(sel.pos, hovered.path), dirs: hovered.path, exposed: hovered.exposed }
-          : null,
+          : sel && far && !onAction
+            ? { tiles: walk(sel.pos, far.first), dirs: far.first, exposed: far.exposed }
+            : null,
       actions: this.choices().map((c) => ({
         tile: c.tile,
         label: [c.left && `click: ${c.left.label}`, c.right && `right-click: ${c.right.label}`].filter(Boolean).join('\n'),
@@ -504,6 +559,10 @@ class Heist {
     const screen = this.el.top.closest<HTMLElement>('.heist')!;
     screen.dataset.status = state.status;
     screen.dataset.turn = String(state.turn);
+    // The legend's reach swatch wears the selected thief's colour, as the board does.
+    const sel = this.selectedThief();
+    if (sel) screen.style.setProperty('--reach', thiefColour(sel.kind));
+    else screen.style.removeProperty('--reach');
 
     const view = playerView(state);
     screen.dataset.alarm = view.alarm ? 'on' : 'off';
@@ -575,7 +634,7 @@ class Heist {
     if (!this.hover) {
       if (!sel) return 'Select a thief: click one, or press 1 to 3.';
       if (sel.ap < 1) return `${name(sel.kind)} is out of AP. Select another thief or end the turn.`;
-      return `Point at a tile. Boxes show where ${name(sel.kind)} can end a move; amber boxes are watched.`;
+      return `Point at a tile. The outlined floor is where ${name(sel.kind)} can get this turn, and a tile shows the moves it takes; amber is watched.`;
     }
     const left = this.clickAt(this.hover, 'left');
     const right = this.clickAt(this.hover, 'right');
@@ -668,7 +727,7 @@ function wonText(v: PlayerView): string {
   const turns = `${v.turn} turn${v.turn > 1 ? 's' : ''}`;
   if (!v.alarm) return `The piece is in the van after ${turns}. Nobody saw a thing.`;
   const left = v.arrested.length ? ` ${v.arrested.map(name).join(' and ')} stayed behind with the police.` : '';
-  const out = v.crew.filter((t) => v.map.terrain[t.pos.y * v.map.width + t.pos.x] !== 'van').map((t) => name(t.kind));
+  const out = v.crew.filter((t) => !inVan(v, t.pos)).map((t) => name(t.kind));
   return `The piece is in the van after ${turns}, alarm and all.${left}${out.length ? ` ${out.join(' and ')} did not make the van: arrested.` : ''}`;
 }
 
@@ -716,7 +775,7 @@ function legend(): HTMLElement {
   const rows: [string, string][] = [
     ['watched', 'Watched now. Stepping here is seen.'],
     ['next', 'Watched during next security phase (N).'],
-    ['reach', 'Where the selected thief can end a move.'],
+    ['reach', 'Where the selected thief can get this turn. Point at a tile for 1 or 2 moves.'],
     ['exposed', 'Reachable, but only through watched tiles.'],
     ['action', 'A skill: point at it to read what it does.'],
     ['cover', 'Hidden behind a bench or island from a far guard or camera. Point at it to read why.'],

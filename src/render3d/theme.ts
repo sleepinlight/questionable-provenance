@@ -313,8 +313,8 @@ export const LIGHT = {
 export const OVERLAY = {
   watched: 0.45,
   nextTurn: 0.16,
-  reachable: 0.1,
-  reachableEdge: 0.55,
+  /** The floor the selected thief can reach this turn: fills by moves, the edge round it, the dashed line between one and two moves, the number on the hovered tile. */
+  reach: { one: 0.2, two: 0.08, edge: 0.85, split: 0.55, number: 0.95 },
   hover: 0.9,
   lastSeen: 0.35,
   /** The closed-eye mark on a tile only cover hides (3.3). */

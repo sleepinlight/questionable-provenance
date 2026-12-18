@@ -27,7 +27,7 @@ const LOOKS = [
 const corridor = (ch: string) =>
   setup(
     ['guard g1 E 1,3'],
-    ['VV=========', '###########', '#.........#', `#..${ch}......#`, '#.........#', '#........T#', '###########'],
+    ['VVV========', '###########', '#.........#', `#..${ch}......#`, '#.........#', '#........T#', '###########'],
   );
 
 const watched = (s: State, x: number, y: number) => allWatches(s).some((w) => w.tiles.some((p) => p.x === x && p.y === y));
@@ -76,7 +76,7 @@ describe('room features', () => {
 
   it('refuses a thief move onto a feature, and lets the move go round it', () => {
     for (const { ch } of LOOKS) {
-      const s = put(setup([], ['VV=========', '###########', '#.........#', `#..${ch}......#`, '#.........#', '#........T#', '###########']), 'muscle', 2, 4);
+      const s = put(setup([], ['VVV========', '###########', '#.........#', `#..${ch}......#`, '#.........#', '#........T#', '###########']), 'muscle', 2, 4);
       expect(check(s, move('muscle', 'NE')), ch).toMatch(/./);
       const r = step(s, move('muscle', 'EEN'));
       expect(r.state.crew.find((t) => t.kind === 'muscle')!.pos, ch).toEqual({ x: 4, y: 3 });
@@ -88,7 +88,7 @@ describe('room features', () => {
       // A loop straight through the feature's tile at 4,3: the guard must step round it.
       let s = setup(
         ['guard g1 E 1,3 7,3'],
-        ['VV=========', '###########', '#.........#', `#...${ch}.....#`, '#.........#', '#........T#', '###########'],
+        ['VVV========', '###########', '#.........#', `#...${ch}.....#`, '#.........#', '#........T#', '###########'],
       );
       const mover = { type: 'guard', id: 'g1' } as const;
       const path = pathTo(s, mover, { x: 1, y: 3 }, { x: 7, y: 3 })!;
@@ -107,7 +107,7 @@ describe('room features', () => {
   });
 
   it('keeps an off-plan column hidden from the crew until its room is seen', () => {
-    const grid = ['VV========', '##########', '#aaaa#bbb#', '#aaaa+bIb#', '#aaaa#bbb#', '#aaaa#bbT#', '##########'];
+    const grid = ['VVV=======', '##########', '#aaaa#bbb#', '#aaaa+bIb#', '#aaaa#bbb#', '#aaaa#bbT#', '##########'];
     let s = setup(['room a Hall', 'room b Store', 'offplan 7,3'], grid);
     s = put(s, 'muscle', 2, 3);
     s = put(s, 'safecracker', 1, 5);
@@ -217,7 +217,7 @@ describe('room features', () => {
   });
 
   it('loads the test museum with all six looks', () => {
-    const s = newState(parseMuseum('room-features', ROOM_FEATURES), ['muscle', 'safecracker'], 'room-features');
+    const s = newState(parseMuseum('room-features', ROOM_FEATURES), ['muscle', 'safecracker', 'forger'], 'room-features');
     const looks = new Set(s.fixtures.map((f) => ('look' in f ? f.look : f.kind)));
     expect([...looks].sort()).toEqual(['bench', 'column', 'island', 'partition', 'rope', 'sculpture'].concat('case', 'door').sort());
   });
