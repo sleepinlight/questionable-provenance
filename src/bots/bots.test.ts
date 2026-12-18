@@ -53,6 +53,19 @@ describe('fun metrics', () => {
     expect(verdict('Crew spread')).toBe('not yet measurable');
     expect(verdict('Luck')).toBe('healthy');
   });
+
+  it('checks the median winning heist against 18 to 25 turns, flagged only on tutorial museums', () => {
+    const win = (turns: number) => ({ crew: ['muscle'], actions: [], replay: '', reading: { won: true, turns, route: `r${turns}`, wayIn: 'door', closeCalls: 1, tightest: 1 } });
+    const length = (museum: string, turns: number[]) =>
+      funMetrics({ museum, crews: [{ crew: ['muscle'], fastest: 8, noGuards: 6 }], wins: turns.map(win), fastest: 8, noGuards: 6, searches: 1, luck: { heists: 1, won: 0 } }).find(
+        (r) => r.metric === 'Heist length',
+      )!;
+    // Median 20 is in range; the mean, 16.7, is not.
+    expect(length('museum-x', [8, 20, 22]).verdict).toBe('healthy');
+    expect(length('museum-x', [17, 17, 30]).verdict).toBe('out of range');
+    expect(length('museum-x', [26]).verdict).toBe('out of range');
+    expect(length('museum-1', [8, 9]).range).toContain('flagged only on tutorial museums');
+  });
 });
 
 describe('fuzz', () => {
