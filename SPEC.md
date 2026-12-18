@@ -24,7 +24,7 @@ Each layer is a complete, submittable game. Do not start a layer until the one b
 
 The 3D view is built in parallel against the same simulation, as soon as the foundation is in place. The flat 2D view is what is deployed until the 3D view plays a full heist as clearly as the flat one does; the switch happens whenever that is true, not at a set time.
 
-Stretch, only if layer 4 is in good shape, in this order: tonight's complication (6.4), starting with the private showing; then gadgets, fuse box, pressure plates, optional side loot.
+Stretch, only if layer 4 is in good shape, in this order: tonight's complication (6.4), starting with the private showing; then gadgets, fuse box, pressure plates, optional side loot; and last, the getaway chase (3.6), after which the chase is how the police ending always works.
 
 ## 3. Rules
 
@@ -71,19 +71,20 @@ A guard or camera that sees any of these starts the alarm:
 A picked lock, a looped camera and a forged swap leave no evidence. A body hidden in the van is not evidence (3.1).
 
 ### 3.6 Alarm
-- The alarm is global and does not reset. It starts when a guard or camera raises it (3.3, 3.5) or when the night clock runs out (3.2). Every trigger starts it the same way, so a new trigger is one more entry in the list, and anything that reacts to the alarm reacts to all of them.
+- The alarm is global and does not reset. It starts when a guard or camera raises it (3.3, 3.5), when the night clock runs out (3.2), or when a wired fixture's third fumble in a row trips it (3.11). Every trigger starts it the same way, so a new trigger is one more entry in the list, and anything that reacts to the alarm reacts to all of them.
 - The guards fling every gallery door open in the first security phase after the alarm starts, whatever started it, and those doors stay open (3.1). The next-turn toggle (3.3) shows what guards will see through them.
 - All guards switch to **hunt**: move 4 tiles per turn toward the last place any guard or camera saw a thief. With no sighting they sweep toward the target room, then the doors to the outside.
 - Hunting guards still hear noise (3.4): they keep hunting but head for it, so a knock can lure them away.
 - A hunting guard that ends a step next to a thief it can see **arrests** that thief, who is removed.
 - **The police arrive** a set number of turns after the alarm starts. The count is shown on screen. It starts at 10 for a full-size museum and is tuned by map size. When it reaches zero, every thief not in the van is arrested.
+  - *Until the getaway chase is built (stretch, section 2).* Once it is built, the police arriving starts a short chase mini-game instead: each thief within a set distance of the van runs for it, with no retry, and makes it or is arrested. Win and loss then follow from 3.7.
 - Before the alarm, being seen never causes an arrest. It leads to a glimpse or to the alarm (3.3).
 
 ### 3.7 Winning and losing
 - **Win:** the thief holding the target reaches the van, even a van tile another thief already stands on. The heist ends at that moment. If the alarm is running, thieves not in the van count as arrested for score; if it is not, they are assumed to walk back.
 - **The van is safe (3.1).** Thieves in the van are never seen or arrested, by guards, by hunting guards under the alarm, or when the police arrive.
 - **Lose:** every thief is arrested before the target is taken, or the thief holding the target is arrested before reaching the van.
-- The police arriving needs no separate rule: it arrests everyone not in the van, which triggers one of the two conditions above.
+- The police arriving needs no separate rule: it arrests everyone not in the van, which triggers one of the two conditions above. This holds until the getaway chase replaces it (3.6).
 - An arrested thief who is not holding the target does not end the heist. They cost score.
 
 ### 3.8 Loot
@@ -105,6 +106,15 @@ A picked lock, a looped camera and a forged swap leave no evidence. A body hidde
 - **Peeking:** a thief next to a closed door can spend 1 AP to look through it without opening it. This shows what they would see from the doorway: the room's fixtures are revealed for good, and guards in view are shown until the end of the turn. Peeking never exposes the thief.
 - **Revealing more:** the Hacker at the security room terminal shows every guard while they stay there. The Grifter can walk ahead and scout in disguise.
 - The simulation always holds the full truth. One function in `src/sim` returns the player's view of a state, and every renderer and preview uses it. Bots can be given either view.
+
+### 3.11 Mini-games
+- **Five quiet skills open a short mini-game** (2 to 10 seconds, mouse or keyboard) before they happen: picking a mechanical lock (set the pins), opening a display case (work the dial), taking the target (lift it level), the Hacker's first use of a terminal each time she sits down (route the signal; staying on never asks again), and the Forger's swap (check the fake). Moving, knocking, peeking, hand-offs, smashing, forcing, subduing, dragging, vents and lasers never have one.
+- **Skill only.** Each puzzle comes from the museum seed and the fixture, so the same fixture is the same puzzle for everyone on the daily heist. No roll decides the outcome (pillar 1).
+- **A fumble costs only real time.** The board is frozen while a mini-game is open. A fumble is a missed attempt: it costs no AP, no turn and no noise. The player retries the same puzzle, with a slightly wider window, until they win, and cannot walk away once started. When they win, the action happens and costs its usual AP.
+- **Wired fixtures carry the risk.** Hacker terminals are always wired to the alarm. The target's display case and frame are wired on normal and hard difficulty. Mechanical locks are never wired. Wiring is drawn on the plan, and the info card says "Wired: third fumble trips the alarm" before the player commits. On a wired fixture, the third fumble in a row trips the alarm (3.6). The player still finishes the mini-game and the action still happens. Winning resets the count. The three-fumble rule is the same on every difficulty.
+- **Difficulty** sets how hard the puzzles are, which fixtures are wired, and whether taking the target has a mini-game (not on easy). Its numbers live in the tuning file.
+- **Setting:** On (the default), Relaxed (no timer, wider windows) or Off (every attempt is clean). Off never changes the score; the share line says "steady hands" (section 7).
+- The simulation never measures time. An action records how many fumbles came before the win, so replays stay exact and bots play as before.
 
 ## 4. Crew
 
@@ -135,6 +145,8 @@ Every obstacle has at least two clean answers from different thieves, plus a fal
 | Display case | Safecracker opens it. Forger's swap opens it. | Smash: loud, and evidence. |
 | Empty frame | Forger's fake. | Be gone before a patrol passes. |
 | Heavy target | Muscle carries. | Anyone else at move 2. |
+
+No fallback ever needs a mini-game (3.11): the loud answer is always certain.
 
 ## 6. Museums
 
@@ -181,7 +193,7 @@ Later complications, not yet designed: a new guard on an unfamiliar route, a pow
 1. **Title.** Daily heist, random museum, the three tutorial museums.
 2. **Case the joint.** The floor plan as a flat blueprint showing only what the crew knows (3.10), with the target piece beside it. Pick three thieves and where to park the van.
 3. **Heist.** The 3D board with pan and zoom, a blueprint minimap, crew bar with AP, an info card for the selected thief (section 8), turn counter, the night clock (3.2), travel orders (3.2), next-turn toggle, end turn, undo for the current thief's last move if nothing was revealed.
-4. **Debrief.** Score, how it went, "N other crews can pull this off", and a copyable share line, for example `Questionable Provenance #12 · Muscle / Forger / Hacker · 14 turns · ghost`.
+4. **Debrief.** Score, how it went, "N other crews can pull this off", and a copyable share line, for example `Questionable Provenance #12 · Muscle / Forger / Hacker · 14 turns · ghost`. A heist played with mini-games off (3.11) ends the line with ` · steady hands`; the score is the same.
 
 Desktop with a mouse only. No accounts, no backend, no network calls.
 
