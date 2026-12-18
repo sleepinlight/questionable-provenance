@@ -135,9 +135,12 @@ class FlatView implements BoardView {
     const { left, top, right, bottom } = this.clear();
     const c = this.tileCenter(tile, false);
     const margin = Math.min(right - left, bottom - top) * 0.15;
-    if (c.x >= left + margin && c.x <= right - margin && c.y >= top + margin && c.y <= bottom - margin) return;
-    this.cam.ox += (left + right) / 2 - c.x;
-    this.cam.oy += (top + bottom) / 2 - c.y;
+    // Pan only as far as it takes to bring the tile inside the margin, so the rest of the map stays put.
+    const dx = Math.max(left + margin - c.x, Math.min(0, right - margin - c.x));
+    const dy = Math.max(top + margin - c.y, Math.min(0, bottom - margin - c.y));
+    if (dx === 0 && dy === 0) return;
+    this.cam.ox += dx;
+    this.cam.oy += dy;
     this.auto = false;
     this.draw();
   }
