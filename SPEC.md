@@ -39,6 +39,10 @@ Stretch, only if layer 4 is in good shape: gadgets, fuse box, pressure plates, o
 1. **Player phase.** Each thief has 2 action points (AP). The player may act with thieves in any order and interleave them. A move costs 1 AP and covers up to the thief's move range. Skills cost 1 AP unless stated.
 2. **Security phase.** Guards advance along their patrols, cameras rotate, lasers toggle, timers tick. All of it animates at once.
 
+**The night clock.** The day shift arrives a set number of turns after the heist begins. The count is on screen from the first turn. It starts at 30 for a full-size museum and is tuned by map size. When it reaches zero the alarm starts (3.6), exactly as if the crew had been caught. This is what makes waiting cost something: standing still until a patrol passes is always allowed, and always spends the night.
+
+**Travel orders.** To keep long walks short, the player can click a distant tile and the thief keeps walking toward it over as many turns as it takes, along the same safe route a normal move preview would use. Turns pass automatically, security phases included, while every thief is either travelling or has been told to wait. Travel stops for everyone, and control returns to the player, the moment anything new appears: a guard or camera comes into view, a footstep ripple shows, a fixture is revealed, noise is heard, or any thief arrives. Travel never steps onto a watched tile and never opens a door. It is a convenience only: it must produce exactly the states the player would reach by making the same moves by hand, and it spends the night clock the same way.
+
 ### 3.3 Vision and detection
 - Guards see a 90 degree cone, 5 tiles long, blocked by walls and closed doors.
 - Cameras see a cone 6 tiles long and sweep between two fixed angles on a fixed cycle.
@@ -65,7 +69,7 @@ A guard or camera that sees any of these starts the alarm:
 A picked lock, a looped camera and a forged swap leave no evidence.
 
 ### 3.6 Alarm
-- The alarm is global and does not reset.
+- The alarm is global and does not reset. It starts when a guard or camera raises it (3.3, 3.5) or when the night clock runs out (3.2).
 - All guards switch to **hunt**: move 4 tiles per turn toward the last place any guard or camera saw a thief. With no sighting they sweep toward the target room, then the doors to the outside.
 - A hunting guard that ends a step next to a thief it can see **arrests** that thief, who is removed.
 - **The police arrive** a set number of turns after the alarm starts. The count is shown on screen. It starts at 10 for a full-size museum and is tuned by map size. When it reaches zero, every thief not in the van is arrested.
@@ -104,7 +108,7 @@ Pick 3 of 6. Every thief can move, knock, peek through a door (3.10), open unloc
 | Thief | Move | Skills | Cost |
 |---|---|---|---|
 | **Muscle** | 3 | Subdue an adjacent guard who cannot see them. Force a mechanical door (loud). Carry heavy loot at full speed. Drag a body at move 2. | Slow. Their solutions create noise and evidence. |
-| **Safecracker** | 4 | Pick a mechanical lock silently. Open a display case silently. | No answer to anything electronic. |
+| **Safecracker** | 4 | Pick a mechanical lock silently (2 AP, so a whole turn standing at the door). Open a display case silently. | Picking leaves them exposed at the door for a full security phase. No answer to anything electronic. |
 | **Forger** | 4 | Swap the target for a fake (2 AP). The frame is then not evidence. | The swap takes a whole turn at the frame. One fake per heist. |
 | **Hacker** | 4 | At a terminal: loop one camera, open or lock one electronic door, or switch off one laser line, among devices wired to that terminal. At the security room terminal: show every guard on the map. | Effects last only while the Hacker stays at the terminal and spends 1 AP per turn. |
 | **Acrobat** | 5 | Pass through lasers. Travel through vents. Climb at a marked climb point to reach a skylight and drop in. | Cannot carry heavy loot. |
@@ -155,7 +159,7 @@ Three museums in a plain text format (one character per tile plus a small block 
 
 1. **Title.** Daily heist, random museum, the three tutorial museums.
 2. **Case the joint.** The floor plan as a flat blueprint showing only what the crew knows (3.10), with the target piece beside it. Pick three thieves and where to park the van.
-3. **Heist.** The 3D board with pan and zoom, a blueprint minimap, crew bar with AP, turn counter, next-turn toggle, end turn, undo for the current thief's last move if nothing was revealed.
+3. **Heist.** The 3D board with pan and zoom, a blueprint minimap, crew bar with AP, turn counter, the night clock (3.2), travel orders (3.2), next-turn toggle, end turn, undo for the current thief's last move if nothing was revealed.
 4. **Debrief.** Score, how it went, "N other crews can pull this off", and a copyable share line, for example `Questionable Provenance #12 · Muscle / Forger / Hacker · 14 turns · ghost`.
 
 Desktop with a mouse only. No accounts, no backend, no network calls.
