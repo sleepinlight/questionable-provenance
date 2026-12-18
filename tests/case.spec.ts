@@ -112,6 +112,21 @@ test('a finished replay loaded from a link shows the debrief but records nothing
   await page.screenshot({ path: 'screenshots/debrief-replay.png' });
 });
 
+test('a win played after undoing into a loaded replay is recorded', async ({ page }) => {
+  // The link ends with a step west that the player takes back before winning another way.
+  await page.goto(`/?replay=${ONE_MOVE_LEFT}_Smove.pW&view=2d`);
+  await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
+  await page.keyboard.press('z');
+  await expect(page.locator('.heist-message')).toHaveText('Move undone.');
+  await page.keyboard.press('2');
+  const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 5, y: 1 }));
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.click(c.x, c.y);
+  await expect(page.locator('.debrief-best')).toHaveText('First win for this crew here.');
+  await page.goto('/?collection');
+  await expect(page.locator('.wall-piece')).toHaveCount(1);
+});
+
 test('the debrief still shows when storage refuses the write', async ({ page }) => {
   await page.addInitScript(() => {
     Storage.prototype.setItem = () => {
