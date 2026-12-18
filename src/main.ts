@@ -1,5 +1,6 @@
 import { createFlatView } from './render2d/index.ts';
-import { SHEET_NAVY, startHeist } from './ui/index.ts';
+import { SHEET_NAVY } from './look/index.ts';
+import { startHeist } from './ui/index.ts';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#sheet');
 if (!canvas) throw new Error('missing #sheet canvas');

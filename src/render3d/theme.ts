@@ -3,13 +3,10 @@
 // or a dimension.
 //
 // Colours the interface and both views share (the sheet, page, ink, amber,
-// alarm red, guard slate and each thief's colour) come from src/ui/palette.ts
-// and are not repeated here.
+// alarm red, guard slate and each thief's colour), walking motion and panel
+// sizes come from src/look and are not repeated here.
 
-import { MOTION, PALETTE, PANELS, thiefColour } from '../ui/palette.ts';
-
-export { thiefColour };
-export { crowdOffsets, MOTION, walkMs, walkProgress } from '../ui/palette.ts';
+import { MOTION, PALETTE, PANELS, thiefColour } from '../look/index.ts';
 
 /** Colours shared with the interface and the flat view. */
 export const SHARED = {
@@ -90,7 +87,7 @@ export interface FaceLook {
  * units, where a figure is about 1.2 tall before it is scaled to SIZE.person.
  */
 export interface FigureLook {
-  /** Clothing: torso and arms. Thieves wear their colour from src/ui/palette.ts. */
+  /** Clothing: torso and arms. Thieves wear their colour from src/look/palette.ts. */
   body: string;
   trousers: string;
   skin: string;
@@ -253,7 +250,7 @@ export const OVERLAY = {
 
 /** Camera: a fixed three-quarter angle with no perspective (SPEC.md 8). */
 export const CAMERA = {
-  /** The heist screen's panels (src/ui/palette.ts); the camera frames the board in the rest. */
+  /** The heist screen's panels (PANELS in src/look); the camera frames the board in the rest. */
   panels: PANELS,
   /** The heist opens with the whole map in the uncovered area, this much larger than a tight fit. */
   fitMargin: 1.04,

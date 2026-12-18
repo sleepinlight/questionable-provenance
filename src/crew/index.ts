@@ -1,6 +1,6 @@
 // The crew as people (issue #25): portraits, names, taglines and the actions
 // each info card lists. Everything Andy iterates on for the crew's look is in
-// this folder; body colours are shared with the board in src/ui/palette.ts.
+// this folder; body colours are shared with the board in src/look/palette.ts.
 
 export { infoCard, crewButton } from './card.ts';
 export { portrait, type PortraitView } from './portrait.ts';
