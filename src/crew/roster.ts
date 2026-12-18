@@ -19,6 +19,7 @@ const { ACTION_AP } = tuning;
 export const ACTION_ICONS: Readonly<Record<string, IconName>> = {
   move: 'move',
   peek: 'peek',
+  close: 'close',
   knock: 'knock',
   smash: 'smash',
   take: 'take',

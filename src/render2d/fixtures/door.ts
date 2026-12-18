@@ -50,8 +50,4 @@ look({
       g.stroke();
     }
   },
-  // The forecast runs the security phase without the crew, so a door a
-  // thief holds open is forecast shut: tiles seen through it are missing.
-  forecastNote: (f, view) =>
-    view.crew.some((t) => t.pos.x === f.pos.x && t.pos.y === f.pos.y) ? ['HELD OPEN: FORECAST', 'TREATS IT AS SHUT'] : null,
 });

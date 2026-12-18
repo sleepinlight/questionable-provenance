@@ -187,6 +187,18 @@ describe('gallery doors (3.6, #50)', () => {
     expect(allWatches(s).flatMap((w) => w.tiles)).toContainEqual(at(5, 4));
   });
 
+  it('are flung open once: a thief who closes one after the alarm keeps it closed', () => {
+    let s = put(setup(['guard g1 N 9,6'], GALLERY), 'muscle', 5, 4);
+    s.alarm = { police: 9, cause: 'night clock' };
+    guard(s).subdued = true;
+    s = step(s, end).state;
+    expect(doorAt(s, 6, 4)).toMatchObject({ open: true, flung: true });
+    s = step(s, { kind: 'close', thief: 'muscle', at: at(6, 4) }).state;
+    const r = step(s, end);
+    expect(flung(r.events)).toEqual([]);
+    expect(doorAt(r.state, 6, 4)).toMatchObject({ open: false });
+  });
+
   it('show in the next-turn forecast as soon as the alarm is on, before they open', () => {
     // A camera in the left room looks east down row 4, through the gallery door into the right room.
     const s = put(setup([], GALLERY.map((row, y) => (y === 4 ? '#K....G.....#' : row))), 'safecracker', 3, 6);
@@ -497,13 +509,16 @@ describe('what the player knows (3.10)', () => {
     expect(playerView(s).guards).toEqual([]); // the crew is in the van, behind the wall
     s = step(put(s, 'safecracker', 1, 2), move('safecracker', 'S')).state; // behind g1, which faces east
     expect(playerView(s).guards.map((g) => g.id)).toEqual(['g1']);
-    // g1 walks east: 4,4, the doorway at 6,4, then into the right room as the door shuts behind it.
+    // g1 walks east: 4,4, the doorway at 6,4, then into the right room, leaving the door open behind it.
     s = run(s, [end, end]).state;
     expect(playerView(s).guards.map((g) => g.pos)).toEqual([at(6, 4)]);
     s = step(s, end).state;
+    expect(playerView(s).guards.map((g) => g.pos)).toEqual([at(8, 4)]); // still seen through the open door
+    // The Muscle, behind g1 at the doorway, closes it and g1 drops out of sight.
+    s = step(put(s, 'muscle', 5, 4), { kind: 'close', thief: 'muscle', at: at(6, 4) }).state;
     const v = playerView(s);
     expect(v.guards).toEqual([]);
-    expect(v.lastSeen).toEqual([{ guard: 'g1', pos: at(6, 4) }]);
+    expect(v.lastSeen).toEqual([{ guard: 'g1', pos: at(8, 4) }]);
   });
 
   it('leaves a footstep ripple for a guard the crew cannot see who moved within 8 tiles, fading after the next player phase', () => {

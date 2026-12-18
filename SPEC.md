@@ -33,8 +33,8 @@ Stretch, only if layer 4 is in good shape, in this order: tonight's complication
 - Tile types: floor, wall, door, vent opening, terminal, display case, laser line, and outside: ground, street, hedge, climb point, van.
 - The map is the whole site: the building, the grounds around it and a strip of street. The crew starts at the van on the street and the van is the only way out.
 - **The van is a safe space**, the start and the end of the heist. Thieves may share van tiles, so the whole crew fits. A thief in the van is never seen and never arrested. The van blocks sight like a wall for guards and cameras, so nobody sees into it or through it. Guards never step onto van tiles and walk round the van. The Muscle can drag a body into the van, where it is hidden: nobody sees into the van, so a body there is never evidence (3.5). The van has no lock or other action.
-- Doors are **mechanical** or **electronic**, and open, closed or locked. A closed door closes again behind whoever passes. A door standing open stays open. Closed doors block vision; open doors do not.
-- **Gallery doors** lead between the public rooms: galleries and the lobby. They start the heist closed and are flung open when the alarm starts (3.6). Doors to security rooms, vaults, stores and the outside are not gallery doors and stay as they are.
+- Doors are **mechanical** or **electronic**, and open, closed or locked. A closed door closes again behind a thief who passes. A guard who walks through a closed door leaves it standing open. A door standing open stays open until a thief closes it (1 AP, quiet, from next to it, with nobody in the doorway). Closed doors block vision; open doors do not.
+- **Gallery doors** lead between the public rooms: galleries and the lobby. They start the heist closed and are flung open once when the alarm starts (3.6); a thief may close one again. Doors to security rooms, vaults, stores and the outside are not gallery doors and stay as they are.
 - What the player can see is covered in 3.10.
 
 ### 3.2 Turn structure
@@ -118,7 +118,7 @@ A picked lock, a looped camera and a forged swap leave no evidence. A body hidde
 
 ## 4. Crew
 
-Pick 3 of 6. Every thief can move, knock, peek through a door (3.10), open unlocked doors, smash a case (loud), and carry.
+Pick 3 of 6. Every thief can move, knock, peek through a door (3.10), open unlocked doors, close open doors (3.1), smash a case (loud), and carry.
 
 | Thief | Move | Skills | Cost |
 |---|---|---|---|
