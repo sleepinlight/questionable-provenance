@@ -1,8 +1,8 @@
 // The Acrobat, lasers, vents and skylights (#8), on the skylight test museum.
 
 import { describe, expect, it } from 'vitest';
-import { handMadeMuseum } from '../museums/index.ts';
-import { newState } from '../museum.ts';
+import { newState, parseMuseum } from '../museum.ts';
+import SKYLIGHT from '../test-museums/skylight.txt?raw';
 import { check, legalActions } from '../step.ts';
 import { renderText } from '../text.ts';
 import { end, move, put, run, setup } from '../test-helpers.ts';
@@ -13,7 +13,7 @@ const crawl = (x: number, y: number): Action => ({ kind: 'crawl', thief: 'acroba
 const climb = (x: number, y: number): Action => ({ kind: 'climb', thief: 'acrobat', at: at(x, y) });
 
 function start(): State {
-  return newState(handMadeMuseum('skylight'), ['acrobat', 'muscle', 'safecracker'], 'skylight');
+  return newState(parseMuseum('skylight', SKYLIGHT), ['acrobat', 'muscle', 'safecracker'], 'skylight');
 }
 
 /** The Acrobat's route: round to the climb point, in by skylight, through the duct and the beam, smash, take, and back out. */

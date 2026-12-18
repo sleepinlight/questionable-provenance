@@ -1,4 +1,4 @@
-// Acrobat test museum (#8): her route is the only clean one. A guard holds
+// Acrobat test museum (#8), for tests only: her route is the only clean one. A guard holds
 // the lobby facing the front door, so anyone walking in gets a close look.
 // The vault's door off the gallery is locked, under a patrol, and a laser
 // line lit three turns in four runs across the vault behind it. The Acrobat

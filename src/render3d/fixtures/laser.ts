@@ -8,7 +8,6 @@ import { boxMesh, lambert, unitBox } from '../mesh.ts';
 import { COLOURS, FIXTURE } from '../theme.ts';
 import { look } from './look.ts';
 
-const beamMaterial = new MeshBasicMaterial({ color: COLOURS.alarm });
 /** Most pips drawn; a longer phase shows this many. */
 const MAX_PIPS = 6;
 
@@ -23,7 +22,8 @@ look({
       along
         ? { x0: f.pos.x, x1: f.pos.x + 1, z0: cz - l.beam / 2, z1: cz + l.beam / 2, h: l.beam }
         : { x0: cx - l.beam / 2, x1: cx + l.beam / 2, z0: f.pos.y, z1: f.pos.y + 1, h: l.beam },
-      beamMaterial,
+      // Unlit, so the beam glows. One per model: Scenery.dispose() disposes it with its view.
+      new MeshBasicMaterial({ color: COLOURS.alarm }),
       l.height,
     );
     beam.castShadow = false;

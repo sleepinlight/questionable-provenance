@@ -1,15 +1,19 @@
 // Low room features (3.1): benches and display islands (low glass vitrines).
-// Every mover walks round them, but they do not block sight. Not a section 5
-// obstacle: no evidence, no noise, no actions. The look only changes how the
-// views draw it.
+// Movers walk round them, but they do not block sight. An acrobatic thief
+// (registry.ts) steps over a bench, never over glass: STEP_OVER says which
+// looks she may cross. Not a section 5 obstacle: no evidence, no noise, no
+// actions. Apart from STEP_OVER, the look only changes how the views draw it.
 //
 // Map characters: B bench, Q display island.
 
-import { fixture, register } from '../registry.ts';
+import { fixture, register, thiefDef } from '../registry.ts';
 
 const LOOKS = { B: 'bench', Q: 'island' } as const;
 
 type Look = (typeof LOOKS)[keyof typeof LOOKS];
+
+/** Looks an acrobatic thief steps over (SPEC.md 3.1): a bench, never glass. */
+const STEP_OVER: Record<Look, boolean> = { bench: true, island: false };
 
 declare module '../types.ts' {
   interface FixtureKinds {
@@ -24,7 +28,7 @@ register({
       kind: 'low',
       glyphs: Object.fromEntries(Object.entries(LOOKS).map(([ch, look]) => [ch, () => ({ look })])),
       glyph: (f) => Object.entries(LOOKS).find(([, look]) => look === f.look)![0],
-      blocksMove: () => true,
+      blocksMove: (_s, f, mover) => !(STEP_OVER[f.look] && mover.type === 'thief' && thiefDef(mover.kind).acrobatic),
     }),
   ],
 });

@@ -87,7 +87,7 @@ describe('fuzz', () => {
         'room a Lab',
         'laser dark 1 1 1,4 2,4 3,4 4,4 5,4',
         'vent 1,3 5,5',
-        'skylight 7,2 5,3',
+        'skylight 3,1 5,3',
         'guard g1 W 5,3 1,3',
         '---',
         'VVV======',
@@ -95,7 +95,7 @@ describe('fuzz', () => {
         '#+#####,,',
         '#aaaaa#,,',
         '#aaaaa#,,',
-        '#aaTaa#,,',
+        '#:BTQa#,,',
         '#######,,',
       ].join('\n'),
     );
