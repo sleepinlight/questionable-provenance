@@ -148,6 +148,14 @@ describe('electronic doors (3.1, section 5)', () => {
     expect(check(after, peek)).toMatch(/already peeked/);
   });
 
+  it('never lock on night staff standing in the doorway (#98 review)', () => {
+    let s = put(TWO_ROOMS('U', ['staff m1 maintenance W 5,3']), 'hacker', 1, 3);
+    s = step(s, override).state;
+    expect(edoor(s).locked).toBe(true);
+    expect(passable(s, DOOR, { type: 'npc', id: 'm1' })).toBe(true);
+    expect(passable(s, DOOR, { type: 'thief', kind: 'safecracker' })).toBe(false);
+  });
+
   it('lock an unlocked door against a patrolling guard while held', () => {
     let s = put(TWO_ROOMS('U', ['guard g1 W 8,3 2,3']), 'hacker', 1, 3);
     expect(passable(s, DOOR, { type: 'guard', id: 'g1' })).toBe(true);

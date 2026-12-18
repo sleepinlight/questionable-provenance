@@ -9,7 +9,7 @@
 
 import { register, fixture, type Mover } from '../registry.ts';
 import type { Point, State } from '../types.ts';
-import { guardAt, thiefAt } from '../world.ts';
+import { guardAt, npcAt, thiefAt } from '../world.ts';
 import { doorOpen } from './door.ts';
 import { lapse, type Held } from './terminal.ts';
 
@@ -28,7 +28,7 @@ declare module '../types.ts' {
 function standsIn(state: State, p: Point, mover: Mover): boolean {
   if (mover.type === 'thief') return thiefAt(state, p)?.kind === mover.kind;
   if (mover.type === 'guard') return guardAt(state, p)?.id === mover.id;
-  return false;
+  return npcAt(state, p)?.id === mover.id;
 }
 
 register({
