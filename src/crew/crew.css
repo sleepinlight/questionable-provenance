@@ -1,0 +1,465 @@
+/* The paper info card and crew bar (issue #25). Colours are the shared
+   variables in src/ui/style.css :root. */
+
+.crew-bar {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.crew-button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  width: 200px;
+  flex: 1;
+  min-height: 44px;
+  max-height: 72px;
+  padding: 4px 10px 4px 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--paper-dim);
+  color: var(--paper-ink);
+  border: 1px solid rgba(var(--paper-ink-rgb), 0.4);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.crew-button[aria-pressed='true'] {
+  background: var(--paper);
+  border-color: var(--paper-ink);
+  box-shadow: inset 3px 0 0 var(--paper-ink);
+}
+
+.crew-button:hover {
+  border-color: var(--paper-ink);
+}
+
+.crew-button:focus-visible,
+.card-tile:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.crew-button.spent .crew-mini,
+.crew-button.spent .crew-name {
+  opacity: 0.55;
+}
+
+.crew-mini {
+  width: 26px;
+  height: 32px;
+  flex: none;
+}
+
+.crew-mini svg,
+.card-bust svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.crew-name {
+  white-space: nowrap;
+}
+
+.crew-name kbd {
+  opacity: 0.5;
+}
+
+/* Holding the piece: a small framed panel, as on the board. */
+.crew-holding {
+  flex: none;
+  width: 8px;
+  height: 10px;
+  background: var(--paper-mark);
+  outline: 1px solid var(--paper-ink);
+}
+
+.crew-button .bars {
+  margin-left: auto;
+}
+
+.bars {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+}
+
+.bars i {
+  display: block;
+  width: 11px;
+  height: 4px;
+  background: var(--paper-ink);
+}
+
+.bars i.off {
+  opacity: 0.2;
+}
+
+.bars.dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.info-card {
+  display: flex;
+  min-width: 0;
+  background: var(--paper);
+  color: var(--paper-ink);
+  border: 1px solid var(--paper-ink);
+  box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.4);
+  letter-spacing: normal;
+}
+
+.card-who {
+  flex: none;
+  width: 330px;
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border-right: 1px solid rgba(var(--paper-ink-rgb), 0.25);
+}
+
+.card-bust {
+  flex: none;
+  width: 112px;
+  height: 128px;
+  background: var(--sheet);
+  border: 1px solid var(--paper-ink);
+}
+
+.card-id {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.card-name {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.card-role {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.card-chip {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  outline: 1px solid rgba(var(--paper-ink-rgb), 0.5);
+}
+
+/* The crew's handwriting, as on the sheet's margin notes. */
+.card-tag {
+  margin-top: 8px;
+  font: italic 15px/1.2 'Bradley Hand', 'Marker Felt', 'Segoe Print', cursive;
+  color: var(--paper-mark);
+}
+
+.card-stats {
+  margin: auto 0 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 10px;
+  align-items: center;
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.card-stats dt {
+  opacity: 0.55;
+}
+
+.card-stats dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+}
+
+.card-acts {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.card-group {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.card-group h4 {
+  all: unset;
+  flex: none;
+  width: 76px;
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+
+.card-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.card-tile {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  position: relative;
+  width: 70px;
+  height: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: var(--paper-tile);
+  color: var(--paper-ink);
+  border: 1px solid rgba(var(--paper-ink-rgb), 0.45);
+  font-size: 8.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.card-tile:hover {
+  border-color: var(--paper-ink);
+}
+
+.card-tile .ic {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.card-tile .ic .laser {
+  stroke: var(--alarm);
+}
+
+.card-cost {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+  align-items: center;
+}
+
+.card-cost i {
+  display: block;
+  width: 6px;
+  height: 3px;
+  background: currentColor;
+}
+
+.card-cost b {
+  font-size: 8px;
+  line-height: 3px;
+}
+
+.card-loud {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  width: 10px;
+  height: 10px;
+  color: var(--paper-mark);
+}
+
+.card-loud svg,
+.card-watch svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+/* Not possible where the thief stands: a dashed outline. */
+.card-tile.off {
+  border-style: dashed;
+  color: rgba(var(--paper-ink-rgb), 0.42);
+}
+
+.card-tile[aria-pressed='true'] {
+  background: var(--paper-ink);
+  color: var(--paper);
+  border-color: var(--paper-ink);
+}
+
+.card-tile[aria-pressed='true'] .card-loud {
+  color: var(--note);
+}
+
+.card-tile.off[aria-pressed='true'] {
+  background: var(--paper-muted);
+  color: rgba(239, 232, 218, 0.75);
+  border: 1px dashed var(--paper);
+  outline: 1px solid var(--paper-ink);
+}
+
+.card-detail {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(var(--paper-ink-rgb), 0.3);
+  font-size: 11px;
+  line-height: 1.45;
+  min-height: 52px;
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  align-items: baseline;
+}
+
+.card-head b {
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.card-c {
+  white-space: nowrap;
+  opacity: 0.75;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+
+.card-c.loud {
+  color: var(--paper-mark);
+  opacity: 1;
+}
+
+.card-why,
+.card-watch {
+  color: var(--paper-mark);
+}
+
+.card-watch {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 10px;
+}
+
+.card-watch svg {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  stroke-width: 2;
+  position: relative;
+  top: 1px;
+}
+
+/* The crew sheet (?crew-sheet): the crew's look in one page for review. */
+.crew-sheet {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  padding: 24px 32px 48px;
+  box-sizing: border-box;
+  background-color: var(--sheet);
+  background-image:
+    linear-gradient(rgba(var(--ink-rgb), 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--ink-rgb), 0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+.crew-sheet h2,
+.crew-sheet h3 {
+  margin: 0 0 14px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.crew-sheet h3 {
+  margin-top: 28px;
+  opacity: 0.7;
+}
+
+.crew-lineup {
+  display: grid;
+  grid-template-columns: repeat(6, 150px);
+  gap: 12px;
+}
+
+.crew-lineup figure {
+  margin: 0;
+}
+
+.crew-lineup svg {
+  display: block;
+  width: 150px;
+  height: 171px;
+  background: rgba(var(--ink-rgb), 0.05);
+  border: 1px solid rgba(var(--ink-rgb), 0.18);
+}
+
+.crew-lineup figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.crew-lineup small {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.crew-sheet-bar {
+  flex-direction: row;
+  flex-wrap: wrap;
+}
+
+.crew-sheet-bar .crew-button {
+  flex: none;
+}
+
+.crew-sheet .info-card {
+  width: 1100px;
+  height: 226px;
+  margin-bottom: 14px;
+}

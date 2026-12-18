@@ -25,6 +25,10 @@ if (params.has('collection')) {
   void import('./art/wall.ts').then(({ showCollectionWall }) =>
     showCollectionWall(document.body.appendChild(document.createElement('div')), localStorage),
   );
+} else if (params.has('crew-sheet')) {
+  // The six thieves' portraits and info cards, for review until the crew-pick screen (#11) shows them.
+  document.querySelector('h1')?.remove();
+  void import('./crew/sheet.ts').then(({ showCrewSheet }) => showCrewSheet(document.body.appendChild(document.createElement('div'))));
 } else if (params.has('seed') || params.has('crew') || params.has('replay')) {
   // The heist screen. The flat view is the default until the three.js view
   // plays a heist as clearly (SPEC.md 2); ?view=3d opens the three.js view,

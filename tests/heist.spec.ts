@@ -23,7 +23,7 @@ async function clickTile(page: Page, tile: { x: number; y: number }): Promise<vo
 }
 
 test('the winning replay of museum 1 plays through the flat view and ends on won', async ({ page }) => {
-  await page.goto('/?seed=museum-1&crew=MS');
+  await page.goto('/?seed=museum-1&crew=MS&view=2d');
   await expect(page.locator('.heist[data-turn="1"]')).toHaveCount(1);
   const pos = { M: { ...START.M! }, S: { ...START.S! } } as Record<string, { x: number; y: number }>;
   const shot = async () => {
@@ -81,7 +81,7 @@ test('the winning replay of museum 1 plays through the flat view and ends on won
 });
 
 test('a replay in the URL loads and shows the finished heist', async ({ page }) => {
-  await page.goto(`/?replay=${MUSEUM_1_WIN}`);
+  await page.goto(`/?replay=${MUSEUM_1_WIN}&view=2d`);
   await expect(page.locator('.heist')).toHaveAttribute('data-status', 'won');
   await expect(page.locator('.heist')).toHaveAttribute('data-turn', '8');
 });

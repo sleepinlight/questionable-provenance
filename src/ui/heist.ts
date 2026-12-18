@@ -32,7 +32,7 @@ import {
   type State,
   type ThiefKind,
 } from '../sim/index.ts';
-import { thiefColour } from './palette.ts';
+import { crewButton, infoCard, type IconName } from '../crew/index.ts';
 import './heist.css';
 
 export interface HeistOptions {
@@ -111,12 +111,16 @@ function load(params: URLSearchParams): { history: Entry[]; note: string } | { e
 
 class Heist {
   private readonly view: BoardView;
-  private readonly el: Record<'top' | 'crew' | 'click' | 'log' | 'banner' | 'forecast' | 'undo' | 'end' | 'message', HTMLElement>;
+  private readonly el: Record<'top' | 'crew' | 'info' | 'click' | 'log' | 'banner' | 'forecast' | 'undo' | 'end' | 'message', HTMLElement>;
   private selected: ThiefKind | null;
   private hover: Point | null = null;
   private forecast = false;
   private busy = false;
   private log: string[] = [];
+  /** The info card tile shown in its detail strip, or null for the first skill. */
+  private cardAct: IconName | null = null;
+  /** Markup last written to the crew bar and card, so a hover elsewhere does not rebuild them. */
+  private drawn = { crew: '', info: '' };
 
   constructor(
     root: HTMLElement,
@@ -128,7 +132,11 @@ class Heist {
     const board = el('div', 'heist-board');
     const top = el('header', 'heist-top');
     const side = el('aside', 'heist-side');
-    const crew = el('footer', 'heist-crew');
+    const dock = el('footer', 'heist-dock');
+    const crew = el('div', 'crew-bar');
+    const info = el('section', 'info-card');
+    info.setAttribute('aria-label', 'Selected thief');
+    dock.append(crew, info);
     const click = el('div', 'heist-click');
     const log = el('ol', 'heist-log');
     const message = el('div', 'heist-message');
@@ -138,6 +146,7 @@ class Heist {
     const end = button('End turn', 'Enter');
     end.classList.add('heist-end');
     side.append(
+      banner,
       legend(),
       el('h3', 'heist-h', 'A click will'),
       click,
@@ -146,9 +155,9 @@ class Heist {
       log,
     );
     side.querySelector('.heist-buttons')!.append(forecast, undo, end);
-    screen.append(board, top, side, crew, message, banner);
+    screen.append(board, top, side, dock, message);
     root.append(screen);
-    this.el = { top, crew, click, log, banner, forecast, undo, end, message };
+    this.el = { top, crew, info, click, log, banner, forecast, undo, end, message };
     screen.dataset.busy = 'false';
     message.hidden = true;
 
@@ -160,6 +169,20 @@ class Heist {
     forecast.addEventListener('click', () => this.toggleForecast());
     undo.addEventListener('click', () => this.undo());
     end.addEventListener('click', () => void this.act({ kind: 'end' }));
+    crew.addEventListener('click', (e) => {
+      const kind = (e.target as Element).closest<HTMLElement>('[data-thief]')?.dataset.thief;
+      if (kind && !this.busy) this.select(kind);
+    });
+    // Pointing at or clicking a tile explains it in the detail strip.
+    const showAct = (e: Event) => {
+      const act = (e.target as Element).closest<HTMLElement>('[data-act]')?.dataset.act as IconName | undefined;
+      if (!act || act === this.cardAct) return;
+      this.cardAct = act;
+      this.refresh();
+      if (e.type === 'click') info.querySelector<HTMLElement>(`[data-act="${act}"]`)?.focus();
+    };
+    info.addEventListener('click', showAct);
+    info.addEventListener('pointerover', showAct);
     window.addEventListener('keydown', (e) => this.key(e));
     window.heist = { text: () => renderText(this.state), replay: () => this.replay() };
     if (note) this.say(note);
@@ -248,6 +271,7 @@ class Heist {
   }
 
   private select(kind: ThiefKind): void {
+    if (kind !== this.selected) this.cardAct = null;
     this.selected = kind;
     const t = this.state.crew.find((x) => x.kind === kind);
     if (t) this.view.focus(t.pos);
@@ -378,21 +402,13 @@ class Heist {
       el('span', 'heist-piece', `Target: ${state.map.target.title}, ${state.map.target.artist}`),
     );
 
-    this.el.crew.replaceChildren(
-      ...state.crew.map((t, i) => {
-        const card = el('button', `heist-card${t.kind === this.selected ? ' on' : ''}${t.ap === 0 ? ' spent' : ''}`);
-        card.dataset.thief = t.kind;
-        const chip = el('span', 'heist-chip');
-        chip.style.background = thiefColour(t.kind);
-        const pips = el('span', 'heist-pips');
-        for (let k = 0; k < 2; k++) pips.append(el('i', k < t.ap ? '' : 'off'));
-        const row = el('span', 'heist-row');
-        row.append(chip, el('b', '', `${i + 1} ${name(t.kind)}`), pips);
-        card.append(row, el('small', '', state.target.holder === t.kind ? (state.status === 'won' ? 'Delivered the piece.' : 'Holding the piece. Get to the van.') : `${t.ap} AP · move ${thiefDef(t.kind).move}`));
-        card.addEventListener('click', () => !this.busy && this.select(t.kind));
-        return card;
-      }),
-    );
+    const crewHtml = state.crew
+      .map((t, i) => crewButton(t.kind, i + 1, t.ap, t.kind === this.selected, state.target.holder === t.kind))
+      .join('');
+    if (crewHtml !== this.drawn.crew) this.el.crew.innerHTML = this.drawn.crew = crewHtml;
+    const infoHtml = this.selected ? infoCard(this.selected, state, this.cardAct) : '';
+    if (infoHtml !== this.drawn.info) this.el.info.innerHTML = this.drawn.info = infoHtml;
+    this.el.info.hidden = infoHtml === '';
 
     this.el.forecast.querySelector('b')!.textContent = `Next turn: ${this.forecast ? 'on' : 'off'}`;
     this.el.forecast.classList.toggle('on', this.forecast);
