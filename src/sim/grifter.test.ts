@@ -3,7 +3,7 @@
 // Crews are three (CREW_SIZE); the third thief waits in the van.
 
 import { describe, expect, it } from 'vitest';
-import roomText from './grifter-test.txt?raw';
+import roomText from './test-museums/grifter-test.txt?raw';
 import { newState, parseMuseum } from './museum.ts';
 import { decodeReplay } from './replay.ts';
 import { check, step } from './step.ts';

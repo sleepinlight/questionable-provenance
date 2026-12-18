@@ -1,6 +1,7 @@
-// Grifter test room (#9): a fixture for grifter.test.ts, not one of the
-// hand-made museums, because the search bot does not plan chats yet and the
-// fun check would call it unwinnable. One guard holds a post next to the case,
+// Grifter test room (#9), for grifter.test.ts and
+// `node tools/qp.mjs fuzz --museum src/sim/test-museums/grifter-test.txt`.
+// Not a hand-made museum: the search bot does not plan chats yet, so the fun
+// check would call it unwinnable. One guard holds a post next to the case,
 // facing the door, and its cone covers the room from one step inside the door.
 // Nobody but the Grifter reaches the case unseen. He walks in, ignored, stands
 // south of the guard and chats it round to face him, away from the case, while
