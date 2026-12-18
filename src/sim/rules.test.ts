@@ -4,10 +4,10 @@
 // alarm.test.ts.
 
 import { describe, expect, it } from 'vitest';
-import { moveOptions } from './preview.ts';
+import { moveOptions, reachOptions } from './preview.ts';
 import { check, legalActions, step } from './step.ts';
 import { end, move, put, run, setup } from './test-helpers.ts';
-import type { Point, State } from './types.ts';
+import type { Point, State, ThiefKind } from './types.ts';
 import { nextTurn, playerView } from './view.ts';
 import { allWatches, opaque, pathTo } from './world.ts';
 
@@ -443,5 +443,29 @@ describe('move previews (3.3)', () => {
     const options = moveOptions(s, 'safecracker');
     expect(options.find((o) => o.to.x === 4 && o.to.y === 7)).toEqual({ to: { x: 4, y: 7 }, path: ['S', 'E'], exposed: 0 });
     expect(options.find((o) => o.to.x === 5 && o.to.y === 5)?.exposed).toBeGreaterThan(0);
+  });
+
+  const TRIO: ThiefKind[] = ['muscle', 'safecracker', 'acrobat'];
+  const reach = (s: State, kind: ThiefKind) =>
+    Object.fromEntries(reachOptions(s, kind).map((o) => [`${o.to.x},${o.to.y}`, o.moves]));
+
+  it('reach this turn: each tile with the fewest moves, and a second move only from where the first may end', () => {
+    const corridor = ['=VVV==========', '##############', '#............#', '#############T'];
+    // The Muscle (move 3) cannot end on the Safecracker at 4,2, so the first move stops at 3,2 and the second at 6,2.
+    const s = put(put(setup([], corridor, TRIO), 'muscle', 1, 2), 'safecracker', 4, 2);
+    expect(reach(s, 'muscle')).toEqual({ '2,2': 1, '3,2': 1, '5,2': 2, '6,2': 2 });
+    const spent = step(s, move('muscle', 'E')).state;
+    expect(reach(spent, 'muscle')).toEqual({ '1,2': 1, '3,2': 1, '5,2': 1 });
+    expect(reach(step(spent, move('muscle', 'W')).state, 'muscle')).toEqual({});
+  });
+
+  it('reach this turn: only the Acrobat steps over a row of benches', () => {
+    const hall = ['=VVV=====', '#########', '#.......#', '#BBBBBBB#', '#.......#', '#......T#', '#########'];
+    const s = put(put(setup([], hall, TRIO), 'acrobat', 1, 2), 'muscle', 7, 2);
+    expect(Object.keys(reach(s, 'muscle')).every((k) => k.endsWith(',2'))).toBe(true);
+    const acrobat = reach(s, 'acrobat');
+    expect(acrobat['1,4']).toBe(1);
+    expect(acrobat['6,5']).toBe(2);
+    expect(acrobat['7,2']).toBeUndefined();
   });
 });

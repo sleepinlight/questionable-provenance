@@ -16,6 +16,7 @@ import {
   decodeReplay,
   encodeReplay,
   moveOptions,
+  reachOptions,
   newState,
   nextTurn,
   playerView,
@@ -480,7 +481,7 @@ class Heist {
     const onAction = this.hover && this.choices().some((c) => c.left && same(c.tile, this.hover!));
     return {
       selected: this.selected,
-      reachable: options.map((o) => ({ tile: o.to, exposed: o.exposed })),
+      reachable: sel ? reachOptions(state, sel.kind).map((o) => ({ tile: o.to, moves: o.moves, exposed: o.exposed })) : [],
       path:
         sel && hovered && !onAction
           ? { tiles: walk(sel.pos, hovered.path), dirs: hovered.path, exposed: hovered.exposed }
@@ -571,7 +572,7 @@ class Heist {
     if (!this.hover) {
       if (!sel) return 'Select a thief: click one, or press 1 to 3.';
       if (sel.ap < 1) return `${name(sel.kind)} is out of AP. Select another thief or end the turn.`;
-      return `Point at a tile. Boxes show where ${name(sel.kind)} can end a move; amber boxes are watched.`;
+      return `Point at a tile. The outlined floor is where ${name(sel.kind)} can get this turn, and a tile shows the moves it takes; amber is watched.`;
     }
     const left = this.clickAt(this.hover, 'left');
     const right = this.clickAt(this.hover, 'right');
@@ -712,7 +713,7 @@ function legend(): HTMLElement {
   const rows: [string, string][] = [
     ['watched', 'Watched now. Stepping here is seen.'],
     ['next', 'Watched during next security phase (N).'],
-    ['reach', 'Where the selected thief can end a move.'],
+    ['reach', 'Where the selected thief can get this turn. Point at a tile for 1 or 2 moves.'],
     ['exposed', 'Reachable, but only through watched tiles.'],
     ['action', 'A skill: point at it to read what it does.'],
   ];

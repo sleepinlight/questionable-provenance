@@ -1,9 +1,12 @@
 // Move previews: where a thief can end one move, by the safest path. Paths
 // avoid tiles watched by watchers the crew can see (3.3); a path that cannot
 // avoid them reports how many watched tiles it crosses, for the amber warning.
+// reachOptions widens this to every tile the thief can end on this turn with
+// the AP left, and how many moves each takes.
 
 import { add, DIRS, same } from './grid.ts';
-import type { Dir, Point, State, ThiefKind } from './types.ts';
+import { actionDef } from './registry.ts';
+import type { Dir, Point, State, Thief, ThiefKind } from './types.ts';
 import { visibleWatched } from './view.ts';
 import { canEnter, crewMember, moveRange, tileIndex, tileTaken } from './world.ts';
 
@@ -14,18 +17,24 @@ export interface MoveOption {
   exposed: number;
 }
 
+/** A tile the thief can end on this turn. */
+export interface ReachOption {
+  to: Point;
+  /** Moves it takes, fewest first: 1 is one move from where the thief stands. */
+  moves: number;
+  /** Watched tiles the safest way there walks through, over all its moves. */
+  exposed: number;
+}
+
 /**
- * One option per tile the thief can end a move on, choosing for each the path
- * that crosses the fewest watched tiles, then the shortest, then the first in
- * N, E, S, W order.
+ * Every tile one move from `from` reaches, keyed by tile index, choosing for
+ * each the path that crosses the fewest watched tiles, then the shortest,
+ * then the first in N, E, S, W order. Includes tiles the move may not end on.
  */
-export function moveOptions(state: State, kind: ThiefKind): MoveOption[] {
-  const thief = crewMember(state, kind);
-  if (!thief) return [];
-  const watched = new Set(visibleWatched(state).map((p) => tileIndex(state.map, p)));
-  const mover = { type: 'thief', kind } as const;
+function oneMove(state: State, thief: Thief, from: Point, watched: Set<number>): Map<number, MoveOption> {
+  const mover = { type: 'thief', kind: thief.kind } as const;
   const best = new Map<number, MoveOption>();
-  let layer: MoveOption[] = [{ to: thief.pos, path: [], exposed: 0 }];
+  let layer: MoveOption[] = [{ to: from, path: [], exposed: 0 }];
   for (let depth = 1; depth <= moveRange(state, thief); depth++) {
     const next = new Map<number, MoveOption>();
     for (const o of layer) {
@@ -44,7 +53,47 @@ export function moveOptions(state: State, kind: ThiefKind): MoveOption[] {
       if (!have || o.exposed < have.exposed) best.set(i, o);
     }
   }
-  return [...best.values()].filter(
-    (o) => !same(o.to, thief.pos) && !tileTaken(state, o.to, thief.kind),
-  );
+  return best;
+}
+
+const watchedNow = (state: State) => new Set(visibleWatched(state).map((p) => tileIndex(state.map, p)));
+
+/** True if a move by this thief may end on p. */
+const endsOn = (state: State, thief: Thief, p: Point) => !same(p, thief.pos) && !tileTaken(state, p, thief.kind);
+
+/** One option per tile the thief can end a move on, by the path oneMove chooses. */
+export function moveOptions(state: State, kind: ThiefKind): MoveOption[] {
+  const thief = crewMember(state, kind);
+  if (!thief) return [];
+  return [...oneMove(state, thief, thief.pos, watchedNow(state)).values()].filter((o) => endsOn(state, thief, o.to));
+}
+
+/**
+ * Every tile the thief can end on this turn by moving, with as many moves as
+ * its AP pays for: one entry per tile, with the fewest moves it takes and,
+ * among those, the fewest watched tiles crossed. Each move after the first
+ * starts where an earlier move may end, so it follows the same rules as
+ * moveOptions: doors, room features and what each thief may step over.
+ */
+export function reachOptions(state: State, kind: ThiefKind): ReachOption[] {
+  const thief = crewMember(state, kind);
+  const cost = actionDef('move')?.cost ?? 1;
+  if (!thief || cost <= 0) return [];
+  const watched = watchedNow(state);
+  const best = new Map<number, ReachOption>();
+  let starts: ReachOption[] = [{ to: thief.pos, moves: 0, exposed: 0 }];
+  for (let moves = 1; moves * cost <= thief.ap && starts.length > 0; moves++) {
+    const found = new Map<number, ReachOption>();
+    for (const start of starts) {
+      for (const [i, o] of oneMove(state, thief, start.to, watched)) {
+        if (best.has(i) || !endsOn(state, thief, o.to)) continue;
+        const exposed = start.exposed + o.exposed;
+        const have = found.get(i);
+        if (!have || exposed < have.exposed) found.set(i, { to: o.to, moves, exposed });
+      }
+    }
+    for (const [i, o] of found) best.set(i, o);
+    starts = [...found.values()];
+  }
+  return [...best.values()];
 }
