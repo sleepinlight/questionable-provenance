@@ -105,11 +105,38 @@ test('a heist won here ends on the debrief: score, other crews, the share line, 
   await expect(page.locator('.wall-piece')).toHaveCount(1);
 });
 
+test('the collection hangs the piece the debrief named, from the museum target line (#131)', async ({ page }) => {
+  await playLastMove(page);
+  await expect(page.locator('.debrief figcaption')).toHaveText('Quiet Arithmetic No. 4, Ines Marchetti');
+  await page.goto('/?collection');
+  await expect(page.locator('.wall-piece')).toHaveCount(1);
+  await expect(page.locator('.wall-title')).toHaveText('Quiet Arithmetic No. 4');
+  await expect(page.locator('.wall-artist')).toHaveText('Ines Marchetti, 1971');
+  await expect(page.locator('.wall-note')).toHaveText('Oil on board. Three ochre bars that refuse to line up.');
+  await expect(page.locator('.wall-medium')).toHaveCount(0);
+  await page.screenshot({ path: 'screenshots/collection-after-win.png' });
+});
+
 test('a finished replay loaded from a link shows the debrief but records nothing', async ({ page }) => {
   await page.goto(`/?replay=${MUSEUM_1_WIN}&view=2d`);
   await expect(page.locator('.debrief-best')).toHaveText(/A replay: watched, not stolen/);
   expect(await page.evaluate(() => [localStorage.getItem('questionable-provenance.collection.v1'), localStorage.getItem('questionable-provenance.best.v1')])).toEqual([null, null]);
   await page.screenshot({ path: 'screenshots/debrief-replay.png' });
+});
+
+test('a win played after undoing into a loaded replay is recorded', async ({ page }) => {
+  // The link ends with a step west that the player takes back before winning another way.
+  await page.goto(`/?replay=${ONE_MOVE_LEFT}_Smove.pW&view=2d`);
+  await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
+  await page.keyboard.press('z');
+  await expect(page.locator('.heist-message')).toHaveText('Move undone.');
+  await page.keyboard.press('2');
+  const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 5, y: 1 }));
+  await page.mouse.move(c.x, c.y);
+  await page.mouse.click(c.x, c.y);
+  await expect(page.locator('.debrief-best')).toHaveText('First win for this crew here.');
+  await page.goto('/?collection');
+  await expect(page.locator('.wall-piece')).toHaveCount(1);
 });
 
 test('the debrief still shows when storage refuses the write', async ({ page }) => {

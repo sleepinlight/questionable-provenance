@@ -2,7 +2,7 @@
 // desk nobody stands on; the security room's terminal also shows every guard
 // (hacker.ts). A museum wires each terminal to devices with a header line. A
 // device is any fixture that carries the Held fields: camera.ts and
-// electronic-door.ts today, so a new device needs no edit here.
+// electronic-door.ts and laser.ts today, so a new device needs no edit here.
 //
 // Holding: the Hacker pays to hold a device through one security phase and
 // the next player phase. A device lets go at the start of the first security
@@ -36,9 +36,6 @@ declare module '../types.ts' {
 export interface Held {
   /** The turn the Hacker last paid to hold it, or 0 while nobody holds it. */
   hacked: number;
-  /** A lock as it rests; while held, `locked` is the other way round. Only on devices with a lock. */
-  resting?: boolean;
-  locked?: boolean;
 }
 
 type Terminal = Extract<Fixture, { kind: 'terminal' }>;
@@ -56,7 +53,6 @@ export function held(f: Held): boolean {
 /** Take or renew hold of a device this turn. */
 export function hold(state: State, f: Held): void {
   f.hacked = state.turn;
-  if (f.resting !== undefined) f.locked = !f.resting;
 }
 
 /**
@@ -72,7 +68,6 @@ export function lapse(state: State, f: Held): boolean {
 
 function letGo(f: Held): void {
   f.hacked = 0;
-  if (f.resting !== undefined) f.locked = f.resting;
 }
 
 /** Let go of every held device but `keep`, and switch the monitors off. */

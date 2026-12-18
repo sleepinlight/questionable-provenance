@@ -4,7 +4,7 @@
 // the paths in events, and reports pointer input in tiles.
 
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
-import { thiefDef, type Dir, type Fixture, type PlayerView, type Point, type SimEvent } from '../sim/index.ts';
+import { same, thiefDef, type Dir, type Fixture, type PlayerView, type Point, type SimEvent } from '../sim/index.ts';
 import { crowdOffsets, ink, MOTION, PALETTE, PANELS, thiefColour, walkMs, walkProgress } from '../look/index.ts';
 import { lookOf } from './fixtures/index.ts';
 
@@ -838,12 +838,16 @@ function drawOverlay(g: CanvasRenderingContext2D, view: PlayerView, o: BoardOver
   for (const r of o.reachable) {
     const px = r.tile.x * ts;
     const py = r.tile.y * ts;
-    g.fillStyle = r.exposed ? 'rgba(245,165,36,0.18)' : ink(0.1);
+    // Tiles two moves away are fainter; the hovered one shows its number of moves.
+    const far = r.moves > 1 ? 0.5 : 1;
+    g.fillStyle = r.exposed ? `rgba(245,165,36,${0.18 * far})` : ink(0.1 * far);
     g.fillRect(px + 2, py + 2, ts - 4, ts - 4);
-    g.strokeStyle = r.exposed ? PALETTE.note : ink(0.45);
+    g.strokeStyle = r.exposed ? PALETTE.note : ink(0.45 * far);
     g.lineWidth = 1;
     g.strokeRect(px + 2.5, py + 2.5, ts - 5, ts - 5);
-    if (r.exposed) label(g, '!', px + ts / 2, py + ts / 2, ts * 1.2, PALETTE.note, 'center', 'middle');
+    const hovered = o.hover && same(o.hover, r.tile);
+    const mark = hovered ? String(r.moves) : r.exposed ? '!' : '';
+    if (mark) label(g, mark, px + ts / 2, py + ts / 2, ts * 1.2, r.exposed ? PALETTE.note : ink(0.95), 'center', 'middle');
   }
   for (const a of o.actions) {
     const px = a.tile.x * ts;

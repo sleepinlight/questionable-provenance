@@ -4,10 +4,10 @@
 // alarm.test.ts.
 
 import { describe, expect, it } from 'vitest';
-import { moveOptions } from './preview.ts';
+import { moveOptions, reachOptions } from './preview.ts';
 import { check, legalActions, step } from './step.ts';
 import { end, move, put, run, setup } from './test-helpers.ts';
-import type { Point, State } from './types.ts';
+import type { Point, State, ThiefKind } from './types.ts';
 import { nextTurn, playerView } from './view.ts';
 import { allWatches, opaque, pathTo } from './world.ts';
 
@@ -56,7 +56,7 @@ describe('moving (3.1, 3.2, section 4)', () => {
     expect(check(s, move('safecracker', 'E'))).toBeNull();
     const r = step(s, end);
     expect(r.state.turn).toBe(2);
-    expect(r.state.crew.map((t) => t.ap)).toEqual([2, 2]);
+    expect(r.state.crew.map((t) => t.ap)).toEqual([2, 2, 2]);
     expect(r.events.map((e) => e.type)).toEqual(['turnEnded', 'turnStarted']);
   });
 
@@ -387,6 +387,7 @@ describe('the van (3.1)', () => {
     expect(s.crew.map((t) => t.pos)).toEqual([
       { x: 1, y: 1 },
       { x: 2, y: 1 },
+      { x: 3, y: 1 },
     ]);
     expect(check(s, move('muscle', 'E'))).toBeNull();
     expect(moveOptions(s, 'muscle').map((o) => o.to)).toContainEqual({ x: 2, y: 1 });
@@ -403,6 +404,7 @@ describe('the van (3.1)', () => {
     const r = step(s, move('safecracker', 'NWW'));
     expect(r.state.status).toBe('won');
     expect(r.state.crew.map((t) => t.pos)).toEqual([
+      { x: 3, y: 0 },
       { x: 3, y: 0 },
       { x: 3, y: 0 },
     ]);
@@ -443,5 +445,33 @@ describe('move previews (3.3)', () => {
     const options = moveOptions(s, 'safecracker');
     expect(options.find((o) => o.to.x === 4 && o.to.y === 7)).toEqual({ to: { x: 4, y: 7 }, path: ['S', 'E'], exposed: 0 });
     expect(options.find((o) => o.to.x === 5 && o.to.y === 5)?.exposed).toBeGreaterThan(0);
+  });
+
+  const TRIO: ThiefKind[] = ['muscle', 'safecracker', 'acrobat'];
+  const reach = (s: State, kind: ThiefKind) =>
+    Object.fromEntries(reachOptions(s, kind).map((o) => [`${o.to.x},${o.to.y}`, o.moves]));
+
+  it('reach this turn: each tile with the fewest moves, and a second move only from where the first may end', () => {
+    const corridor = ['=VVV==========', '##############', '#............#', '#############T'];
+    // The Muscle (move 3) cannot end on the Safecracker at 4,2, so the first move stops at 3,2 and the second at 6,2.
+    const s = put(put(setup([], corridor, TRIO), 'muscle', 1, 2), 'safecracker', 4, 2);
+    expect(reach(s, 'muscle')).toEqual({ '2,2': 1, '3,2': 1, '5,2': 2, '6,2': 2 });
+    // The first move toward 6,2 is a legal move that stops short of the Safecracker.
+    const first = reachOptions(s, 'muscle').find((o) => o.to.x === 6)!.first;
+    expect(first).toEqual(['E', 'E']);
+    expect(check(s, { kind: 'move', thief: 'muscle', path: first })).toBeNull();
+    const spent = step(s, move('muscle', 'E')).state;
+    expect(reach(spent, 'muscle')).toEqual({ '1,2': 1, '3,2': 1, '5,2': 1 });
+    expect(reach(step(spent, move('muscle', 'W')).state, 'muscle')).toEqual({});
+  });
+
+  it('reach this turn: only the Acrobat steps over a row of benches', () => {
+    const hall = ['=VVV=====', '#########', '#.......#', '#BBBBBBB#', '#.......#', '#......T#', '#########'];
+    const s = put(put(setup([], hall, TRIO), 'acrobat', 1, 2), 'muscle', 7, 2);
+    expect(Object.keys(reach(s, 'muscle')).every((k) => k.endsWith(',2'))).toBe(true);
+    const acrobat = reach(s, 'acrobat');
+    expect(acrobat['1,4']).toBe(1);
+    expect(acrobat['6,5']).toBe(2);
+    expect(acrobat['7,2']).toBeUndefined();
   });
 });

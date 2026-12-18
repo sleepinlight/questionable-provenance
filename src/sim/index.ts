@@ -7,7 +7,7 @@ export { step, check, legalActions, forecast, type WatcherForecast } from './ste
 export { crewSize, newState, parseMuseum, type Museum, type MuseumDraft } from './museum.ts';
 export { handMadeIds, handMadeMuseum } from './museums/index.ts';
 export { playerView, nextTurn, type PlayerView, type GuardSighting, type NpcSighting, type NextTurn } from './view.ts';
-export { moveOptions, type MoveOption } from './preview.ts';
+export { moveOptions, reachOptions, type MoveOption, type ReachOption } from './preview.ts';
 export { actionChoices, type ActionChoice } from './choices.ts';
 export { canWin, crewCount, planAnswers, winningCrews, type PlanAnswer } from './crews.ts';
 export { score, type Score } from './score.ts';
@@ -21,4 +21,6 @@ export { nightClock, policeCountdown, exits } from './alarm.ts';
 export { travel, travelRoute, type TravelOrder, type TravelResult, type TravelStop } from './travel.ts';
 export { DIRS, DELTA, add, same, walk, chebyshev } from './grid.ts';
 /** The rules numbers (SPEC.md sections 3 and 4), for callers outside src/sim. */
+export { laserCut, laserLive } from './mechanics/laser.ts';
+export { doorLocked } from './mechanics/electronic-door.ts';
 export * as tuning from './tuning.ts';
