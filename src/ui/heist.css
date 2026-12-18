@@ -101,8 +101,13 @@
 }
 
 .swatch.reach {
-  border: 1px solid rgba(var(--ink-rgb), 0.6);
-  background: rgba(var(--ink-rgb), 0.12);
+  /* The reachable floor: one move strong, two moves faint, a dashed line between, a solid edge round both. */
+  --c: var(--reach, rgb(var(--ink-rgb)));
+  width: 24px;
+  border: 2px solid var(--c);
+  background:
+    linear-gradient(var(--c) 50%, transparent 50%) center / 2px 6px repeat-y,
+    linear-gradient(90deg, color-mix(in srgb, var(--c) 45%, transparent) 50%, color-mix(in srgb, var(--c) 18%, transparent) 50%);
 }
 
 .swatch.exposed {
