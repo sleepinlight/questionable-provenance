@@ -22,6 +22,8 @@ export interface ReachOption {
   to: Point;
   /** Moves it takes, fewest first: 1 is one move from where the thief stands. */
   moves: number;
+  /** The first of those moves, a legal move path from where the thief stands. */
+  first: Dir[];
   /** Watched tiles the safest way there walks through, over all its moves. */
   exposed: number;
 }
@@ -81,7 +83,7 @@ export function reachOptions(state: State, kind: ThiefKind): ReachOption[] {
   const cost = actionDef('move')!.cost;
   const watched = watchedNow(state);
   const best = new Map<number, ReachOption>();
-  let starts: ReachOption[] = [{ to: thief.pos, moves: 0, exposed: 0 }];
+  let starts: ReachOption[] = [{ to: thief.pos, moves: 0, first: [], exposed: 0 }];
   for (let moves = 1; moves * cost <= thief.ap && starts.length > 0; moves++) {
     const found = new Map<number, ReachOption>();
     for (const start of starts) {
@@ -89,7 +91,7 @@ export function reachOptions(state: State, kind: ThiefKind): ReachOption[] {
         if (best.has(i) || !endsOn(state, thief, o.to)) continue;
         const exposed = start.exposed + o.exposed;
         const have = found.get(i);
-        if (!have || exposed < have.exposed) found.set(i, { to: o.to, moves, exposed });
+        if (!have || exposed < have.exposed) found.set(i, { to: o.to, moves, first: moves === 1 ? o.path : start.first, exposed });
       }
     }
     for (const [i, o] of found) best.set(i, o);

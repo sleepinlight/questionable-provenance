@@ -31,10 +31,12 @@ import {
   type Action,
   type Point,
   type SimEvent,
+  type ReachOption,
   type State,
   type ThiefKind,
 } from '../sim/index.ts';
 import { crewButton, infoCard } from '../crew/index.ts';
+import { thiefColour } from '../look/index.ts';
 import { showDebrief } from './debrief.ts';
 import { museumFor } from './seeds.ts';
 import './heist.css';
@@ -128,6 +130,7 @@ class Heist {
   /** Markup last written to the crew bar and card, so a hover elsewhere does not rebuild them. */
   private drawn = { crew: '', info: '' };
   private choiceCache: { state: State; thief: ThiefKind; choices: TileChoice[] } | null = null;
+  private reachCache: { state: State; thief: ThiefKind; options: ReachOption[] } | null = null;
 
   constructor(
     private readonly root: HTMLElement,
@@ -260,6 +263,16 @@ class Heist {
         text: option.exposed
           ? `move ${option.path.length}, 1 AP. Crosses ${option.exposed} watched tile${option.exposed > 1 ? 's' : ''}: you will be seen`
           : `move ${option.path.length}, 1 AP`,
+      };
+    }
+    // A tile two moves away this turn: the click makes the first move toward it, by the outline's own route.
+    const far = button === 'left' && sel && sel.ap >= 1 ? this.reach().find((o) => same(o.to, tile) && o.moves > 1) : undefined;
+    if (sel && far) {
+      const warn = far.exposed ? `. The way crosses ${far.exposed} watched tile${far.exposed > 1 ? 's' : ''}: you will be seen` : '';
+      return {
+        kind: 'act',
+        action: { kind: 'move', thief: sel.kind, path: far.first },
+        text: `${far.moves} moves away: this click makes the first (move ${far.first.length}, 1 AP), then click again${warn}`,
       };
     }
     // Several thieves can share a van tile: each click selects the next one there.
@@ -401,6 +414,16 @@ class Heist {
     return this.state.crew.find((t) => t.kind === this.selected) ?? null;
   }
 
+  /** Every tile the selected thief can end on this turn, cached per state and selection. */
+  private reach() {
+    const sel = this.selectedThief();
+    if (!sel) return [];
+    if (this.reachCache?.state !== this.state || this.reachCache.thief !== sel.kind) {
+      this.reachCache = { state: this.state, thief: sel.kind, options: reachOptions(this.state, sel.kind) };
+    }
+    return this.reachCache.options;
+  }
+
   private moves() {
     const sel = this.selectedThief();
     return sel && sel.ap >= 1 ? moveOptions(this.state, sel.kind) : [];
@@ -481,15 +504,19 @@ class Heist {
     const sel = this.selectedThief();
     const options = this.moves();
     const hovered = this.hover && options.find((o) => same(o.to, this.hover!));
+    // Two moves away: draw the first move, which is what a click there makes.
+    const far = !hovered && this.hover ? this.reach().find((o) => same(o.to, this.hover!) && o.moves > 1) : undefined;
     // A left click on a tile action replaces the move, so its path is not drawn.
     const onAction = this.hover && this.choices().some((c) => c.left && same(c.tile, this.hover!));
     return {
       selected: this.selected,
-      reachable: sel ? reachOptions(state, sel.kind).map((o) => ({ tile: o.to, moves: o.moves, exposed: o.exposed })) : [],
+      reachable: this.reach().map((o) => ({ tile: o.to, moves: o.moves, exposed: o.exposed })),
       path:
         sel && hovered && !onAction
           ? { tiles: walk(sel.pos, hovered.path), dirs: hovered.path, exposed: hovered.exposed }
-          : null,
+          : sel && far && !onAction
+            ? { tiles: walk(sel.pos, far.first), dirs: far.first, exposed: far.exposed }
+            : null,
       actions: this.choices().map((c) => ({
         tile: c.tile,
         label: [c.left && `click: ${c.left.label}`, c.right && `right-click: ${c.right.label}`].filter(Boolean).join('\n'),
@@ -505,6 +532,10 @@ class Heist {
     const screen = this.el.top.closest<HTMLElement>('.heist')!;
     screen.dataset.status = state.status;
     screen.dataset.turn = String(state.turn);
+    // The legend's reach swatch wears the selected thief's colour, as the board does.
+    const sel = this.selectedThief();
+    if (sel) screen.style.setProperty('--reach', thiefColour(sel.kind));
+    else screen.style.removeProperty('--reach');
 
     const view = playerView(state);
     screen.dataset.alarm = view.alarm ? 'on' : 'off';

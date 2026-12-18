@@ -454,6 +454,10 @@ describe('move previews (3.3)', () => {
     // The Muscle (move 3) cannot end on the Safecracker at 4,2, so the first move stops at 3,2 and the second at 6,2.
     const s = put(put(setup([], corridor, TRIO), 'muscle', 1, 2), 'safecracker', 4, 2);
     expect(reach(s, 'muscle')).toEqual({ '2,2': 1, '3,2': 1, '5,2': 2, '6,2': 2 });
+    // The first move toward 6,2 is a legal move that stops short of the Safecracker.
+    const first = reachOptions(s, 'muscle').find((o) => o.to.x === 6)!.first;
+    expect(first).toEqual(['E', 'E']);
+    expect(check(s, { kind: 'move', thief: 'muscle', path: first })).toBeNull();
     const spent = step(s, move('muscle', 'E')).state;
     expect(reach(spent, 'muscle')).toEqual({ '1,2': 1, '3,2': 1, '5,2': 1 });
     expect(reach(step(spent, move('muscle', 'W')).state, 'muscle')).toEqual({});

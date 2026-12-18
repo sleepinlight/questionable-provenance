@@ -301,8 +301,10 @@ export class Overlay {
     }
     this.reachExposed.set(o.reachable.filter((r) => r.exposed > 0).map((r) => ({ p: r.tile })));
     this.actions.set(o.actions.map((a) => ({ p: a.tile, turn: Math.PI / 4 })));
-    // The hovered tile shows its number of moves instead of the path's last chevron.
-    const steps = o.path ? o.path.tiles.map((p, i) => ({ p, turn: TURN[o.path!.dirs[i] as Dir] })).slice(0, -1) : [];
+    // The hovered tile shows its number of moves instead of a chevron.
+    const steps = o.path
+      ? o.path.tiles.map((p, i) => ({ p, turn: TURN[o.path!.dirs[i] as Dir] })).filter((s) => !(o.hover && s.p.x === o.hover.x && s.p.y === o.hover.y))
+      : [];
     (o.path && o.path.exposed > 0 ? this.pathExposed : this.path).set(steps);
     (o.path && o.path.exposed > 0 ? this.path : this.pathExposed).set([]);
     this.hover.set(o.hover ? [{ p: o.hover }] : []);
