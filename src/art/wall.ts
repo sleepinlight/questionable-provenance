@@ -18,11 +18,14 @@ function card(piece: Acquisition): HTMLElement {
   const frame = el('div', `wall-frame wall-frame-${art.kind}`);
   frame.append(artworkCanvas(art, 150));
   const label = el('figcaption', 'wall-label');
+  // The museum's label for the target wins over the generated one; its note
+  // carries the medium, so there is no separate medium line.
+  const named = piece.label;
   label.append(
-    el('b', 'wall-title', art.title),
-    el('span', 'wall-artist', `${art.artist}, ${art.year}`),
-    el('span', 'wall-medium', art.medium),
-    el('span', 'wall-note', art.note),
+    el('b', 'wall-title', named?.title ?? art.title),
+    el('span', 'wall-artist', named ? `${named.artist}, ${named.year}` : `${art.artist}, ${art.year}`),
+    ...(named ? [] : [el('span', 'wall-medium', art.medium)]),
+    el('span', 'wall-note', named?.note ?? art.note),
     el('span', 'wall-provenance', provenance(piece)),
   );
   item.append(frame, label);

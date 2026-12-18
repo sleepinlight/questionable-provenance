@@ -58,4 +58,11 @@ describe('collection', () => {
     store.setItem('questionable-provenance.collection.v1', JSON.stringify([piece, { seed: 4 }]));
     expect(loadCollection(store)).toEqual([piece]);
   });
+
+  it("keeps the stolen target's label and skips a malformed one", () => {
+    const store = memory();
+    const label = { title: 'Quiet Arithmetic No. 4', artist: 'Ines Marchetti', year: '1971', note: 'Oil on board.' };
+    store.setItem('questionable-provenance.collection.v1', JSON.stringify([{ ...piece, label }, { ...piece, seed: '13', label: { title: 'x' } }]));
+    expect(loadCollection(store)).toEqual([{ ...piece, label }]);
+  });
 });
