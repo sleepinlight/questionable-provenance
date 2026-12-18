@@ -18,8 +18,10 @@ import { look } from './look.ts';
 
 type Tall = Extract<Fixture, { kind: 'tall' }>;
 
+// Shared by every tall feature for the module's life, so Scenery.dispose() leaves them alone.
 const shaft = new CylinderGeometry(1, 1, 1, 12).translate(0, 0.5, 0);
 const pieces = [new TorusGeometry(0.5, 0.2, 6, 12), new ConeGeometry(0.5, 1, 4), new OctahedronGeometry(0.5)];
+for (const g of [shaft, ...pieces]) g.userData.shared = true;
 
 /**
  * A tall feature's height by the cutaway rule. Tiles under other known tall

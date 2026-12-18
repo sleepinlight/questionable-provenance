@@ -235,7 +235,9 @@ export class Scenery {
     for (const t of this.textures) t.dispose();
     this.walls.dispose();
     this.root.traverse((o) => {
-      if (o instanceof Mesh && o.geometry !== unitBox && !Object.values(propGeo).flat().includes(o.geometry)) o.geometry.dispose();
+      // Shared geometry (the unit box, the prop kit, and any a fixture look
+      // marks with userData.shared) lives for the module, not the scenery.
+      if (o instanceof Mesh && o.geometry !== unitBox && !o.geometry.userData.shared && !Object.values(propGeo).flat().includes(o.geometry)) o.geometry.dispose();
       if (o instanceof Mesh && o.material instanceof MeshBasicMaterial) {
         // Paintings fixtures hang, such as on partitions, own their textures.
         o.material.map?.dispose();
