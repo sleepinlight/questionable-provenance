@@ -1,6 +1,6 @@
 // Tall room features: a column, a free-standing partition hung with art on
 // both faces, a sculpture on a plinth. They block sight, so they follow the
-// cutaway rule (layout.ts, featureHeight): with anything walkable behind them
+// cutaway rule (layout.ts, cutawayHeight; tallHeight below): with anything walkable behind them
 // from the camera they drop to a stub, with their full height outlined, and
 // stand tall only in front of walls or other tall features.
 // Partitions and plinths join neighbouring tiles of the same look into one
@@ -9,8 +9,8 @@
 import { CanvasTexture, ConeGeometry, CylinderGeometry, Group, Mesh, OctahedronGeometry, TorusGeometry } from 'three';
 import { makeArtwork } from '../../art/index.ts';
 import { joins, type Joins } from '../../look/index.ts';
-import type { Fixture, Point } from '../../sim/index.ts';
-import { featureBody, featureHeight, type Box } from '../layout.ts';
+import type { Fixture, MuseumMap, Point } from '../../sim/index.ts';
+import { cutawayHeight, featureBody, type Box } from '../layout.ts';
 import { boxMesh, boxOutline, lambert } from '../mesh.ts';
 import { framedPainting, paintingFor } from '../paintings.ts';
 import { COLOURS, FEATURE, SIZE } from '../theme.ts';
@@ -20,6 +20,18 @@ type Tall = Extract<Fixture, { kind: 'tall' }>;
 
 const shaft = new CylinderGeometry(1, 1, 1, 12).translate(0, 0.5, 0);
 const pieces = [new TorusGeometry(0.5, 0.2, 6, 12), new ConeGeometry(0.5, 1, 4), new OctahedronGeometry(0.5)];
+
+/**
+ * A tall feature's height by the cutaway rule. Tiles under other known tall
+ * features are never stood on, so a column in a corner or a partition along a
+ * wall, or behind another tall feature, stands tall. A sculpture's plinth group
+ * stands as one piece, so its own tiles do not count.
+ */
+export function tallHeight(map: MuseumMap, f: Tall, known: readonly Fixture[]): number {
+  const solid = (x: number, y: number) =>
+    known.some((o) => o.kind === 'tall' && o.pos.x === x && o.pos.y === y && !(f.look === 'sculpture' && o.look === 'sculpture'));
+  return cutawayHeight(map, f.pos, solid, FEATURE.tall);
+}
 
 /** A column's round shaft, standing on its tile from y0. */
 function drum(at: Point, h: number, y0 = 0, r: number = FEATURE.column.r): Mesh {
@@ -128,7 +140,7 @@ look({
       update(f, _occupied, known) {
         const j = joins(known, f);
         // Another tall feature behind this one, once known, can let it stand tall.
-        const h = featureHeight(map, f, known);
+        const h = tallHeight(map, f, known);
         const key = `${j.n}${j.e}${j.s}${j.w}${h}`;
         if (key === drawn) return;
         drawn = key;

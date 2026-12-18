@@ -13,7 +13,7 @@
 // walkable tile against everything this file places.
 
 import type { Joins } from '../look/index.ts';
-import type { Fixture, MuseumMap, Point, Room, Terrain } from '../sim/index.ts';
+import type { MuseumMap, Point, Room, Terrain } from '../sim/index.ts';
 import { FEATURE, FIXTURE, PROPS, SIZE } from './theme.ts';
 
 /** An axis-aligned box on the board: x and z in tiles (z is the map's y), y up. */
@@ -327,20 +327,16 @@ export function caseBoxes(at: Point): { body: Box; posts: Box[] } {
 }
 
 /**
- * A tall room feature's height, by the cutaway rule: full height only when
+ * The cutaway rule for anything standing on a tile: its full height only when
  * nothing walkable lies behind it from the camera, that is on its north, west
- * and north-west neighbours. Walls and tiles under other known tall features
- * are never stood on, so a column in a corner or a partition along a wall
- * stands tall. A sculpture's plinth group stands as one piece, so its own
- * tiles do not count. Otherwise it drops to a wall stub, and its model
- * outlines the full height.
+ * and north-west neighbours. Tiles the caller calls solid are never stood on,
+ * so they count as walls. Otherwise a wall stub, and the model outlines the
+ * full height. Each fixture's file says what is solid for it.
  */
-export function featureHeight(map: MuseumMap, f: Extract<Fixture, { kind: 'tall' }>, known: readonly Fixture[]): number {
-  const { x, y } = f.pos;
-  const solid = (tx: number, ty: number) =>
-    known.some((o) => o.kind === 'tall' && o.pos.x === tx && o.pos.y === ty && !(f.look === 'sculpture' && o.look === 'sculpture'));
+export function cutawayHeight(map: MuseumMap, at: Point, solid: (x: number, y: number) => boolean, full: number): number {
+  const { x, y } = at;
   const open = (tx: number, ty: number) => walkable(map, tx, ty) && !solid(tx, ty);
-  return open(x - 1, y) || open(x, y - 1) || open(x - 1, y - 1) ? SIZE.wallStub : FEATURE.tall;
+  return open(x - 1, y) || open(x, y - 1) || open(x - 1, y - 1) ? SIZE.wallStub : full;
 }
 
 /**

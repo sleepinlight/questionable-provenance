@@ -220,7 +220,7 @@ export const FIXTURE = {
 /**
  * Room features (the Room features design), in tiles. Tall ones stand as tall
  * as the back walls, or drop to a wall stub with this height outlined when
- * something walkable lies behind them (layout.ts, featureHeight). Low ones and
+ * something walkable lies behind them (layout.ts, cutawayHeight). Low ones and
  * ropes stay under a stub's height at their tile's edges, so they never hide a
  * neighbour. Each model fits inside the boxes layout.ts gives for it.
  */

@@ -7,7 +7,8 @@
 import { describe, expect, it } from 'vitest';
 import { handMadeIds, handMadeMuseum, parseMuseum, type Museum } from '../sim/index.ts';
 import { joins } from '../look/index.ts';
-import { buildLayout, caseBoxes, doorLeaf, featureBody, featureHeight, propBox, ropeBoxes, vanBoxes, walkable, type Box } from './layout.ts';
+import { buildLayout, caseBoxes, doorLeaf, featureBody, propBox, ropeBoxes, vanBoxes, walkable, type Box } from './layout.ts';
+import { tallHeight } from './fixtures/tall-feature.ts';
 import { FEATURE, SIZE } from './theme.ts';
 
 /** The camera looks along -(1, 1, 1): from the south-east, above. */
@@ -37,7 +38,7 @@ function occluders(museum: Museum): (Box & { own?: string })[] {
     // and ropes may cover their own tile, as a door's leaf does.
     const j = joins(museum.fixtures, f);
     const own = `${f.pos.x},${f.pos.y}`;
-    if (f.kind === 'tall') boxes.push(featureBody(f.pos, j, featureHeight(museum.map, f, museum.fixtures)));
+    if (f.kind === 'tall') boxes.push(featureBody(f.pos, j, tallHeight(museum.map, f, museum.fixtures)));
     if (f.kind === 'low') boxes.push({ ...featureBody(f.pos, j, FEATURE.low), own });
     if (f.kind === 'rope') {
       const r = ropeBoxes(f.pos, j);
@@ -164,7 +165,7 @@ describe('cutaway', () => {
     const museum = parseMuseum('features', FEATURES);
     const column = museum.fixtures.find((f) => f.kind === 'tall' && f.pos.x === 4 && f.pos.y === 5);
     if (column?.kind !== 'tall') throw new Error('no column at 4,5');
-    const h = featureHeight(museum.map, column, museum.fixtures);
+    const h = tallHeight(museum.map, column, museum.fixtures);
     expect(h).toBe(SIZE.wallStub);
     // The tile behind it from the camera, 3,4, stays in view at the stub's height...
     const stub = featureBody(column.pos, joins(museum.fixtures, column), h);
@@ -179,7 +180,7 @@ describe('cutaway', () => {
     const at = (x: number, y: number) => {
       const f = museum.fixtures.find((o) => o.kind === 'tall' && o.pos.x === x && o.pos.y === y);
       if (f?.kind !== 'tall') throw new Error(`no tall feature at ${x},${y}`);
-      return featureHeight(museum.map, f, museum.fixtures);
+      return tallHeight(museum.map, f, museum.fixtures);
     };
     // A column in the north-west corner, and both tiles of a partition along the west wall.
     expect(at(2, 4)).toBe(FEATURE.tall);
