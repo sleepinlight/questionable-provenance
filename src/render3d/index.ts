@@ -12,7 +12,7 @@ import {
 } from 'three';
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
 import type { Dir, PlayerView, Point, SimEvent } from '../sim/index.ts';
-import { FACING, guardFigure, thiefFigure, type Figure } from './figures.ts';
+import { FACING, guardFigure, staffFigure, thiefFigure, type Figure } from './figures.ts';
 import { buildLayout, type Layout } from './layout.ts';
 import { Overlay } from './overlay.ts';
 import { Scenery } from './scenery.ts';
@@ -198,12 +198,15 @@ class Board3D implements BoardView3D {
           t = this.walk(tl, piece, e.from, e.path, t, true, crowdBefore.get(e.thief), crowdAfter.get(e.thief)) + TIMING.gap;
           break;
         }
-        case 'guardMoved': {
-          const piece = this.pieces.get(`g:${e.guard}`);
+        case 'guardMoved':
+        case 'npcMoved': {
+          // Guards and night staff walk at once in the security phase, each in its own lane.
+          const who = e.type === 'guardMoved' ? e.guard : e.npc;
+          const piece = this.pieces.get(e.type === 'guardMoved' ? `g:${who}` : `n:${who}`);
           if (!piece) break;
-          const at = guardCursor.get(e.guard) ?? security ?? t;
+          const at = guardCursor.get(who) ?? security ?? t;
           const end = this.walk(tl, piece, e.from, e.path, at);
-          guardCursor.set(e.guard, end);
+          guardCursor.set(who, end);
           if (security === null) t = end + TIMING.gap;
           break;
         }
@@ -352,6 +355,14 @@ class Board3D implements BoardView3D {
       this.place3(piece, g.pos);
       piece.figure.lie(g.subdued);
       this.setMark(piece, !g.subdued && g.mode !== 'patrol' && this.overlay ? this.overlay.question : null);
+    }
+    for (const n of view.npcs) {
+      const id = `n:${n.id}`;
+      live.add(id);
+      const piece = this.pieces.get(id) ?? this.addPiece(id, staffFigure(n.kind), n.facing);
+      piece.facing = n.facing;
+      this.place3(piece, n.pos);
+      this.setMark(piece, null);
     }
     for (const [id, piece] of this.pieces) {
       if (live.has(id)) continue;

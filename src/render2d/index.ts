@@ -328,6 +328,7 @@ function posesOf(view: PlayerView): Map<string, Pose> {
     out.set(`t:${t.kind}`, { x: t.pos.x + o.dx, y: t.pos.y + o.dy, angle: 0 });
   }
   for (const g of view.guards) out.set(`g:${g.id}`, { x: g.pos.x, y: g.pos.y, angle: ANGLE[g.facing] });
+  for (const n of view.npcs) out.set(`n:${n.id}`, { x: n.pos.x, y: n.pos.y, angle: ANGLE[n.facing] });
   return out;
 }
 
@@ -346,11 +347,12 @@ function schedule(events: readonly SimEvent[], poses: Map<string, Pose>): { twee
   for (const e of events) {
     switch (e.type) {
       case 'moved':
-      case 'guardMoved': {
-        const actor = e.type === 'guardMoved' ? `g:${e.guard}` : `t:${e.thief}`;
+      case 'guardMoved':
+      case 'npcMoved': {
+        const actor = e.type === 'guardMoved' ? `g:${e.guard}` : e.type === 'npcMoved' ? `n:${e.npc}` : `t:${e.thief}`;
         if (!poses.has(actor)) break;
         const start = laneStart(actor);
-        tweens.push({ kind: 'walk', actor, start, path: e.path, from: e.from, facing: e.type === 'guardMoved' });
+        tweens.push({ kind: 'walk', actor, start, path: e.path, from: e.from, facing: e.type !== 'moved' });
         lanes.set(actor, start + walkMs(e.path.length));
         break;
       }
@@ -708,6 +710,18 @@ function drawMarks(g: CanvasRenderingContext2D, view: PlayerView, ts: number): v
 }
 
 function drawPieces(g: CanvasRenderingContext2D, view: PlayerView, poses: Map<string, Pose>, ts: number, selected: string | null): void {
+  // Night staff: a plain grey disc, neither slate like a guard nor coloured like the crew. They watch nothing, so no wedge.
+  for (const n of view.npcs) {
+    const pose = poses.get(`n:${n.id}`);
+    if (!pose) continue;
+    g.fillStyle = ink(0.45);
+    g.strokeStyle = '#1a2238';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc((pose.x + 0.5) * ts, (pose.y + 0.5) * ts, ts * 0.3, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+  }
   for (const gd of view.guards) {
     const pose = poses.get(`g:${gd.id}`);
     if (!pose) continue;

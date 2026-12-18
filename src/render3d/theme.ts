@@ -59,6 +59,9 @@ export const COLOURS = {
   /** The Acrobat's climbing rope and the Grifter's clipboard. */
   rope: '#d8c28a',
   clipboard: '#b08a5a',
+  /** Night staff's kit: a mop's handle and a toolbox, muted so the crew stay the saturated colour. */
+  mopHandle: '#9a8a6e',
+  toolbox: '#6e7a8a',
   /** Hover and selection marks on the board. */
   overlay: '#ffffff',
 } as const;
@@ -105,7 +108,7 @@ export interface FigureLook {
   stride: number;
   face: FaceLook;
   /** The prop (and hat) that identifies a thief, or a guard's torch and cap. */
-  prop: 'duffel' | 'stethoscope' | 'beret' | 'laptop' | 'rope' | 'lanyard' | 'torch' | 'none';
+  prop: 'duffel' | 'stethoscope' | 'beret' | 'laptop' | 'rope' | 'lanyard' | 'torch' | 'mop' | 'toolbox' | 'none';
   /** Thieves wear the eye mask. */
   mask: boolean;
   /** A scarf round the neck, in this colour. */
@@ -169,6 +172,25 @@ export const GUARDS: readonly FigureLook[] = [
   guard({ skin: '#f0c8a8', hair: '#b8b0a0', hairStyle: 'crop', head: [0.94, 1.08], shoulders: 0.36, hips: 0.36, height: 1, face: { eyes: 'sleepy', brows: 'flat', mouth: 'open', extras: ['stubble'] } }),
   guard({ skin: '#c48a62', hair: '#2a1d16', hairStyle: 'bob', head: [0.9, 0.98], shoulders: 0.31, hips: 0.33, height: 0.95, face: { eyes: 'wide', brows: 'flat', mouth: 'smirk', extras: [] } }),
 ];
+
+/**
+ * Night staff (#51), keyed by npc kind: work overalls in muted greys and
+ * khaki, so they read as neither the slate guards nor the coloured crew. No
+ * cap, no torch, no mask; the cleaner carries a mop, maintenance a toolbox.
+ * An npc kind missing here draws as DEFAULT_STAFF.
+ */
+const staff = (look: Omit<FigureLook, 'legLength' | 'stride' | 'mask'>): FigureLook => ({ ...look, legLength: 0.42, stride: 0.32, mask: false });
+export const STAFF: Record<string, FigureLook> = {
+  cleaner: staff({
+    body: '#8a9a92', trousers: '#5e6c66', skin: '#b97f5a', hair: '#3a2a20', hairStyle: 'ponytail', head: [0.9, 1], shoulders: 0.32, hips: 0.36, height: 0.96,
+    face: { eyes: 'sleepy', brows: 'arched', mouth: 'smile', extras: ['lashes'] }, prop: 'mop', scarf: '#6f8079',
+  }),
+  maintenance: staff({
+    body: '#968a6c', trousers: '#655c49', skin: '#e2b48f', hair: '#7a7064', hairStyle: 'bald', head: [0.98, 1.02], shoulders: 0.38, hips: 0.37, height: 1.01,
+    face: { eyes: 'dot', brows: 'heavy', mouth: 'line', extras: ['stubble'] }, prop: 'toolbox',
+  }),
+};
+export const DEFAULT_STAFF = STAFF.cleaner as FigureLook;
 
 /**
  * Sizes in tiles. A tile is one unit; walls are a whole tile thick in the
