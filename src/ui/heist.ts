@@ -15,8 +15,6 @@ import {
   check,
   decodeReplay,
   encodeReplay,
-  handMadeIds,
-  handMadeMuseum,
   moveOptions,
   newState,
   nextTurn,
@@ -36,6 +34,8 @@ import {
   type ThiefKind,
 } from '../sim/index.ts';
 import { crewButton, infoCard } from '../crew/index.ts';
+import { showDebrief } from './debrief.ts';
+import { museumFor } from './seeds.ts';
 import './heist.css';
 
 export interface HeistOptions {
@@ -68,13 +68,15 @@ interface TileChoice {
   right: TileAction | null;
 }
 
-export function startHeist(root: HTMLElement, options: HeistOptions): void {
+/** Starts the heist screen in root; returns a function that takes it down. */
+export function startHeist(root: HTMLElement, options: HeistOptions): () => void {
   const loaded = load(options.params);
   if ('error' in loaded) {
     root.append(el('div', 'heist-error', loaded.error));
-    return;
+    return () => root.replaceChildren();
   }
-  new Heist(root, options, loaded.history, loaded.note);
+  const heist = new Heist(root, options, loaded.history, loaded.note);
+  return () => heist.destroy();
 }
 
 function load(params: URLSearchParams): { history: Entry[]; note: string } | { error: string } {
@@ -82,8 +84,9 @@ function load(params: URLSearchParams): { history: Entry[]; note: string } | { e
     const text = params.get('replay');
     if (text) {
       const replay = decodeReplay(text);
-      if (!handMadeIds.includes(replay.seed)) return { error: `No museum called ${replay.seed} yet.` };
-      const history: Entry[] = [{ state: newState(handMadeMuseum(replay.seed), replay.crew, replay.seed), action: null, events: [] }];
+      const museum = museumFor(replay.seed);
+      if (!museum) return { error: `No museum for the seed ${replay.seed}.` };
+      const history: Entry[] = [{ state: newState(museum, replay.crew, replay.seed), action: null, events: [] }];
       for (const [i, action] of replay.actions.entries()) {
         const state = history[history.length - 1]!.state;
         const why = check(state, action);
@@ -93,14 +96,18 @@ function load(params: URLSearchParams): { history: Entry[]; note: string } | { e
       }
       return { history, note: `Replay loaded: ${replay.actions.length} actions.` };
     }
-    const seed = params.get('seed') ?? 'museum-1';
-    if (!handMadeIds.includes(seed)) return { error: `No museum called ${seed} yet. Try ?seed=${handMadeIds[0] ?? 'museum-1'}.` };
-    const crew = [...(params.get('crew') ?? 'MS')].map((letter) => {
+    // The crew always comes from the case-the-joint screen: no default crew.
+    const seed = params.get('seed') ?? '';
+    const museum = museumFor(seed);
+    if (!museum) return { error: `No museum for the seed "${seed}".` };
+    const letters = params.get('crew');
+    if (!letters) return { error: 'No crew picked. Case the joint first.' };
+    const crew = [...letters].map((letter) => {
       const def = allThieves().find((t) => t.letter === letter.toUpperCase());
       if (!def) throw new Error(`No thief with the letter ${letter}.`);
       return def.kind;
     });
-    return { history: [{ state: newState(handMadeMuseum(seed), crew, seed), action: null, events: [] }], note: '' };
+    return { history: [{ state: newState(museum, crew, seed), action: null, events: [] }], note: '' };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
@@ -121,11 +128,12 @@ class Heist {
   private choiceCache: { state: State; thief: ThiefKind; choices: TileChoice[] } | null = null;
 
   constructor(
-    root: HTMLElement,
+    private readonly root: HTMLElement,
     private readonly opts: HeistOptions,
     private readonly history: Entry[],
     note: string,
   ) {
+    this.loaded = history.length;
     const screen = el('div', 'heist');
     const board = el('div', 'heist-board');
     const top = el('header', 'heist-top');
@@ -181,10 +189,25 @@ class Heist {
     };
     info.addEventListener('click', showAct);
     info.addEventListener('pointerover', showAct);
-    window.addEventListener('keydown', (e) => this.key(e));
+    window.addEventListener('keydown', this.onKey);
     window.heist = { text: () => renderText(this.state), replay: () => this.replay() };
     if (note) this.say(note);
     this.refresh();
+  }
+
+  private readonly onKey = (e: KeyboardEvent): void => this.key(e);
+  /** How many history entries came from the address: a heist that ends within them was replayed, not played. */
+  private readonly loaded: number;
+  /** Takes down the debrief once the heist ends. */
+  private closeDebrief: (() => void) | null = null;
+
+  /** Take the screen down: the board view, the key listener and the test hook. */
+  destroy(): void {
+    window.removeEventListener('keydown', this.onKey);
+    this.closeDebrief?.();
+    this.view.destroy();
+    delete window.heist;
+    this.root.replaceChildren();
   }
 
   private get state(): State {
@@ -415,7 +438,7 @@ class Heist {
       .flatMap((c) => c.actions.map((action) => ({ action, loud: c.noise !== null, cost: c.cost, skill: c.skill })));
     for (const { action, loud, cost, skill } of offered) {
       // A dry run says where it acts and what on. step() is pure.
-      const { events } = step(state, action);
+      const { state: after, events } = step(state, action);
       if (action.path) {
         const tile = walk(sel.pos, action.path).at(-1) ?? sel.pos;
         const e = entry(tile);
@@ -424,7 +447,9 @@ class Heist {
         continue;
       }
       const tile = action.at ?? events.map((e) => ('at' in e ? e.at : null)).find((p) => p) ?? sel.pos;
-      entry(tile).actions.push({ action, loud, cost, skill, what: actedOn(state, tile, sel.pos, events) });
+      // An action that takes the thief onto the tile, such as climbing or crawling, goes there.
+      const arrives = !same(tile, sel.pos) && after.crew.some((t) => t.kind === sel.kind && same(t.pos, tile));
+      entry(tile).actions.push({ action, loud, cost, skill, what: arrives ? 'there' : actedOn(state, tile, sel.pos, events) });
     }
     const reach = new Set(this.moves().map((o) => `${o.to.x},${o.to.y}`));
     const choices = [...byTile.values()].map(({ tile, actions, walked }) => {
@@ -523,6 +548,18 @@ class Heist {
         ),
         again,
       );
+      if (!this.busy && !this.closeDebrief) {
+        const first = this.history[0]!.state;
+        this.closeDebrief = showDebrief(this.root.querySelector<HTMLElement>('.heist')!, {
+          state,
+          crew: first.crew.map((t) => t.kind),
+          story: won ? wonText(view) : lostText(view, this.history[this.history.length - 1]!.events),
+          replay: this.replay(),
+          played: this.history.length > this.loaded,
+          view: this.opts.params.get('view'),
+          store: localStorage,
+        });
+      }
     }
   }
 
@@ -549,7 +586,7 @@ class Heist {
   private replay(): string {
     return encodeReplay({
       seed: this.state.seed,
-      crew: this.state.crew.map((t) => t.kind),
+      crew: this.history[0]!.state.crew.map((t) => t.kind),
       actions: this.history.flatMap((h) => (h.action ? [h.action] : [])),
     });
   }
@@ -639,11 +676,13 @@ function lostText(v: PlayerView, events: readonly SimEvent[]): string {
 /** What an action on this tile acts on, for its label: "the piece", "the door", "the guard", or nothing where the thief stands. */
 function actedOn(state: State, tile: Point, own: Point, events: readonly SimEvent[]): string {
   if (events.some((e) => e.type === 'targetTaken')) return 'the piece';
+  // An action at the thief's own tile, such as a knock, is not aimed at what she stands on.
+  if (same(tile, own)) return '';
   // A guard standing (or lying) in a doorway is what is acted on, not the door.
   if (state.guards.some((g) => same(g.pos, tile))) return 'the guard';
   const fixture = state.fixtures.find((f) => same(f.pos, tile));
   if (fixture) return `the ${fixture.kind}`;
-  return same(tile, own) ? '' : 'there';
+  return 'there';
 }
 
 function name(kind: ThiefKind): string {

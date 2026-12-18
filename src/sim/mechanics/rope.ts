@@ -1,10 +1,11 @@
 // Rope barriers (3.1): brass posts and velvet rope, laid in lines with gaps.
-// Every mover walks round them; they do not block sight. Not a section 5
+// Movers walk round them, except an acrobatic thief (registry.ts), who steps
+// over; they do not block sight. Not a section 5
 // obstacle: no evidence, no noise, no actions.
 //
 // Map character: ':' (one fixture per tile of rope).
 
-import { fixture, register } from '../registry.ts';
+import { fixture, register, thiefDef } from '../registry.ts';
 
 declare module '../types.ts' {
   interface FixtureKinds {
@@ -19,7 +20,7 @@ register({
       kind: 'rope',
       glyphs: { ':': () => ({}) },
       glyph: () => ':',
-      blocksMove: () => true,
+      blocksMove: (_s, _f, mover) => !(mover.type === 'thief' && thiefDef(mover.kind).acrobatic),
     }),
   ],
 });

@@ -30,6 +30,8 @@ export const ACTION_ICONS: Readonly<Record<string, IconName>> = {
   pick: 'pick',
   crack: 'open',
   swap: 'swap',
+  crawl: 'vent',
+  climb: 'climb',
   chat: 'chat',
 };
 
@@ -155,9 +157,7 @@ export const CREW: Record<ThiefKind, Character> = {
     shoes: '#e9e4d8',
     build: { legLen: 46, legW: 7.5, torsoH: 34, W: 32, w: 24, armW: 7, headR: 12 },
     planned: [
-      { icon: 'lasers', label: 'Lasers', kind: null, cost: 0, note: 'Walk through laser lines.' },
-      { icon: 'vent', label: 'Vents', kind: null, cost: 0, note: 'Travel through vents.' },
-      { icon: 'climb', label: 'Climb', kind: 'climb', cost: ACTION_AP, note: 'Climb to the skylight at a marked climb point.' },
+      { icon: 'lasers', label: 'Lasers', kind: null, cost: 0, note: 'Walk through lit laser lines, and step over benches and ropes.' },
     ],
   },
   grifter: {
