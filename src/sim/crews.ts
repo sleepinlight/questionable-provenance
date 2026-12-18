@@ -10,8 +10,9 @@
 // through, or a watcher that ignores them. Reads only what the crew knows (3.10).
 //
 // canWin: whether a crew can win at all, fallbacks included. It runs the real
-// rules on the full truth with time and guards set aside: every guard has a
-// fallback (a knock draws them off, section 5) and the night clock only
+// rules on the full truth with time, guards and night staff set aside: every
+// guard has a fallback (a knock draws them off, section 5), staff walk on
+// (wait for them to pass, section 5) and the night clock only
 // raises the alarm. A crew fails only when no sequence of its actions opens a
 // way to the target and back to the van.
 
@@ -35,8 +36,8 @@ export interface PlanAnswer {
 /** Clean answers to the obstacles the crew knows about at this state, in fixture order. Obstacles nobody answers cleanly are left out. */
 export function planAnswers(state: State): PlanAnswer[] {
   const known = new Set(state.known);
-  // Only what is on the plan: guards are never on it (3.10), fixtures left off it stay unknown.
-  const plan: State = { ...state, guards: [], fixtures: state.fixtures.filter((f) => known.has(f.id)) };
+  // Only what is on the plan: guards and staff are never on it (3.10), fixtures left off it stay unknown.
+  const plan: State = { ...state, guards: [], npcs: [], fixtures: state.fixtures.filter((f) => known.has(f.id)) };
   const out: PlanAnswer[] = [];
   for (const f of plan.fixtures) {
     const answers = allThieves().flatMap((t) => {
@@ -90,7 +91,7 @@ const SEARCH_LIMIT = 400;
  * fallbacks (section 5), from the full truth. See the top of this file.
  */
 export function canWin(museum: Museum, crew: readonly ThiefKind[]): boolean {
-  const start: State = { ...newState(museum, crew, museum.map.id), guards: [] };
+  const start: State = { ...newState(museum, crew, museum.map.id), guards: [], npcs: [] };
   // Where a thief must stand to act on something: on or next to a fixture or the target.
   const spots = new Set<number>();
   for (const p of [museum.targetAt, ...museum.fixtures.map((f) => f.pos)]) {
