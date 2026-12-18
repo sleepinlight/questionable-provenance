@@ -3,3 +3,5 @@ dist/
 screenshots/
 test-results/
 playwright-report/
+.amp/portals/
+.amp/in/

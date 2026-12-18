@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Prepares a fresh Amp orb: npm dependencies and Playwright's Chromium.
+# Idempotent and quick on a warm snapshot. See AGENTS.md "Commands".
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+step() {
+  local name=$1
+  shift
+  local start=$SECONDS
+  echo "==> $name"
+  "$@"
+  echo "    $name took $((SECONDS - start))s"
+}
+
+# Reinstall only when node_modules does not match the lockfile. npm writes
+# node_modules/.package-lock.json after every install.
+install_deps() {
+  if [ -f node_modules/.package-lock.json ] &&
+    [ node_modules/.package-lock.json -nt package-lock.json ] &&
+    [ node_modules/.package-lock.json -nt package.json ]; then
+    echo "    node_modules is current"
+  else
+    npm ci --no-audit --no-fund
+  fi
+}
+
+step "node $(node -v), npm $(npm -v)" true
+step "npm dependencies" install_deps
+# Skips the download when this Playwright version's browser is already cached.
+step "playwright chromium" npx --no-install playwright install chromium
