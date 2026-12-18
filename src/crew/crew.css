@@ -323,7 +323,7 @@
 
 .card-tile.off[aria-pressed='true'] {
   background: var(--paper-muted);
-  color: rgba(239, 232, 218, 0.75);
+  color: rgba(var(--paper-rgb), 0.75);
   border: 1px dashed var(--paper);
   outline: 1px solid var(--paper-ink);
 }
