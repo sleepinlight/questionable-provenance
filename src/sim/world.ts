@@ -98,7 +98,7 @@ export function canEnter(state: State, p: Point, mover: Mover): boolean {
  * thieves may share its tiles, the target carried into it wins, the police
  * arrest nobody in it, and a body in it is hidden and never evidence (3.5).
  */
-export function inVan(state: State, p: Point): boolean {
+export function inVan(state: Pick<State, 'map'>, p: Point): boolean {
   return terrainAt(state.map, p) === 'van';
 }
 

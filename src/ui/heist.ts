@@ -16,6 +16,7 @@ import {
   decodeReplay,
   encodeReplay,
   fixtureName,
+  inVan,
   moveOptions,
   newState,
   nextTurn,
@@ -697,7 +698,7 @@ function wonText(v: PlayerView): string {
   const turns = `${v.turn} turn${v.turn > 1 ? 's' : ''}`;
   if (!v.alarm) return `The piece is in the van after ${turns}. Nobody saw a thing.`;
   const left = v.arrested.length ? ` ${v.arrested.map(name).join(' and ')} stayed behind with the police.` : '';
-  const out = v.crew.filter((t) => v.map.terrain[t.pos.y * v.map.width + t.pos.x] !== 'van').map((t) => name(t.kind));
+  const out = v.crew.filter((t) => !inVan(v, t.pos)).map((t) => name(t.kind));
   return `The piece is in the van after ${turns}, alarm and all.${left}${out.length ? ` ${out.join(' and ')} did not make the van: arrested.` : ''}`;
 }
 
