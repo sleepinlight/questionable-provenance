@@ -171,6 +171,7 @@ export function newState(museum: Museum, crew: readonly ThiefKind[], seed: strin
   if (crew.length === 0) throw new Error('the crew is empty');
   if (new Set(crew).size !== crew.length) throw new Error('a thief is in the crew twice');
   if (crew.length > museum.start.length) throw new Error(`the van holds ${museum.start.length}, the crew is ${crew.length}`);
+  if (crew.length < crewSize(museum)) throw new Error(`the crew needs ${crewSize(museum)}, the crew is ${crew.length}`);
   const state: State = {
     map: museum.map,
     seed,

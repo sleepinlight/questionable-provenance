@@ -13,15 +13,15 @@ import { passable, sharesTile } from './world.ts';
 
 /** The hand-written win on museum 1: the Safecracker picks the service door, cracks the case and walks back. */
 export const MUSEUM_1_WIN =
-  'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
 
 /** A ghost win with the Forger: the Safecracker picks and cracks, the Forger crosses the gallery behind g2 and swaps. */
 export const MUSEUM_1_FORGER_GHOST =
-  'qp1~museum-1~FS~Smove.pEEES_Smove.pSS_Fmove.pEEEE_Fmove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pSWWS_Fmove.pSSSS_Fmove.pSS_end_Smove.pSEES_Smove.pSS_Fmove.pWW_end_Scrack.a8-14_Smove.pSW_end_Fmove.pSSEE_Fmove.pSSS_end_Fswap_end_Fmove.pNNNW_Fmove.pWNNN_Smove.pNENN_Smove.pNWWN_end_Fmove.pEENN_Fmove.pNNNN_Smove.pNNEE_Smove.pNNNN_end_Fmove.pNWW';
+  'qp1~museum-1~FSM~Smove.pEEES_Smove.pSS_Fmove.pEEEE_Fmove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pSWWS_Fmove.pSSSS_Fmove.pSS_end_Smove.pSEES_Smove.pSS_Fmove.pWW_end_Scrack.a8-14_Smove.pSW_end_Fmove.pSSEE_Fmove.pSSS_end_Fswap_end_Fmove.pNNNW_Fmove.pWNNN_Smove.pNENN_Smove.pNWWN_end_Fmove.pEENN_Fmove.pNNNN_Smove.pNNEE_Smove.pNNNN_end_Fmove.pNWW';
 
 /** The alarm starts and the crew still escapes: the Safecracker waits in the store with the piece until the night clock runs out, then walks out past the hunt. */
 export const MUSEUM_1_ALARM_ESCAPE =
-  'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
 
 function play(text: string): State {
   const r = decodeReplay(text);
@@ -33,8 +33,8 @@ function play(text: string): State {
 describe('museum 1', () => {
   it('loads, with the crew at the van, two guards and the target in a closed case', () => {
     expect(handMadeIds).toContain('museum-1');
-    const s = newState(handMadeMuseum('museum-1'), ['muscle', 'safecracker'], 'museum-1');
-    expect(s.crew.map((t) => s.map.terrain[t.pos.y * s.map.width + t.pos.x])).toEqual(['van', 'van']);
+    const s = newState(handMadeMuseum('museum-1'), ['muscle', 'safecracker', 'forger'], 'museum-1');
+    expect(s.crew.map((t) => s.map.terrain[t.pos.y * s.map.width + t.pos.x])).toEqual(['van', 'van', 'van']);
     expect(s.guards.map((g) => g.id)).toEqual(['g1', 'g2']);
     expect(s.fixtures.filter((f) => f.kind === 'case')).toHaveLength(1);
     expect(s.map.rooms.map((r) => r.name)).toEqual(['Store', 'Lobby', 'Long Gallery', 'Cabinet']);
@@ -100,7 +100,7 @@ describe('replays', () => {
 /** Random legal play from a seed, recording every action. Uses its own generator, not Math.random. */
 function randomHeist(seed: number, turns: number, check?: (s: State) => void) {
   let rng = seed;
-  let s = newState(handMadeMuseum('museum-1'), ['muscle', 'safecracker'], 'museum-1');
+  let s = newState(handMadeMuseum('museum-1'), ['muscle', 'safecracker', 'forger'], 'museum-1');
   const actions = [];
   while (s.status === 'playing' && s.turn <= turns) {
     const options = legalActions(s);
@@ -118,7 +118,7 @@ describe('determinism (section 10)', () => {
   it('gives the same final state hash for the same seed and actions', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const { state, actions } = randomHeist(seed, 30);
-      const replay = encodeReplay({ seed: 'museum-1', crew: ['muscle', 'safecracker'], actions });
+      const replay = encodeReplay({ seed: 'museum-1', crew: ['muscle', 'safecracker', 'forger'], actions });
       expect(hashValue(play(replay))).toBe(hashValue(state));
       expect(hashValue(play(replay))).toBe(hashValue(play(replay)));
     }
@@ -149,10 +149,10 @@ describe('random play invariants', () => {
 
 describe('text rendering', () => {
   it('prints walls, the van, the crew, guards by facing and watched tiles', () => {
-    const s = newState(handMadeMuseum('museum-1'), ['muscle', 'safecracker'], 'museum-1');
+    const s = newState(handMadeMuseum('museum-1'), ['muscle', 'safecracker', 'forger'], 'museum-1');
     const rows = renderText(s, { rulers: false }).split('\n');
     expect(rows[0]).toMatch(/^The Halloran Annexe · turn 1 · playing/);
-    expect(rows[2]).toBe('===MSV====================');
+    expect(rows[2]).toBe('===MSF====================');
     expect(rows[9]).toBe(',,#.....+........^....#,,,');
     expect(rows.join('\n')).toContain('*');
   });
@@ -165,5 +165,13 @@ describe('crew size (section 4)', () => {
     // More van tiles than the crew size do not ask for more thieves; fewer cap it.
     expect(crewSize({ ...museum, start: [...museum.start, { x: 6, y: 1 }] })).toBe(3);
     expect(crewSize({ ...museum, start: museum.start.slice(0, 2) })).toBe(2);
+  });
+
+  it('is the smallest crew the rules accept (Chaya, #89)', () => {
+    const museum = handMadeMuseum('museum-1');
+    expect(() => newState(museum, ['muscle', 'safecracker'], 'museum-1')).toThrow(/needs 3, the crew is 2/);
+    expect(newState(museum, ['muscle', 'safecracker', 'forger'], 'museum-1').crew).toHaveLength(3);
+    // A van with two tiles takes a crew of two.
+    expect(newState({ ...museum, start: museum.start.slice(0, 2) }, ['muscle', 'safecracker'], 'museum-1').crew).toHaveLength(2);
   });
 });

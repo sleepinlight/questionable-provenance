@@ -4,7 +4,7 @@
 // actions for step(), and hands the board view only what it should draw.
 //
 // URL: ?replay=<replay> loads a heist and plays its actions; otherwise
-// ?seed=<museum> (default museum-1) and ?crew=<letters> (default MS) start a
+// ?seed=<museum> (default museum-1) and ?crew=<letters> (default MSF) start a
 // new one. After every action the address bar holds the replay so far, so a
 // reload resumes and any heist can be shared as one link.
 
@@ -95,7 +95,7 @@ function load(params: URLSearchParams): { history: Entry[]; note: string } | { e
     }
     const seed = params.get('seed') ?? 'museum-1';
     if (!handMadeIds.includes(seed)) return { error: `No museum called ${seed} yet. Try ?seed=${handMadeIds[0] ?? 'museum-1'}.` };
-    const crew = [...(params.get('crew') ?? 'MS')].map((letter) => {
+    const crew = [...(params.get('crew') ?? 'MSF')].map((letter) => {
       const def = allThieves().find((t) => t.letter === letter.toUpperCase());
       if (!def) throw new Error(`No thief with the letter ${letter}.`);
       return def.kind;
