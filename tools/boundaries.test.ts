@@ -5,11 +5,12 @@
 //   - Outside a folder with an index.ts (src/sim, src/art, src/crew, src/look,
 //     src/render2d, src/render3d, src/bots, src/gen), import it only through
 //     that index.ts. Files inside the folder, tests included, import its files.
-//     Two exceptions. src/main.ts may lazy-load any file with import(), so each
+//     Two exceptions. src/main.ts may lazy-load a file with import(), so each
 //     screen (src/ui, the collection wall, the crew sheet) is its own chunk and
 //     its CSS loads only with it; exporting a screen from its folder's index
 //     would load that CSS on every screen importing the index.
-//     Static imports from src/main.ts still go through each folder's index.
+//     Static imports from src/main.ts, and any import of src/sim, still go
+//     through the index.
 //     For now, tools/coverage.test.ts reads three view files directly (COVERAGE
 //     below), because src/render3d/index.ts creates canvases when it loads and
 //     cannot load under Vitest. Remove with #129.
@@ -64,7 +65,7 @@ export function crossing(file: string, to: string, bare: boolean, dynamic = fals
     if (bare) return /\.test\.ts$/.test(file) && to === 'vitest' ? null : 'src/sim imports a package';
     return inside(to, 'src/sim') ? null : 'src/sim imports from outside src/sim';
   }
-  const lazyScreen = file === 'src/main.ts' && dynamic;
+  const lazyScreen = file === 'src/main.ts' && dynamic && !inside(to, 'src/sim');
   const coverage = file === 'tools/coverage.test.ts' && COVERAGE.includes(to);
   for (const dir of ENTRIES) {
     if (lazyScreen || coverage || bare || !inside(to, dir) || inside(file, dir)) continue;
@@ -100,6 +101,7 @@ describe('import boundaries', () => {
     expect(crossing('src/art/wall.ts', 'src/art/collection.ts', false)).toBeNull();
     expect(crossing('src/main.ts', 'src/art/wall.ts', false, true)).toBeNull();
     expect(crossing('src/main.ts', 'src/art/wall.ts', false, false)).toMatch(/past/);
+    expect(crossing('src/main.ts', 'src/sim/tuning.ts', false, true)).toMatch(/past src\/sim\/index/);
     expect(crossing('src/ui/heist.ts', 'src/crew/card.ts', false, true)).toMatch(/past/);
     expect(crossing('tools/coverage.test.ts', 'src/render3d/theme.ts', false)).toBeNull();
     expect(crossing('tools/coverage.test.ts', 'src/crew/roster.ts', false)).toMatch(/past/);
