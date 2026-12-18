@@ -1,4 +1,5 @@
-// Doors: the leaf across the gap in the wall line, a padlock when locked, a
+// Doors: the leaf across the gap in the wall line, a red shield on a gallery
+// door until guards fling it open (3.6), a padlock when locked, a
 // crack when forced, and a dashed outline while it stands open or someone holds it open.
 
 import { ink, PALETTE } from '../../look/index.ts';
@@ -25,6 +26,19 @@ look({
     g.fillStyle = f.forced ? PALETTE.note : ink(0.9);
     if (vertical) g.fillRect(px + ts * 0.38, py + 2, ts * 0.24, ts - 4);
     else g.fillRect(px + 2, py + ts * 0.38, ts - 4, ts * 0.24);
+    if (f.gallery && !f.flung && !f.forced) {
+      // A shield: guards fling this door open when the alarm starts.
+      const w = ts * 0.26, h = ts * 0.3, cx = px + ts / 2, top = py + ts / 2 - h / 2;
+      g.fillStyle = PALETTE.alarm;
+      g.beginPath();
+      g.moveTo(cx - w / 2, top);
+      g.lineTo(cx + w / 2, top);
+      g.lineTo(cx + w / 2, top + h * 0.45);
+      g.quadraticCurveTo(cx + w / 2, top + h * 0.8, cx, top + h);
+      g.quadraticCurveTo(cx - w / 2, top + h * 0.8, cx - w / 2, top + h * 0.45);
+      g.closePath();
+      g.fill();
+    }
     if (f.locked) {
       // A padlock: body and shackle.
       g.fillStyle = PALETTE.sheet;
