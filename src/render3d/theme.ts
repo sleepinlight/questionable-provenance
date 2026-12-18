@@ -228,7 +228,7 @@ export const LIGHT = {
 
 /** Overlay opacities. */
 export const OVERLAY = {
-  watched: 0.34,
+  watched: 0.45,
   nextTurn: 0.16,
   reachable: 0.1,
   reachableEdge: 0.55,

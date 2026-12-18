@@ -35,6 +35,15 @@ function texture(draw: (g: CanvasRenderingContext2D, s: number) => void, size = 
 }
 
 const TEX = {
+  /** A solid tile with a small gap round it: tiles watched now (the legend's filled square). */
+  fill: texture((g, s) => {
+    g.fillRect(4, 4, s - 8, s - 8);
+  }),
+  /** An outline only: reachable, but only through watched tiles (the legend's outlined square). */
+  outline: texture((g, s) => {
+    g.lineWidth = 5;
+    g.strokeRect(6, 6, s - 12, s - 12);
+  }),
   /** A filled tile with a solid border, so a run of tiles still shows each one. */
   tile: texture((g, s) => {
     g.globalAlpha = 0.3;
@@ -151,9 +160,9 @@ export class Overlay {
     const { note, overlay, wall } = COLOURS;
     // Heights keep layers apart; later layers draw over earlier ones.
     this.nextTurn = new Layer(n, flat(TEX.hatch, note, OVERLAY.nextTurn), 0.008, 1);
-    this.watched = new Layer(n, flat(TEX.tile, note, OVERLAY.watched * 2), 0.01, 1);
+    this.watched = new Layer(n, flat(TEX.fill, note, OVERLAY.watched), 0.01, 1);
     this.reachSafe = new Layer(n, flat(TEX.tile, overlay, OVERLAY.reachableEdge), 0.012, 0.9);
-    this.reachExposed = new Layer(n, flat(TEX.tile, note, 0.9), 0.012, 0.9);
+    this.reachExposed = new Layer(n, flat(TEX.outline, note, 0.95), 0.012, 0.9);
     this.lastSeen = new Layer(64, flat(TEX.ghost, wall, OVERLAY.lastSeen * 2), 0.014, 0.9);
     this.heading = new Layer(64, flat(TEX.diamond, note, 1), 0.016, 0.6);
     this.actions = new Layer(n, flat(TEX.diamond, overlay, 0.9), 0.018, 0.5);

@@ -63,6 +63,8 @@ test('museum 1 in the 3D view from three camera positions', async ({ page }) => 
 });
 
 test('the winning replay of museum 1 plays through the 3D view and ends on won', async ({ page }) => {
+  // Software WebGL in CI renders a frame in about 300 ms, so the walks take a while.
+  test.setTimeout(180_000);
   await open(page);
   const pos = { M: { ...START.M! }, S: { ...START.S! } } as Record<string, { x: number; y: number }>;
   const shot = async () => {
@@ -114,6 +116,24 @@ test('the winning replay of museum 1 plays through the 3D view and ends on won',
   const played = await page.evaluate(() => window.heist!.replay());
   expect(played.split('_')).toHaveLength(MUSEUM_1_WIN.split('_').length);
   await page.screenshot({ path: 'screenshots/board3d-won.png' });
+});
+
+test('rooms rise from the sheet the first time they are seen', async ({ page }) => {
+  // ?survey=walk stands in for fog of war until #6: a room is surveyed once a
+  // thief stands in it or beside it, so at the van every room is a drawing.
+  await page.goto('/?seed=museum-1&crew=MS&view=3d&survey=walk');
+  await expect(page.locator('.heist[data-turn="1"]')).toHaveCount(1);
+  await page.waitForFunction(() => !!window.board3d);
+  await page.screenshot({ path: 'screenshots/board3d-rise-1-unsurveyed.png' });
+  // The Safecracker walks to the store's locked door; the store rises.
+  await page.locator('[data-thief="safecracker"]').click();
+  await clickTile(page, { x: 7, y: 2 });
+  await settled(page);
+  await clickTile(page, { x: 7, y: 4 });
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: 'screenshots/board3d-rise-2-rising.png' });
+  await settled(page);
+  await page.screenshot({ path: 'screenshots/board3d-rise-3-store-up.png' });
 });
 
 test('a replay in the URL loads in the 3D view', async ({ page }) => {
