@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 // and its hints) and the debrief, at fixed seeds.
 
 const MUSEUM_1_WIN =
-  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_Smove.pEENN_end_Smove.pNNNN_Smove.pWWN';
 
 test('the title lists the daily heist, a random museum with its pickers, the tutorials and the wall', async ({ page }) => {
   await page.goto('/');

@@ -57,6 +57,7 @@ register({
         },
       },
       glyph: (f) => (f.smashed ? 'X' : f.open ? 'O' : 'C'),
+      name: () => 'display case',
       blocksMove: () => true,
       sealsTarget: (_state, f) => !f.open && !f.smashed,
     }),

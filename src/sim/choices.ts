@@ -8,7 +8,7 @@
 // fixture the crew does not know about is left out, so the interface never
 // reveals what has not been seen.
 
-import { allActions, thiefDef, type ActionDef } from './registry.ts';
+import { actionCost, allActions, thiefDef, type ActionDef } from './registry.ts';
 import { check } from './step.ts';
 import type { Action, State, ThiefKind } from './types.ts';
 import { playerView } from './view.ts';
@@ -18,6 +18,7 @@ export interface ActionChoice {
   kind: string;
   label: string;
   note: string;
+  /** The card's summary: the cheapest legal instance here, else the cheapest one the thief cannot afford, else the action's base cost. */
   cost: number;
   /** Paid again every turn to keep its effect going ("/T" on the card). */
   perTurn: boolean;
@@ -29,6 +30,8 @@ export interface ActionChoice {
   skill: boolean;
   /** Legal instances the crew can know about now. Empty with no state. */
   actions: Action[];
+  /** AP each of actions costs, in the same order. Instances can differ, such as the target's case and another case. */
+  costs: number[];
   /** Why there is none now, or null when there is one or there is no heist. */
   why: string | null;
 }
@@ -52,26 +55,31 @@ export function actionChoices(state: State | null, kind: ThiefKind): ActionChoic
   return allActions()
     .filter((def) => !def.thieves || def.thieves.includes(kind))
     .map((def) => {
-      const actions = state && thief ? def.options(state, thief).filter((a) => known(a) && check(state, a) === null) : [];
+      const offered = state && thief ? def.options(state, thief).filter(known) : [];
+      const actions = offered.filter((a) => check(state!, a) === null);
+      // The cost shown is what it costs here: of a legal instance, else of the one the thief cannot afford.
+      const shown = actions.length > 0 ? actions : offered;
+      const cost = shown.length > 0 ? Math.min(...shown.map((a) => actionCost(def, state!, a))) : def.cost;
       return {
         kind: def.kind,
         label: def.label,
         note: def.note,
-        cost: def.cost,
+        cost,
         perTurn: def.perTurn ?? false,
         noise: def.noise ?? null,
         own: def.thieves !== undefined,
         skill: def.skill,
         actions,
-        why: state && thief && actions.length === 0 ? why(state, thief.ap, kind, def) : null,
+        costs: actions.map((a) => actionCost(def, state!, a)),
+        why: state && thief && actions.length === 0 ? why(state, thief.ap, kind, def, cost) : null,
       };
     });
 }
 
-function why(state: State, ap: number, kind: ThiefKind, def: ActionDef): string {
+function why(state: State, ap: number, kind: ThiefKind, def: ActionDef, cost: number): string {
   if (state.status !== 'playing') return 'the heist is over.';
   if (def.skill && state.target.holder === kind) return 'not while carrying the piece.';
-  if (ap < def.cost) return ap === 0 ? 'no AP left this turn.' : `needs ${def.cost} AP, ${ap} left.`;
+  if (ap < cost) return ap === 0 ? 'no AP left this turn.' : `needs ${cost} AP, ${ap} left.`;
   return def.needs ?? 'nothing here to use it on.';
 }
 
