@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeReplay, encodeReplay, handMadeMuseum, newState, step } from '../sim/index.ts';
-import { funMetrics, readHeist } from './fun.ts';
+import { funMetrics, measureMuseum, readHeist } from './fun.ts';
 import { checkStep } from './invariants.ts';
 import { fuzz } from './random.ts';
 import { replayState } from './replay.ts';
@@ -68,6 +68,18 @@ describe('fun metrics', () => {
     expect(length('museum-x', [26]).verdict).toBe('out of range');
     expect(length('museum-1', [8, 9]).range).toContain('flagged only on tutorial museums');
   });
+});
+
+describe('fun metrics: seating (#99)', () => {
+  it('counts a crew as winning when its listed seating finds no win but another seating does', () => {
+    // Seated F M S, the search bot at its default beam finds no win on museum 1; M F S wins in 8.
+    const crew = ['forger', 'muscle', 'safecracker'];
+    expect(searchHeist(newState(museum, crew, 'museum-1')).won).toBe(false);
+    const m = measureMuseum(museum, [crew], { maxSearches: 1, randomHeists: 1 });
+    expect(m.crews[0]!.fastest).not.toBeNull();
+    expect(m.wins[0]!.crew).not.toEqual(crew);
+    expect(replayState(museum, decodeReplay(m.wins[0]!.replay)).status).toBe('won');
+  }, 120_000);
 });
 
 describe('fuzz', () => {
