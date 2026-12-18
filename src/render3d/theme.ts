@@ -59,6 +59,9 @@ export const COLOURS = {
   /** The Acrobat's climbing rope and the Grifter's clipboard. */
   rope: '#d8c28a',
   clipboard: '#b08a5a',
+  /** Night staff's kit: a mop's handle and a toolbox, muted so the crew stay the saturated colour. */
+  mopHandle: '#9a8a6e',
+  toolbox: '#6e7a8a',
   /** Hover and selection marks on the board. */
   overlay: '#ffffff',
 } as const;
@@ -105,7 +108,7 @@ export interface FigureLook {
   stride: number;
   face: FaceLook;
   /** The prop (and hat) that identifies a thief, or a guard's torch and cap. */
-  prop: 'duffel' | 'stethoscope' | 'beret' | 'laptop' | 'rope' | 'lanyard' | 'torch' | 'none';
+  prop: 'duffel' | 'stethoscope' | 'beret' | 'laptop' | 'rope' | 'lanyard' | 'torch' | 'mop' | 'toolbox' | 'none';
   /** Thieves wear the eye mask. */
   mask: boolean;
   /** A scarf round the neck, in this colour. */
@@ -171,6 +174,25 @@ export const GUARDS: readonly FigureLook[] = [
 ];
 
 /**
+ * Night staff (#51), keyed by npc kind: work overalls in muted greys and
+ * khaki, so they read as neither the slate guards nor the coloured crew. No
+ * cap, no torch, no mask; the cleaner carries a mop, maintenance a toolbox.
+ * An npc kind missing here draws as DEFAULT_STAFF.
+ */
+const staff = (look: Omit<FigureLook, 'legLength' | 'stride' | 'mask'>): FigureLook => ({ ...look, legLength: 0.42, stride: 0.32, mask: false });
+export const STAFF: Record<string, FigureLook> = {
+  cleaner: staff({
+    body: '#8a9a92', trousers: '#5e6c66', skin: '#b97f5a', hair: '#3a2a20', hairStyle: 'ponytail', head: [0.9, 1], shoulders: 0.32, hips: 0.36, height: 0.96,
+    face: { eyes: 'sleepy', brows: 'arched', mouth: 'smile', extras: ['lashes'] }, prop: 'mop', scarf: '#6f8079',
+  }),
+  maintenance: staff({
+    body: '#968a6c', trousers: '#655c49', skin: '#e2b48f', hair: '#7a7064', hairStyle: 'bald', head: [0.98, 1.02], shoulders: 0.38, hips: 0.37, height: 1.01,
+    face: { eyes: 'dot', brows: 'heavy', mouth: 'line', extras: ['stubble'] }, prop: 'toolbox',
+  }),
+};
+export const DEFAULT_STAFF = STAFF.cleaner as FigureLook;
+
+/**
  * Sizes in tiles. A tile is one unit; walls are a whole tile thick in the
  * simulation, and the paper model draws a wall's face on the edge of the wall
  * tile that faces the camera, so a face up to about a tile tall hides only
@@ -209,12 +231,46 @@ export const PROPS = {
 
 /** Fixtures and the van, in tiles. */
 export const FIXTURE = {
-  /** A doorway: jambs this wide either side, the leaf set back this much, the lintel strip above it. */
-  door: { jamb: 0.09, inset: 0.05, lintel: 0.1, handle: 0.05 },
+  /**
+   * A doorway: jambs this wide either side, the leaf set back this much, the
+   * lintel strip above it. A gallery door, which guards fling open when the
+   * alarm starts, wears a security shield this wide and tall, its centre at
+   * this share of the leaf's height.
+   */
+  door: { jamb: 0.09, inset: 0.05, lintel: 0.1, handle: 0.05, shield: { w: 0.26, h: 0.32, at: 0.6 } },
   /** The display case: plinth, glass and the rope barrier at the tile's corners. */
   case: { w: 0.44, plinth: 0.28, glass: 0.24, post: 0.3 },
   /** The van is drawn cut away: low rails and wheels just outside its tiles, so the crew in it shows. */
   van: { rail: 0.14, wheel: 0.11 },
+} as const;
+
+/**
+ * Room features (the Room features design), in tiles. Tall ones stand as tall
+ * as the back walls, or drop to a wall stub with this height outlined when
+ * something walkable lies behind them (layout.ts, cutawayHeight). Low ones and
+ * ropes stay under a stub's height at their tile's edges, so they never hide a
+ * neighbour. Each model fits inside the boxes layout.ts gives for it.
+ */
+export const FEATURE = {
+  /** Gap between a feature and its tile's edge on sides where it does not join a neighbour. */
+  inset: 0.14,
+  /** A tall feature at full height, the outline drawn round its stub. */
+  tall: SIZE.wallTall,
+  /** The outline's opacity, and its dashes in tiles of the outlined box. */
+  outline: 0.6,
+  dash: { dashSize: 0.07, gapSize: 0.05 },
+  column: { r: 0.2, base: 0.06, capital: 0.06 },
+  /** A partition's thickness; paintings hang on both faces. */
+  partition: { t: 0.14 },
+  /** The plinth's height under the sculpture. */
+  sculpture: { plinth: 0.42 },
+  /** Benches and display islands: their full height. */
+  low: 0.2,
+  bench: { seat: 0.05, depth: 0.36 },
+  /** A low glass vitrine on a short plinth. */
+  island: { plinth: 0.08 },
+  /** Brass posts at tile centres, velvet rope hung to each joined neighbour. */
+  rope: { post: 0.34, postW: 0.06, at: 0.17, thick: 0.025 },
 } as const;
 
 /** Lights, after the mockup: one warm key light, a cool fill, warm torches, a spotlight on the target. */

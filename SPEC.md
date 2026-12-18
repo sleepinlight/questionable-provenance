@@ -31,6 +31,7 @@ Stretch, only if layer 4 is in good shape, in this order: tonight's complication
 ### 3.1 Board
 - Square grid. A generated museum is roughly 40 by 28 tiles with 12 to 16 rooms, two to three screens across. Tutorial museums are much smaller. The camera pans and zooms. Movement is 4-directional.
 - Tile types: floor, wall, door, vent opening, terminal, display case, laser line, and outside: ground, street, hedge, climb point, van.
+- **Room features** are furniture inside the building, terrain as hedges are outside, not obstacles for section 5. **Tall** features (a column, a free-standing partition, a sculpture on a plinth) block movement and sight. **Low** features (a bench, a display island) and **rope barriers** block movement but not sight. Every mover walks round them, guards and night staff included; the Acrobat steps over benches and ropes, but not display islands, which are glass. They are never evidence, make no noise and offer no actions.
 - The map is the whole site: the building, the grounds around it and a strip of street. The crew starts at the van on the street and the van is the only way out.
 - **The van is a safe space**, the start and the end of the heist. Thieves may share van tiles, so the whole crew fits. A thief in the van is never seen and never arrested. The van blocks sight like a wall for guards and cameras, so nobody sees into it or through it. Guards never step onto van tiles and walk round the van. The Muscle can drag a body into the van, where it is hidden: nobody sees into the van, so a body there is never evidence (3.5). The van has no lock or other action.
 - Doors are **mechanical** or **electronic**, and open, closed or locked. A closed door closes again behind a thief who passes. A guard who walks through a closed door leaves it standing open. A door standing open stays open until a thief closes it (1 AP, quiet, from next to it, with nobody in the doorway). Closed doors block vision; open doors do not.
@@ -99,7 +100,7 @@ A picked lock, a looped camera and a forged swap leave no evidence. A body hidde
 
 ### 3.10 What the player knows
 - **Before the heist** the crew has a basic floor plan: rooms, walls, the doors to the outside and which room holds the target. The grounds and street are fully visible from the start, including any security out there.
-- **The plan can be incomplete.** Each museum leaves some fixtures off the plan (a camera, a laser line, a locked door), more of them at higher difficulty. Guards and their routes are never on the plan.
+- **The plan can be incomplete.** Each museum leaves some fixtures off the plan (a camera, a laser line, a locked door, a room feature), more of them at higher difficulty. Guards and their routes are never on the plan.
 - **Seeing into a room** (any thief has line of sight) reveals its fixtures for the rest of the heist.
 - **Guards** are shown only while a thief can see them. When a guard leaves sight, a marker stays where it was last seen.
 - **Footsteps:** a guard the crew cannot see, who moves during the security phase within 8 tiles of any thief, leaves a footstep ripple on the tile where it stopped. The ripple shows position only, not facing or route, and fades at the end of the next player phase. A guard standing still makes no sound.
@@ -145,6 +146,7 @@ Every obstacle has at least two clean answers from different thieves, plus a fal
 | Display case | Safecracker opens it. Forger's swap opens it. | Smash: loud, and evidence. |
 | Empty frame | Forger's fake. | Be gone before a patrol passes. |
 | Heavy target | Muscle carries. | Anyone else at move 2. |
+| Night staff (a cleaner or maintenance worker on a fixed loop; blocks their tile, sees and hears nothing) | None: an exception to the two-answer rule (Andy, 18 December). Staff are neutral, not security, so there is nothing to beat, only a tile to get past; no thief needs a skill or AP for them. They walk through doors and leave them as they found them. If they become witnesses (#52), the Grifter's chat and the Muscle's subdue are the proposed answers. | Wait for them to pass, or go round. |
 
 No fallback ever needs a mini-game (3.11): the loud answer is always certain.
 
@@ -165,7 +167,7 @@ Three museums in a plain text format (one character per tile plus a small block 
 4. Give each route from a way in to the target a different mix of obstacle types.
 5. **Viability check.** For each of the 20 trios, test whether some path from a van position to the target and back exists where the trio has a clean answer to every obstacle. Keep the museum only if between 6 and 14 trios pass, every thief appears in at least two passing trios, and passing trios use at least two different ways in.
 6. **Bot confirmation.** A search bot plays a sample of passing trios in the real simulation and must win. A mismatch between the graph check and the bot is a bug to report, never to hide.
-7. **Plan omissions.** Choose from the seed which fixtures are left off the crew's floor plan (3.10): none in the tutorial museums, up to three in generated ones. The viability check always uses the full truth.
+7. **Plan omissions.** Choose from the seed which fixtures, room features included, are left off the crew's floor plan (3.10): none in the tutorial museums, up to three in generated ones. An off-plan room feature never closes the only way between two doors of its room, so finding one means a detour, not a dead end. The viability check always uses the full truth.
 
 ### 6.3 Seeds
 - **Daily heist:** seed from the UTC date, the same museum for everyone.

@@ -28,13 +28,14 @@ import { hashString } from './rng.ts';
 import { observe } from './sight.ts';
 import { nightClock } from './alarm.ts';
 import { AP_PER_TURN, CREW_SIZE } from './tuning.ts';
-import type { Fixture, Guard, MuseumMap, Point, State, Terrain, ThiefKind } from './types.ts';
+import type { Fixture, Guard, MuseumMap, Npc, Point, State, Terrain, ThiefKind } from './types.ts';
 
 /** A museum as parsed: the fixed map plus the movable things at the start. */
 export interface Museum {
   map: MuseumMap;
   fixtures: Fixture[];
   guards: Guard[];
+  npcs: Npc[];
   targetAt: Point;
   /** Where the crew starts, in order: the van tiles in reading order. */
   start: Point[];
@@ -47,6 +48,7 @@ export interface MuseumDraft {
   map: MuseumMap;
   fixtures: Fixture[];
   guards: Guard[];
+  npcs: Npc[];
   targetAt: Point | null;
 }
 
@@ -82,6 +84,7 @@ export function parseMuseum(id: string, text: string): Museum {
     },
     fixtures: [],
     guards: [],
+    npcs: [],
     targetAt: null,
   };
   const roomLetters = new Map<string, number>();
@@ -158,7 +161,7 @@ export function parseMuseum(id: string, text: string): Museum {
   draft.map.terrain.forEach((t, i) => {
     if (t === 'van') start.push({ x: i % width, y: Math.floor(i / width) });
   });
-  return { map: draft.map, fixtures: draft.fixtures, guards: draft.guards, targetAt: draft.targetAt, start, offPlan: hidden };
+  return { map: draft.map, fixtures: draft.fixtures, guards: draft.guards, npcs: draft.npcs, targetAt: draft.targetAt, start, offPlan: hidden };
 }
 
 /** How many thieves the player picks for this museum: the crew size (section 4), or fewer if the van has fewer tiles. */
@@ -183,6 +186,7 @@ export function newState(museum: Museum, crew: readonly ThiefKind[], seed: strin
       return { kind, pos: { ...(museum.start[i] as Point) }, ap: AP_PER_TURN };
     }),
     guards: structuredClone(museum.guards),
+    npcs: structuredClone(museum.npcs),
     fixtures: structuredClone(museum.fixtures),
     target: { at: { ...museum.targetAt }, holder: null },
     clock: nightClock(museum.map),
