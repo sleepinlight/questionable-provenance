@@ -12,7 +12,7 @@
 // The weights below are the bot's own, not rules, so they live here and not
 // in tuning.ts.
 
-import { DIRS, add, allWatches, forecast, inBounds, legalActions, passable, same, step, terrainAt, thiefDef, walk } from '../sim/index.ts';
+import { DIRS, add, allWatches, concealedFrom, forecast, inBounds, legalActions, passable, same, step, terrainAt, thiefDef, walk } from '../sim/index.ts';
 import type { Action, Point, State } from '../sim/index.ts';
 
 /** Extra distance a locked door costs, roughly a turn spent picking or forcing it. */
@@ -172,9 +172,8 @@ class Scorer {
   score(state: State): number {
     if (state.status === 'won') return Infinity;
     if (state.status === 'lost') return -Infinity;
-    const watched = new Set<string>();
-    for (const w of forecast(state)) for (const p of w.tiles) watched.add(`${p.x},${p.y}`);
-    const exposed = state.crew.filter((t) => watched.has(`${t.pos.x},${t.pos.y}`)).length;
+    const watches = forecast(state);
+    const exposed = state.crew.filter((t) => watches.some((w) => !concealedFrom(state, t, w.by) && w.tiles.some((p) => same(p, t.pos)))).length;
     return -this.remaining(state) - EXPOSED_COST * exposed - this.trouble(state);
   }
 
@@ -194,8 +193,14 @@ function candidates(state: State, scorer: Scorer, moves: number, from: number, e
   const w = state.map.width;
   const goal = scorer.goal(state);
   const van = scorer.van(state);
-  const watched = new Set<number>();
-  for (const watch of allWatches(state)) for (const p of watch.tiles) watched.add(p.y * w + p.x);
+  const watches = allWatches(state);
+  // Tiles each thief would be seen on: watchers that ignore a thief (a disguise) do not count for it.
+  const watchedFor = new Map<string, Set<number>>();
+  for (const t of state.crew) {
+    const tiles = new Set<number>();
+    for (const watch of watches) if (!concealedFrom(state, t, watch.by)) for (const p of watch.tiles) tiles.add(p.y * w + p.x);
+    watchedFor.set(t.kind, tiles);
+  }
   const out: Action[] = [];
   const byThief = new Map<string, { action: Action; end: number }[]>();
   for (const a of legalActions(state)) {
@@ -205,6 +210,7 @@ function candidates(state: State, scorer: Scorer, moves: number, from: number, e
       continue;
     }
     const tiles = walk(state.crew.find((t) => t.kind === a.thief)!.pos, a.path!);
+    const watched = watchedFor.get(a.thief!)!;
     if (tiles.some((p) => watched.has(p.y * w + p.x))) continue;
     const end = tiles.at(-1)!;
     byThief.set(a.thief!, [...(byThief.get(a.thief!) ?? []), { action: a, end: end.y * w + end.x }]);

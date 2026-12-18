@@ -296,11 +296,16 @@ export function allWatches(state: State): Watch[] {
   return allMechanics().flatMap((m) => m.watches?.(state) ?? []);
 }
 
+/** True if watcher `by` ignores this thief wherever it stands, as guards ignore a disguised Grifter (the concealed hook). */
+export function concealedFrom(state: State, thief: Thief, by: string): boolean {
+  return allMechanics().some((m) => m.concealed?.(state, thief, by));
+}
+
 /** Id of the first watcher that sees this thief now, or null. */
 export function watcherOf(state: State, thief: Thief, watches = allWatches(state)): string | null {
   for (const w of watches) {
     if (!w.tiles.some((p) => same(p, thief.pos))) continue;
-    if (allMechanics().some((m) => m.concealed?.(state, thief, w.by))) continue;
+    if (concealedFrom(state, thief, w.by)) continue;
     return w.by;
   }
   return null;
@@ -314,7 +319,7 @@ export function evidenceAt(state: State): Point[] {
 /** True if watcher `by` sees this thief now. */
 export function sees(state: State, by: string, thief: Thief, watches = allWatches(state)): boolean {
   if (!watches.some((w) => w.by === by && w.tiles.some((p) => same(p, thief.pos)))) return false;
-  return !allMechanics().some((m) => m.concealed?.(state, thief, by));
+  return !concealedFrom(state, thief, by);
 }
 
 /** Every tile watched now, as tile indices. */

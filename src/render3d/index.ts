@@ -294,12 +294,17 @@ class Board3D implements BoardView3D {
 
   setOverlay(overlay: BoardOverlay): void {
     this.overlayState = overlay;
-    this.overlay?.setOverlay(overlay);
+    this.overlay?.setOverlay(overlay, this.selectedTile(overlay));
     const hover = overlay.hover;
     const label = hover && overlay.actions.find((a) => a.tile.x === hover.x && a.tile.y === hover.y)?.label;
     this.note.hidden = !label;
     if (label) this.note.textContent = label;
     this.markDirty();
+  }
+
+  /** Where the selected thief stands in the view drawn now, or null. */
+  private selectedTile(overlay: BoardOverlay): Point | null {
+    return this.view?.crew.find((t) => t.kind === overlay.selected)?.pos ?? null;
   }
 
   focus(tile: Point): void {
@@ -385,7 +390,7 @@ class Board3D implements BoardView3D {
     this.renderer.setClearColor(alarm ? LIGHT.alarm.page : COLOURS.page);
     if (this.sheet) (this.sheet.mesh.material as MeshStandardMaterial).emissive.set(alarm ? LIGHT.alarm.sheet : 0xffffff);
     this.element.dataset.alarm = String(alarm);
-    if (this.overlayState) this.overlay?.setOverlay(this.overlayState);
+    if (this.overlayState) this.overlay?.setOverlay(this.overlayState, this.selectedTile(this.overlayState));
     this.markDirty();
   }
 
