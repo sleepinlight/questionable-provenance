@@ -16,3 +16,10 @@ function paint(): void {
 
 paint();
 window.addEventListener('resize', paint);
+
+// The collection wall opens at ?collection until the title screen (#11) links it.
+if (new URLSearchParams(location.search).has('collection')) {
+  void import('./art/wall.ts').then(({ showCollectionWall }) =>
+    showCollectionWall(document.body.appendChild(document.createElement('div')), localStorage),
+  );
+}

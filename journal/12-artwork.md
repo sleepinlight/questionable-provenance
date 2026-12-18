@@ -1,0 +1,8 @@
+# 12: Artwork generator and collection wall
+
+- Built: `src/art/` turns a seed into an invented piece in one of five styles (hard-edge, colour field, line study, sculpture on a plinth, mirrored tiles), each with its own composition rules, plus a title, invented artist, year, medium and a dry catalogue note. Sculptures report `kind: 'sculpture'` for the heavy target of SPEC 3.8.
+- Built: the collection store (local storage, newest first, provenance line in the SPEC 8 wording) and the wall screen. It opens at `?collection`; the title-screen link waits for #11. That route is a few lines in `src/main.ts`, the only edit outside `src/art/`.
+- Proved: unit tests for determinism, all five styles, no real surnames in 3000 artists, at most 3 repeated titles in 40, the provenance wording and corrupt storage. `tests/collection.spec.ts` hangs 40 pieces at seeds 1 to 40 and saves `screenshots/contact-sheet.png`.
+- Cut five from the first sheet and added a rule for each: sculpture lost in its frame (figure fills half the height), contour rings cropped (outer ring fits the margin), accent bar floating (everything rests on the band), "Late Straw" with no straw (titles name the colours painted, dominant first), a fourth "Night Porter" (every title has a slot).
+- Surprised: the line-study hatching never drew, because each ring started a new path and erased the clip rectangle; the contact sheet exposed it.
+- Not finished: no fuzz exists yet (#2, #4), so there was none to rerun. Colour-only titles still repeat across a palette ("The Mustard Room" twice in 40). Nothing calls `addToCollection` until the debrief (#11) exists.

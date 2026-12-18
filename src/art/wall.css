@@ -1,0 +1,106 @@
+.wall {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  padding: 28px 32px 48px;
+  box-sizing: border-box;
+  background-color: #12264a;
+  background-image:
+    linear-gradient(rgba(233, 228, 216, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(233, 228, 216, 0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+  color: #e9e4d8;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+.wall-head {
+  display: flex;
+  align-items: baseline;
+  gap: 20px;
+  padding-bottom: 14px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid rgba(233, 228, 216, 0.35);
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+}
+
+.wall-heading {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.wall-count {
+  font-size: 11px;
+  opacity: 0.55;
+}
+
+.wall-empty {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  opacity: 0.7;
+}
+
+.wall-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 34px 26px;
+}
+
+.wall-piece {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.wall-frame {
+  height: 150px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.wall-frame canvas {
+  display: block;
+  border: 5px solid #e9e4d8;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+}
+
+.wall-frame-sculpture canvas {
+  border-color: #c9c2b3;
+}
+
+.wall-label {
+  margin-top: 14px;
+  width: 100%;
+  max-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10px;
+  line-height: 1.45;
+}
+
+.wall-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.wall-artist,
+.wall-medium {
+  opacity: 0.75;
+}
+
+.wall-note {
+  margin-top: 4px;
+  font-style: italic;
+  opacity: 0.85;
+}
+
+.wall-provenance {
+  margin-top: 4px;
+  color: #f3b83d;
+  opacity: 0.9;
+}
