@@ -1,6 +1,7 @@
 // Room features (#77, SPEC.md 3.1): tall features block movement and sight,
 // low features and rope barriers block movement only, and every mover is
-// blocked by all of them, including kinds of mover added later.
+// blocked by all of them, including kinds of mover added later, except that
+// the Acrobat steps over benches and ropes, never glass or tall features (#8).
 
 import { describe, expect, it } from 'vitest';
 import { newState, parseMuseum } from '../museum.ts';
@@ -9,7 +10,7 @@ import type { Mover } from '../registry.ts';
 import { check, forecast, step } from '../step.ts';
 import { end, move, put, run, setup } from '../test-helpers.ts';
 import { renderText } from '../text.ts';
-import type { State } from '../types.ts';
+import type { State, ThiefKind } from '../types.ts';
 import { playerView } from '../view.ts';
 import { allWatches, passable, pathTo, watcherOf } from '../world.ts';
 
@@ -60,6 +61,19 @@ describe('room features', () => {
     }
   });
 
+  it('lets the Acrobat step over a bench and a rope, and not an island or a tall feature', () => {
+    const over = new Set(['B', ':']);
+    for (const { ch } of LOOKS) {
+      const s = setup([], ['VVV========', '###########', '#.........#', `#..${ch}......#`, '#.........#', '#........T#', '###########'], ['acrobat', 'muscle', 'safecracker']);
+      put(s, 'acrobat', 2, 3);
+      expect(passable(s, { x: 3, y: 3 }, { type: 'thief', kind: 'acrobat' }), ch).toBe(over.has(ch));
+      // Straight across the feature in one move, or refused.
+      expect(check(s, move('acrobat', 'EE')) === null, ch).toBe(over.has(ch));
+      // Everyone else is still blocked.
+      expect(passable(s, { x: 3, y: 3 }, { type: 'thief', kind: 'muscle' }), ch).toBe(false);
+    }
+  });
+
   it('refuses a thief move onto a feature, and lets the move go round it', () => {
     for (const { ch } of LOOKS) {
       const s = put(setup([], ['VV=========', '###########', '#.........#', `#..${ch}......#`, '#.........#', '#........T#', '###########']), 'muscle', 2, 4);
@@ -106,11 +120,11 @@ describe('room features', () => {
   describe('low cover (3.3)', () => {
     const CREW = ['muscle', 'safecracker', 'forger'] as const;
     /** A 13 by 13 open room with `ch` at 7,7; the crew waits in the van, out of every sight line. */
-    const room = (ch: string, header: string[]) => {
+    const room = (ch: string, header: string[], crew: readonly ThiefKind[] = CREW) => {
       const rows = ['VVV==========', '#############'];
       for (let y = 2; y < 15; y++) rows.push(y === 14 ? '#############' : `#${[...Array(11)].map((_, x) => (x + 1 === 7 && y === 7 ? ch : '.')).join('')}#`);
       rows[13] = '#..........T#';
-      return setup(header, rows, [...CREW]);
+      return setup(header, rows, [...crew]);
     };
     const STEP = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] } as const;
 
@@ -140,10 +154,17 @@ describe('room features', () => {
       expect(watched(room('I', ['guard g1 E 6,7']), 8, 7)).toBe(false);
     });
 
-    it('never hides a thief standing on the bench itself (the Acrobat once she steps over)', () => {
-      const s = put(room('B', ['guard g1 E 3,7']), 'safecracker', 7, 7);
-      expect(watched(s, 7, 7)).toBe(true);
-      expect(watcherOf(s, s.crew.find((t) => t.kind === 'safecracker')!)).toBe('g1');
+    it('never hides the Acrobat stepping onto a bench in a far guard’s view, and hides her one step on, behind it', () => {
+      // The guard at 3,7 is 4 tiles from the bench at 7,7: beyond low-cover range.
+      const s = put(room('B', ['guard g1 E 3,7'], ['acrobat', 'muscle', 'safecracker']), 'acrobat', 7, 6);
+      const onBench = step(s, move('acrobat', 'S'));
+      expect(onBench.state.crew.find((t) => t.kind === 'acrobat')!.pos).toEqual({ x: 7, y: 7 });
+      expect(onBench.events).toContainEqual(expect.objectContaining({ type: 'glimpsed', thief: 'acrobat', by: 'g1' }));
+      // The same walk from the far side of the bench, ending behind it, is never seen.
+      const behind = step(put(room('B', ['guard g1 E 3,7'], ['acrobat', 'muscle', 'safecracker']), 'acrobat', 8, 6), move('acrobat', 'S'));
+      expect(behind.state.crew.find((t) => t.kind === 'acrobat')!.pos).toEqual({ x: 8, y: 7 });
+      expect(behind.events.map((e) => e.type)).not.toContain('glimpsed');
+      expect(watcherOf(behind.state, behind.state.crew.find((t) => t.kind === 'acrobat')!)).toBeNull();
     });
 
     it('lets a thief step behind a bench unseen at 4 tiles, and glimpses the same step at 3, through the real step', () => {

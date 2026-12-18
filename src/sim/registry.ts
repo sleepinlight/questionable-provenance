@@ -68,6 +68,12 @@ export interface ThiefDef {
   move: number;
   /** Heavy loot: full speed, slow (HEAVY_CARRY_MOVE), or cannot carry. */
   heavy: 'full' | 'slow' | 'none';
+  /**
+   * Acrobatics (section 4): slips through lit laser lines and steps over low
+   * room features such as benches and rope barriers, never glass. Fixtures
+   * read it through thiefDef(mover.kind) instead of naming a thief.
+   */
+  acrobatic?: boolean;
 }
 
 export interface ActionDef {
