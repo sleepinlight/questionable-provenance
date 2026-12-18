@@ -23,7 +23,7 @@ guard g1 E 10,10
 ===VVV==============
 ,,,,,,,,,,,,,,,,,,,,
 ,,##+#############,,
-,,#Yllllllll#sssS#,,
+,,#Dllllllll#sssS#,,
 ,,#llCllllllUssss#,,
 ,,#lllllllll#ssss#,,
 ,,#####+##########,,

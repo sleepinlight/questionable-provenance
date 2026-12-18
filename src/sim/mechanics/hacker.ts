@@ -15,7 +15,7 @@
 // Terminals are desks: nobody stands on them. Every terminal is wired to the
 // alarm for the mini-game rules (3.11); the log-in mini-game is #73.
 //
-// Map characters: Y terminal, S security room terminal.
+// Map characters: D terminal, S security room terminal.
 // Museum header line: wire <terminal x,y> <device x,y> [<device x,y> ...]
 
 import { adjacent, parsePoint, same } from '../grid.ts';
@@ -139,7 +139,7 @@ register({
     fixture({
       kind: 'terminal',
       glyphs: {
-        Y: () => ({ security: false, wired: [] }),
+        D: () => ({ security: false, wired: [] }),
         S: () => ({ security: true, wired: [] }),
       },
       glyph: (f) => (f.security ? 'q' : 'k'),

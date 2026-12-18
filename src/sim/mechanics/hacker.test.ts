@@ -20,7 +20,7 @@ const loop: Action = { kind: 'loop', thief: 'hacker', at: { x: 4, y: 2 } };
 
 /** A room with a camera at 4,2 sweeping S and E, and a terminal at 1,2 wired to it. */
 const ROOM = (header: string[] = ['camera 4,2 S E', 'wire 1,2 4,2']) =>
-  setup(header, ['=VVV=======', '###########', '#Y..C.....#', '#.........#', '#.........#', '#.........#', '#........T#', '###########'], [
+  setup(header, ['=VVV=======', '###########', '#D..C.....#', '#.........#', '#.........#', '#.........#', '#........T#', '###########'], [
     'hacker',
     'safecracker',
     'muscle',
@@ -109,7 +109,7 @@ describe('the Hacker at a terminal (section 4)', () => {
 const TWO_ROOMS = (door: 'E' | 'U', header: string[] = []) =>
   setup(
     ['camera 2,4 E', 'wire 1,2 2,4 5,3', ...header],
-    ['=VVV========', '############', '#Y...#.....#', `#....${door}.....#`, '#.C..#....T#', '############'],
+    ['=VVV========', '############', '#D...#.....#', `#....${door}.....#`, '#.C..#....T#', '############'],
     ['hacker', 'safecracker', 'muscle'],
   );
 const override: Action = { kind: 'override', thief: 'hacker', at: { x: 5, y: 3 } };
