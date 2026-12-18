@@ -58,9 +58,9 @@ register({
   onNoise(ctx, noise) {
     const heard: string[] = [];
     for (const g of ctx.state.guards) {
-      // Hunting guards are past being drawn by noise.
-      if (g.subdued || g.mode === 'hunt' || dist2(g.pos, noise.at) > noise.radius ** 2) continue;
-      g.mode = 'investigate';
+      if (g.subdued || dist2(g.pos, noise.at) > noise.radius ** 2) continue;
+      // A hunting guard keeps hunting but heads for the noise, so a knock can lure hunters (Chaya, after #6).
+      if (g.mode !== 'hunt') g.mode = 'investigate';
       g.investigate = { ...noise.at };
       heard.push(g.id);
       ctx.emit({ type: 'guardAlerted', guard: g.id, toward: { ...noise.at } });
