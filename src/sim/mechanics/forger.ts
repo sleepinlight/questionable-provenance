@@ -4,11 +4,10 @@
 // empty case is not evidence (3.5) and fools every guard and camera for the
 // rest of the heist. There is one target and one fake, so one swap.
 
-import { manhattan } from '../grid.ts';
-import { fixtureDef, register } from '../registry.ts';
+import { register } from '../registry.ts';
 import { MOVE, SWAP_AP } from '../tuning.ts';
 import type { Point, ThiefKind } from '../types.ts';
-import { fixtureOf, fixturesAt } from '../world.ts';
+import { fixtureOf, targetNextTo } from '../world.ts';
 
 declare module '../types.ts' {
   interface EventKinds {
@@ -29,12 +28,8 @@ register({
       skill: true,
       thieves: ['forger'],
       check(state, _action, thief) {
-        const at = state.target.at;
-        if (!at) return 'the target is already taken';
-        if (manhattan(at, thief.pos) > 1) return 'not next to the target';
         // The swap opens a display case itself; anything else sealing the target still stops her.
-        if (fixturesAt(state, at).some((f) => f.kind !== 'case' && fixtureDef(f.kind).sealsTarget?.(state, f))) return 'the target is sealed';
-        return null;
+        return targetNextTo(state, thief.pos, 'case');
       },
       apply(ctx, _action, thief) {
         const at = ctx.state.target.at!;
