@@ -31,7 +31,7 @@ declare module './types.ts' {
 // A fixed camera, map character K facing east. It blocks moves like furniture.
 register({
   id: 'zz-test-camera',
-  fixtures: [fixture({ kind: 'testcam', glyphs: { K: () => ({ facing: 'E' as Dir }) }, glyph: () => 'K', blocksMove: () => true })],
+  fixtures: [fixture({ kind: 'testcam', glyphs: { K: () => ({ facing: 'E' as Dir }) }, glyph: () => 'K', name: () => 'test camera', blocksMove: () => true })],
   watches: (state) =>
     state.fixtures.flatMap((f) => (f.kind === 'testcam' ? [{ by: f.id, tiles: visibleCone(state, f.pos, f.facing, CAMERA_SIGHT) }] : [])),
 });
@@ -39,7 +39,7 @@ register({
 // A chime, map character J, that makes a small noise every security phase: a noise source that is not the crew.
 register({
   id: 'zz-test-chime',
-  fixtures: [fixture({ kind: 'testchime', glyphs: { J: () => ({}) }, glyph: () => 'J', blocksMove: () => true })],
+  fixtures: [fixture({ kind: 'testchime', glyphs: { J: () => ({}) }, glyph: () => 'J', name: () => 'chime', blocksMove: () => true })],
   securityPhase(ctx) {
     for (const f of ctx.state.fixtures) if (f.kind === 'testchime') ctx.noise({ at: { ...f.pos }, radius: 1, cause: 'chime' });
   },
@@ -87,7 +87,7 @@ function alarmed(header: string[] = ['guard g1 E 2,4']): State {
 // A tripwire, map character W, that anyone can walk onto: a new alarm trigger added as one registered entry.
 register({
   id: 'zz-test-tripwire',
-  fixtures: [fixture({ kind: 'testwire', glyphs: { W: () => ({}) }, glyph: () => 'W' })],
+  fixtures: [fixture({ kind: 'testwire', glyphs: { W: () => ({}) }, glyph: () => 'W', name: () => 'wire' })],
   alarmTrigger(state) {
     const wire = state.fixtures.find((f) => f.kind === 'testwire' && state.crew.some((t) => t.pos.x === f.pos.x && t.pos.y === f.pos.y));
     return wire ? { cause: 'tripwire', by: null, at: { ...wire.pos } } : null;
@@ -97,7 +97,7 @@ register({
 // Cover, map character Y: anyone may stand on it, and nobody sees whoever does.
 register({
   id: 'zz-test-cover',
-  fixtures: [fixture({ kind: 'testcover', glyphs: { Y: () => ({}) }, glyph: () => 'Y', covers: () => true })],
+  fixtures: [fixture({ kind: 'testcover', glyphs: { Y: () => ({}) }, glyph: () => 'Y', name: () => 'cover', covers: () => true })],
 });
 
 describe('cover (one line-of-sight rule for every viewer)', () => {

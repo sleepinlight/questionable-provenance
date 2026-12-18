@@ -41,6 +41,7 @@ register({
         U: () => ({ resting: false, locked: false, hacked: 0 }),
       },
       glyph: (f) => (f.locked ? 'E' : 'e'),
+      name: (f) => (f.locked ? 'locked electronic door' : 'electronic door'),
       blocksMove: (state, f, mover) => f.locked && !standsIn(state, f.pos, mover),
       blocksSight: (state, f) => !doorOpen(state, f.pos),
       peekable: true,

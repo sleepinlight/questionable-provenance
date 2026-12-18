@@ -34,6 +34,7 @@ register({
       kind: 'low',
       glyphs: Object.fromEntries(Object.entries(LOOKS).map(([ch, look]) => [ch, () => ({ look })])),
       glyph: (f) => Object.entries(LOOKS).find(([, look]) => look === f.look)![0],
+      name: (f) => (f.look === 'island' ? 'display island' : f.look),
       blocksMove: (_s, f, mover) => !(STEP_OVER[f.look] && mover.type === 'thief' && thiefDef(mover.kind).acrobatic),
       covers: (_state, f, from, to) => !same(f.pos, to) && chebyshev(from, to) > LOW_COVER_RANGE,
     }),

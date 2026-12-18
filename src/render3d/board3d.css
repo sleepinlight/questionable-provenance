@@ -27,7 +27,9 @@
   pointer-events: none;
   color: var(--board-note);
   font: italic 18px var(--board-hand);
-  white-space: nowrap;
+  /* One line per part of the hint: what is there, click, right-click. */
+  white-space: pre;
+  text-align: center;
   transform: translate(-50%, -100%);
   text-shadow: 0 1px 2px var(--board-page);
 }

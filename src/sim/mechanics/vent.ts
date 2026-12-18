@@ -29,7 +29,7 @@ export function ventExits(state: State, from: Point): Point[] {
 
 register({
   id: 'vent',
-  fixtures: [fixture({ kind: 'vent', glyphs: {}, glyph: () => '@' })],
+  fixtures: [fixture({ kind: 'vent', glyphs: {}, glyph: () => '@', name: () => 'vent opening' })],
   parse: {
     vent(args, draft) {
       const tiles = args.split(/\s+/).filter((s) => s !== '').map(parsePoint);

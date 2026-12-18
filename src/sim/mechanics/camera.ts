@@ -41,6 +41,7 @@ register({
       kind: 'camera',
       glyphs: { C: () => ({ sweep: ['S'] as Dir[], facing: 'S' as Dir, hacked: 0 }) },
       glyph: (f) => (held(f) ? 'o' : 'c'),
+      name: () => 'camera',
       blocksMove: () => true,
     }),
   ],
