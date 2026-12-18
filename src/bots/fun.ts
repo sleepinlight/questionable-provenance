@@ -6,7 +6,7 @@
 // again with one way in left open, or with a skill the last win used
 // forbidden. Every win is replayed on the real museum and read from there.
 
-import { allThieves, encodeReplay, newState, same, step } from '../sim/index.ts';
+import { allThieves, encodeReplay, handMadeIds, newState, same, step } from '../sim/index.ts';
 import type { Action, Museum, Point, ThiefKind } from '../sim/index.ts';
 import { fuzz } from './random.ts';
 import { searchHeist } from './search.ts';
@@ -304,7 +304,18 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
       waiting !== null && waiting >= 2 && waiting <= 6,
     ),
   );
-  rows.push(row('Waiting: night clock', 'needs the night clock (#6)', '5 to 10 turns to spare; median heist 18 to 25 turns', null));
+  // Andy's target (#31). The hand-made museums are the tutorial (SPEC 6.1), so a
+  // short heist there is only flagged; the pull request check fails only on Winnable.
+  const length = m.wins.length ? median(m.wins.map((w) => w.reading.turns)) : null;
+  rows.push(
+    row(
+      'Heist length',
+      length === null ? 'no wins to read' : `median ${length} turns over ${m.wins.length} wins`,
+      `median 18 to 25 turns${handMadeIds.includes(m.museum) ? '; flagged only on tutorial museums' : ''}`,
+      length !== null && length >= 18 && length <= 25,
+    ),
+  );
+  rows.push(row('Heist length: night clock', 'needs the night clock (#6)', '5 to 10 turns left on the night clock', null));
 
   rows.push(row('Luck', `${m.luck.won} of ${m.luck.heists} random heists won (${pct(m.luck.won, m.luck.heists)})`, 'under 2%', m.luck.won / Math.max(1, m.luck.heists) < 0.02));
   return rows;
