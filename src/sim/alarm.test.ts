@@ -288,7 +288,7 @@ describe('evidence (3.5)', () => {
    * (set by hand); at the next security phase it turns back south to its post
    * facing and looks down the room.
    */
-  function behindGuard(crew = ['muscle', 'safecracker'], extra: string[] = []): State {
+  function behindGuard(crew = ['muscle', 'safecracker', 'forger'], extra: string[] = []): State {
     const s = setup(['guard g1 S 11,2', ...extra], OPEN, crew);
     guard(s).facing = 'N';
     s.inView = [];
@@ -316,7 +316,7 @@ describe('evidence (3.5)', () => {
 
   it("the Forger's fake hides the empty case for the rest of the heist", () => {
     // The Forger stays by the case, only glimpsed when g1 turns, which is no alarm.
-    let s = put(put(behindGuard(['forger', 'safecracker']), 'safecracker', 10, 7), 'forger', 11, 6);
+    let s = put(put(behindGuard(['forger', 'safecracker', 'muscle']), 'safecracker', 10, 7), 'forger', 11, 6);
     s = run(s, [crack, { kind: 'swap', thief: 'forger' }]).state;
     s = step(put(s, 'safecracker', 2, 0), end).state;
     expect(s.target.holder).toBe('forger');
@@ -326,7 +326,7 @@ describe('evidence (3.5)', () => {
 
   it('an unconscious guard is evidence; a picked lock is not', () => {
     // g2 faces east at 6,7; the Muscle comes from behind it.
-    let s = put(put(behindGuard(['muscle', 'safecracker'], ['guard g2 E 6,7']), 'muscle', 5, 7), 'safecracker', 2, 2);
+    let s = put(put(behindGuard(['muscle', 'safecracker', 'forger'], ['guard g2 E 6,7']), 'muscle', 5, 7), 'safecracker', 2, 2);
     s = step(s, { kind: 'subdue', thief: 'muscle', at: at(6, 7) }).state;
     expect(s.alarm).toBeNull();
     s = step(s, end).state; // g1 turns south and sees the body 5 rows down
@@ -420,7 +420,7 @@ describe('the alarm, hunting and arrests (3.6, 3.7)', () => {
     put(s, 'muscle', 4, 4);
     const r = step(s, end);
     expect(r.events).toContainEqual({ type: 'arrested', thief: 'muscle', by: 'g1', at: at(4, 4) });
-    expect(r.state.crew.map((t) => t.kind)).toEqual(['safecracker']);
+    expect(r.state.crew.map((t) => t.kind)).toEqual(['safecracker', 'forger']);
     expect(r.state.status).toBe('playing');
     expect(check(r.state, move('muscle', 'N'))).toMatch(/not in the crew/);
   });
@@ -437,7 +437,7 @@ describe('the alarm, hunting and arrests (3.6, 3.7)', () => {
     const r = step(s, end);
     expect(types(r.events).slice(-3)).toEqual(['police', 'arrested', 'lost']);
     expect(r.state.arrested).toEqual(['safecracker']);
-    expect(r.state.crew.map((t) => t.kind)).toEqual(['muscle']);
+    expect(r.state.crew.map((t) => t.kind)).toEqual(['muscle', 'forger']);
     expect(r.events.at(-1)).toEqual({ type: 'lost', reason: 'police' });
   });
 
@@ -492,7 +492,7 @@ describe('hand-off (3.8) and the Forger (section 4)', () => {
   });
 
   it('swaps for a whole turn, opening a closed case quietly herself, and only the Forger', () => {
-    const s = put(put(setup(['guard g1 N 2,7'], OPEN, ['forger', 'safecracker']), 'forger', 11, 6), 'safecracker', 10, 7);
+    const s = put(put(setup(['guard g1 N 2,7'], OPEN, ['forger', 'safecracker', 'muscle']), 'forger', 11, 6), 'safecracker', 10, 7);
     expect(check(s, { kind: 'swap', thief: 'safecracker' })).toMatch(/Safecracker cannot swap/);
     expect(check(step(s, { kind: 'knock', thief: 'forger' }).state, { kind: 'swap', thief: 'forger' })).toMatch(/needs 2 AP/);
     const r = step(s, { kind: 'swap', thief: 'forger' });
@@ -529,8 +529,8 @@ describe('what the player knows (3.10)', () => {
     expect(playerView(s).guards).toEqual([]);
     s = step(s, end).state; // it moves again: a new ripple replaces the old
     expect(playerView(s).footsteps).toEqual([at(9, 6)]);
-    // From 1,2 the guard stops just over 8 tiles away: no ripple.
-    const far = put(setup(['guard g1 S 9,2 9,6'], DOORS('+')), 'safecracker', 1, 2);
+    // From 1,2 the guard stops just over 8 tiles away: no ripple. The Forger waits on the Muscle's van tile.
+    const far = put(put(setup(['guard g1 S 9,2 9,6'], DOORS('+')), 'safecracker', 1, 2), 'forger', 1, 0);
     expect(playerView(step(far, end).state).footsteps).toEqual([]);
   });
 

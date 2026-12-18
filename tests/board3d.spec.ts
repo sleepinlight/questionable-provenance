@@ -5,12 +5,12 @@ import { expect, test, type Page } from '@playwright/test';
 // (tests/heist.spec.ts), clicked through this view tile by tile, with a
 // screenshot per turn.
 const MUSEUM_1_WIN =
-  'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
 
 const CARD: Record<string, string> = { M: 'muscle', S: 'safecracker' };
 const DELTA: Record<string, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 const START: Record<string, { x: number; y: number }> = { M: { x: 3, y: 1 }, S: { x: 4, y: 1 } };
-const URL = '/?seed=museum-1&crew=MS';
+const URL = '/?seed=museum-1&crew=MSF';
 
 async function settled(page: Page): Promise<void> {
   await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
@@ -120,7 +120,7 @@ test('the winning replay of museum 1 plays through the 3D view and ends on won',
 
 test('rooms rise from the sheet the first time they are seen', async ({ page }) => {
   // At the van the crew has seen into no room yet (SPEC.md 3.10), so every room is a drawing.
-  await page.goto('/?seed=museum-1&crew=MS');
+  await page.goto('/?seed=museum-1&crew=MSF');
   await expect(page.locator('.heist[data-turn="1"]')).toHaveCount(1);
   await page.waitForFunction(() => !!window.board3d);
   await page.screenshot({ path: 'screenshots/board3d-rise-1-unsurveyed.png' });
@@ -143,7 +143,7 @@ test('a replay in the URL loads in the 3D view', async ({ page }) => {
 
 // The alarm-escape replay (src/sim/heist.test.ts) one move short of the van:
 // the alarm runs, so the palette turns red and the police countdown shows.
-const ALARM_RUNNING = 'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end';
+const ALARM_RUNNING = 'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end';
 
 test('the alarm changes the palette and shows the police countdown', async ({ page }) => {
   await page.goto(`/?replay=${ALARM_RUNNING}`);
@@ -158,7 +158,7 @@ test('the alarm changes the palette and shows the police countdown', async ({ pa
 });
 
 test('the night clock shows from the first turn', async ({ page }) => {
-  await page.goto('/?seed=museum-1&crew=MS');
+  await page.goto('/?seed=museum-1&crew=MSF');
   await expect(page.locator('.heist-clock')).toHaveText('Day shift in 19');
   await page.waitForFunction(() => !!window.board3d);
   await page.screenshot({ path: 'screenshots/board3d-clock.png' });

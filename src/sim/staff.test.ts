@@ -154,7 +154,7 @@ describe('night staff (#51)', () => {
 
 describe('the night staff test museum', () => {
   const museum = parseMuseum('night-staff', NIGHT_STAFF);
-  const WIN = 'qp1~night-staff~S~Smove.pSEEE_Smove.pESSS_end_Smove.pSE_end_end_Smove.pEEEE_Smove.pEEEE_end_Smove.pESS_Scrack.a17-8_end_Stake_end_end_end_end_end_Smove.pNNWW_Smove.pWWWW_end_Smove.pWWWW_Smove.pNNNN_end_Smove.pWWN';
+  const WIN = 'qp1~night-staff~SMF~Smove.pSEEE_Smove.pESSS_end_Smove.pSE_end_end_Smove.pEEEE_Smove.pEEEE_end_Smove.pESS_Scrack.a17-8_end_Stake_end_end_end_end_end_Smove.pNNWW_Smove.pWWWW_end_Smove.pWWWW_Smove.pNNNN_end_Smove.pWWN';
 
   it('is won cleanly by waiting for the cleaner to step aside, going in and coming out', () => {
     const r = decodeReplay(WIN);
@@ -178,7 +178,7 @@ describe('the night staff test museum', () => {
   });
 
   it('cannot be crossed while the cleaner stands in the corridor', () => {
-    let s = newState(museum, ['safecracker'], 'night-staff');
+    let s = newState(museum, ['safecracker', 'muscle', 'forger'], 'night-staff');
     s = run(s, [move('safecracker', 'SEEE'), move('safecracker', 'ESSS'), end]).state;
     expect(staff(s).pos).toEqual({ x: 10, y: 6 });
     s = step(s, move('safecracker', 'S')).state;
