@@ -119,9 +119,8 @@ test('the winning replay of museum 1 plays through the 3D view and ends on won',
 });
 
 test('rooms rise from the sheet the first time they are seen', async ({ page }) => {
-  // ?survey=walk stands in for fog of war until #6: a room is surveyed once a
-  // thief stands in it or beside it, so at the van every room is a drawing.
-  await page.goto('/?seed=museum-1&crew=MS&survey=walk');
+  // At the van the crew has seen into no room yet (SPEC.md 3.10), so every room is a drawing.
+  await page.goto('/?seed=museum-1&crew=MS');
   await expect(page.locator('.heist[data-turn="1"]')).toHaveCount(1);
   await page.waitForFunction(() => !!window.board3d);
   await page.screenshot({ path: 'screenshots/board3d-rise-1-unsurveyed.png' });

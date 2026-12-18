@@ -26,7 +26,10 @@ import {
   same,
   step,
   thiefDef,
+  travel,
+  travelRoute,
   walk,
+  type PlayerView,
   type Action,
   type Point,
   type SimEvent,
@@ -205,6 +208,7 @@ class Heist {
     const what = this.clickAt(input.tile, input.button);
     if (what.kind === 'select') this.select(what.thief);
     else if (what.kind === 'act') void this.act(what.action);
+    else if (what.kind === 'travel') void this.travel(what.thief, input.tile);
     else if (what.why) this.say(what.why);
   }
 
@@ -212,7 +216,11 @@ class Heist {
   private clickAt(
     tile: Point,
     button: 'left' | 'right',
-  ): { kind: 'select'; thief: ThiefKind } | { kind: 'act'; action: Action; text: string } | { kind: 'none'; why: string } {
+  ):
+    | { kind: 'select'; thief: ThiefKind }
+    | { kind: 'act'; action: Action; text: string }
+    | { kind: 'travel'; thief: ThiefKind; text: string }
+    | { kind: 'none'; why: string } {
     const state = this.state;
     const choice = this.choices().find((c) => same(c.tile, tile));
     const pick = choice && (button === 'left' ? choice.left : choice.right);
@@ -238,6 +246,10 @@ class Heist {
       return { kind: 'select', thief: here[(i + 1) % here.length]!.kind };
     }
     if (!sel) return { kind: 'none', why: 'Select a thief first: click one, or press 1 to 3.' };
+    // A distant tile: a travel order (SPEC.md 3.2), by a route that avoids watched tiles and closed doors.
+    if (button === 'left' && travelRoute(state, sel.kind, tile)) {
+      return { kind: 'travel', thief: sel.kind, text: `travel there over several turns; the rest wait. Stops when anything new shows` };
+    }
     if (sel.ap < 1) return { kind: 'none', why: `${name(sel.kind)} has no AP left. End the turn or pick another thief.` };
     return { kind: 'none', why: `Out of ${name(sel.kind)}'s reach this move (${thiefDef(sel.kind).move} tiles).` };
   }
@@ -302,10 +314,38 @@ class Heist {
     this.refresh();
   }
 
-  /** Undo the last move if it is this turn's and nobody was seen. */
+  /** Play a travel order: its moves and turn ends go into the history like any others. */
+  private async travel(thief: ThiefKind, to: Point): Promise<void> {
+    if (this.busy || this.state.status !== 'playing') return;
+    const r = travel(this.state, [{ thief, to }]);
+    if (r.actions.length === 0) {
+      this.say(`${name(thief)} cannot set off: no safe route this turn.`);
+      return;
+    }
+    this.setBusy(true);
+    this.say('');
+    for (const [i, action] of r.actions.entries()) {
+      const state = r.states[i]!;
+      const events = r.events[i]!;
+      this.history.push({ state, action, events });
+      if (action.kind === 'end') this.log = [];
+      this.log.push(...events.map(describe).filter((s): s is string => s !== null));
+      this.writeUrl();
+      this.refresh();
+      await this.view.play(events, playerView(state));
+    }
+    this.say(TRAVEL_STOP[r.stop]);
+    this.setBusy(false);
+    this.refresh();
+  }
+
+  /** Undo the last move if it is this turn's, nobody was seen and it revealed nothing (SPEC.md 7). */
   private undoable(): boolean {
     const last = this.history[this.history.length - 1]!;
-    return last.action?.kind === 'move' && !last.events.some((e) => e.type === 'seen' || e.type === 'won' || e.type === 'lost');
+    const prev = this.history[this.history.length - 2];
+    if (!prev || last.action?.kind !== 'move') return false;
+    if (last.events.some((e) => e.type === 'seen' || e.type === 'won' || e.type === 'lost')) return false;
+    return knows(playerView(prev.state)) === knows(playerView(last.state));
   }
 
   private undo(): void {
@@ -385,12 +425,15 @@ class Heist {
       const tile = action.at ?? events.map((e) => ('at' in e ? e.at : null)).find((p) => p) ?? sel.pos;
       entry(tile).actions.push({ action, loud, what: actedOn(state, tile, sel.pos, events) });
     }
+    const reach = new Set(this.moves().map((o) => `${o.to.x},${o.to.y}`));
     const choices = [...byTile.values()].map(({ tile, actions, walked }) => {
-      // Quiet answers first: a left click does the first, a right click the second.
-      actions.sort((a, b) => Number(a.loud) - Number(b.loud));
+      // Quiet answers first, a thief's own skill before what anyone can do:
+      // a left click does the first, a right click the second.
+      actions.sort((a, b) => Number(a.loud) - Number(b.loud) || Number(!actionDef(a.action.kind)?.skill) - Number(!actionDef(b.action.kind)?.skill));
       const labelled = actions.map(label);
-      // Left-clicking yourself keeps you selected; acting where you stand is a right click.
-      const own = same(tile, sel.pos);
+      // Where a left click already means something, it keeps it and acting is a right click:
+      // your own tile (stay selected), a tile you can move to (an unlocked door), a teammate (select them).
+      const own = same(tile, sel.pos) || reach.has(`${tile.x},${tile.y}`) || state.crew.some((t) => same(t.pos, tile));
       const left = own ? null : (labelled[0] ?? null);
       const right = (own ? labelled[0] : labelled[1]) ?? (walked ? label(walked) : null);
       return { tile, left, right };
@@ -432,9 +475,15 @@ class Heist {
     screen.dataset.status = state.status;
     screen.dataset.turn = String(state.turn);
 
+    const view = playerView(state);
+    screen.dataset.alarm = view.alarm ? 'on' : 'off';
     this.el.top.replaceChildren(
       el('b', 'heist-museum', state.map.name),
       el('span', 'heist-turn', `Turn ${state.turn}`),
+      view.alarm
+        ? el('span', 'heist-clock alarm', `Alarm. Police in ${view.alarm.police}`)
+        : el('span', 'heist-clock', `Day shift in ${view.clock}`),
+      ...(view.arrested.length ? [el('span', 'heist-arrested', `Arrested: ${view.arrested.map(name).join(', ')}`)] : []),
       el('span', 'heist-piece', `Target: ${state.map.target.title}, ${state.map.target.artist}`),
     );
 
@@ -460,7 +509,8 @@ class Heist {
       this.el.banner.hidden = false;
       const won = state.status === 'won';
       const again = el('a', 'heist-again', 'Try again');
-      const params = new URLSearchParams({ seed: state.seed, crew: state.crew.map((t) => thiefDef(t.kind).letter).join('') });
+      const everyone = [...state.crew.map((t) => t.kind), ...state.arrested];
+      const params = new URLSearchParams({ seed: state.seed, crew: everyone.map((k) => thiefDef(k).letter).join('') });
       again.setAttribute('href', `?${params}`);
       this.el.banner.className = `heist-banner ${state.status}`;
       this.el.banner.replaceChildren(
@@ -468,9 +518,7 @@ class Heist {
         el(
           'p',
           '',
-          won
-            ? `The piece is in the van after ${state.turn} turn${state.turn > 1 ? 's' : ''}. Nobody saw a thing.`
-            : 'Seen. Until the alarm is built, being seen ends the heist.',
+          won ? wonText(view) : lostText(view, this.history[this.history.length - 1]!.events),
         ),
         again,
       );
@@ -491,7 +539,7 @@ class Heist {
     const right = this.clickAt(this.hover, 'right');
     const lines: string[] = [];
     if (left.kind === 'select') lines.push(`Click: select ${name(left.thief)}.`);
-    else if (left.kind === 'act') lines.push(`Click: ${left.text}.`);
+    else if (left.kind === 'act' || left.kind === 'travel') lines.push(`Click: ${left.text}.`);
     else lines.push(left.why);
     if (right.kind === 'act') lines.push(`Right-click: ${right.text}.`);
     return lines.join(' ');
@@ -529,6 +577,18 @@ function describe(e: SimEvent): string | null {
       return `Noise: ${e.cause}, heard ${e.radius} tiles out.`;
     case 'seen':
       return `${name(e.thief)} was seen by ${e.by}.`;
+    case 'glimpsed':
+      return `Guard ${e.by} caught a glimpse. Benefit of the doubt, once.`;
+    case 'alarm':
+      return `Alarm: ${e.cause}. Every guard is hunting.`;
+    case 'arrested':
+      return `${name(e.thief)} arrested${e.by === 'police' ? ' by the police' : ` by ${e.by}`}.`;
+    case 'police':
+      return 'The police are here.';
+    case 'handedOff':
+      return `${name(e.from)} handed the piece to ${name(e.to)}.`;
+    case 'peeked':
+      return `${name(e.thief)} peeked through the door.`;
     case 'targetTaken':
       return `${name(e.thief)} has the piece.`;
     case 'won':
@@ -544,6 +604,35 @@ function describe(e: SimEvent): string | null {
       return `${name(fields.thief)}: ${what}${fields.guard ? ` ${fields.guard}` : ''}.`;
     }
   }
+}
+
+const TRAVEL_STOP: Record<ReturnType<typeof travel>['stop'], string> = {
+  arrived: 'Arrived.',
+  guard: 'Travel stopped: a guard came into view.',
+  footsteps: 'Travel stopped: footsteps nearby.',
+  revealed: 'Travel stopped: something new on the plan.',
+  noise: 'Travel stopped: a noise.',
+  seen: 'Travel stopped: seen.',
+  blocked: 'Travel stopped: the way is watched or shut.',
+  over: 'The heist is over.',
+};
+
+/** What the crew knows in a view, as one string, to tell whether a step revealed anything. */
+function knows(v: PlayerView): string {
+  return JSON.stringify([v.surveyed, v.fixtures.map((f) => f.id), v.guards.map((g) => g.id), v.footsteps]);
+}
+
+function wonText(v: PlayerView): string {
+  const turns = `${v.turn} turn${v.turn > 1 ? 's' : ''}`;
+  if (!v.alarm) return `The piece is in the van after ${turns}. Nobody saw a thing.`;
+  const left = v.arrested.length ? ` ${v.arrested.map(name).join(' and ')} stayed behind with the police.` : '';
+  const out = v.crew.filter((t) => v.map.terrain[t.pos.y * v.map.width + t.pos.x] !== 'van').map((t) => name(t.kind));
+  return `The piece is in the van after ${turns}, alarm and all.${left}${out.length ? ` ${out.join(' and ')} did not make the van: arrested.` : ''}`;
+}
+
+function lostText(v: PlayerView, events: readonly SimEvent[]): string {
+  if (events.some((e) => e.type === 'police')) return 'The police arrived. Everyone outside the van was arrested.';
+  return v.crew.length === 0 ? 'The whole crew was arrested.' : 'Arrested with the piece.';
 }
 
 /** What an action on this tile acts on, for its label: "the piece", "the door", "the guard", or nothing where the thief stands. */

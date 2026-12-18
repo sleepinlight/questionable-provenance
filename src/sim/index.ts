@@ -15,7 +15,7 @@ export { allThieves, allMechanics, thiefDef, actionDef, register } from './regis
 export type { Mechanic, ThiefDef, ActionDef, FixtureDef, Ctx, Mover, Watch, Noise } from './registry.ts';
 export { allWatches, canEnter, evidenceAt, passable, sharesTile, sees, pathTo, moveRange, terrainAt, inBounds } from './world.ts';
 export { nightClock, policeCountdown, exits } from './alarm.ts';
-export { travel, type TravelOrder, type TravelResult, type TravelStop } from './travel.ts';
+export { travel, travelRoute, type TravelOrder, type TravelResult, type TravelStop } from './travel.ts';
 export { DIRS, DELTA, add, same, walk, chebyshev } from './grid.ts';
 /** The rules numbers (SPEC.md sections 3 and 4), for callers outside src/sim. */
 export * as tuning from './tuning.ts';
