@@ -4,8 +4,8 @@
 // three.js re-uploads a disposed geometry silently, so the check is the
 // dispose event itself, not whether the model still draws.
 
-import type { BufferGeometry, Object3D } from 'three';
-import { Mesh } from 'three';
+import type { BufferGeometry, Material, Object3D } from 'three';
+import { Mesh, MeshBasicMaterial } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { parseMuseum } from '../sim/index.ts';
 import { buildLayout } from './layout.ts';
@@ -61,5 +61,25 @@ describe('scenery', () => {
     expect(shared.filter((g) => c.geometries.has(g))).toEqual(shared);
     b.scenery.dispose();
     c.scenery.dispose();
+  });
+
+  it('leaves a laser beam in another view undisposed when one view is disposed', () => {
+    const text = CORNER.replace('room a Hall', 'room a Hall\nlaser lit 2 1 4,6 5,6');
+    const beams = () => {
+      const museum = parseMuseum('corner', text);
+      const scenery = new Scenery(buildLayout(museum.map), () => {});
+      scenery.update(museum.fixtures, new Set(), { at: museum.targetAt, holder: null }, null);
+      const out: Material[] = [];
+      scenery.root.traverse((m) => m instanceof Mesh && m.material instanceof MeshBasicMaterial && out.push(m.material));
+      return { scenery, out };
+    };
+    const a = beams();
+    const b = beams();
+    expect(b.out.length).toBeGreaterThan(0);
+    const disposed: Material[] = [];
+    for (const m of b.out) m.addEventListener('dispose', () => disposed.push(m));
+    a.scenery.dispose();
+    expect(disposed).toEqual([]);
+    b.scenery.dispose();
   });
 });
