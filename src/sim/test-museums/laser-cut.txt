@@ -1,0 +1,26 @@
+// Test museum for the Hacker's laser cut (#100), for tests and the fuzz only:
+// run it with `node tools/qp.mjs fuzz --museum src/sim/test-museums/laser-cut.txt`.
+// A laser line lit nine turns in ten runs wall to wall across the vault, so
+// nobody but the Acrobat walks through it on foot without waiting. The lobby
+// terminal (3,4) is wired to one tile of the line, which switches off the
+// whole line while the Hacker holds it.
+name Laser Cut Test Vault
+target light Quiet Interval | Rosalind Achterberg-Moss | 1979 | Ink on vellum. A ruled line that pauses once.
+room l Lobby
+room v Vault
+laser lit 9 1 3,8 4,8 5,8 6,8 7,8 8,8 9,8 10,8 11,8 12,8
+wire 3,4 9,8
+---
+================
+===VVV==========
+,,,,,,,,,,,,,,,,
+,,##+#########,,
+,,#Dlllllllll#,,
+,,#llllllllll#,,
+,,#llllllllll#,,
+,,#####+######,,
+,,#vvvvvvvvvv#,,
+,,#vvvvvvvvvv#,,
+,,#vvvvTvvvvv#,,
+,,############,,
+,,,,,,,,,,,,,,,,
