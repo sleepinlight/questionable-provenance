@@ -258,6 +258,11 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
           emit({ type: 'won', thief: mover.kind });
           break;
         }
+        for (const m of allMechanics()) {
+          if (over()) break;
+          m.onEnter?.(ctx, mover, to);
+        }
+        if (over()) break;
         look();
       }
       const after = buffer;

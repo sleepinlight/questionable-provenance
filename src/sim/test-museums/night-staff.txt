@@ -1,5 +1,8 @@
-// Test museum for night staff (#51), not a tutorial. The only way to the
-// print room is a service corridor one tile wide. A cleaner mops the west
+// Test museum for night staff (#51). Not shipped: it lives outside
+// src/sim/museums, so the game, the fun report and the tournament never load
+// it. staff.test.ts imports it; fuzz it with
+// `node tools/qp.mjs fuzz --museum src/sim/test-museums/night-staff.txt`.
+// The only way to the print room is a service corridor one tile wide. A cleaner mops the west
 // end of it, stepping out of the broom cupboard and back. Nobody can pass
 // the cleaner, so the clean route is to wait until the cleaner is back in the
 // cupboard, then cross, going in and again coming out. A maintenance worker

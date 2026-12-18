@@ -2,8 +2,8 @@
 // both ways, guards plan round them, and they see, hear and start nothing.
 
 import { describe, expect, it } from 'vitest';
-import { handMadeMuseum } from './museums/index.ts';
-import { newState } from './museum.ts';
+import { newState, parseMuseum } from './museum.ts';
+import NIGHT_STAFF from './test-museums/night-staff.txt?raw';
 import { decodeReplay } from './replay.ts';
 import { check, step } from './step.ts';
 import { end, move, put, run, setup } from './test-helpers.ts';
@@ -139,6 +139,13 @@ describe('night staff (#51)', () => {
     expect(guardSees(7)).toBe(true);
   });
 
+  it('cannot be shut in: a thief cannot close a door onto staff standing in it', () => {
+    const DOOR = ['=VVV=========', '#############', '#.....#.....#', '#.....+.....#', '#.....#.....#', '#..........T#', '#############'];
+    const s = put(setup(['staff m1 maintenance W 6,3'], DOOR), 'muscle', 5, 3);
+    (s.fixtures.find((f) => f.kind === 'door') as { open: boolean }).open = true;
+    expect(check(s, { kind: 'close', thief: 'muscle', at: { x: 6, y: 3 } })).toBe('someone is in the doorway');
+  });
+
   it('show as & in the text rendering', () => {
     const s = setup(['staff c1 cleaner E 2,3 6,3'], HALL);
     expect(renderText(s, { rulers: false }).split('\n')[4]).toBe('#.&.........#');
@@ -146,11 +153,12 @@ describe('night staff (#51)', () => {
 });
 
 describe('the night staff test museum', () => {
+  const museum = parseMuseum('night-staff', NIGHT_STAFF);
   const WIN = 'qp1~night-staff~S~Smove.pSEEE_Smove.pESSS_end_Smove.pSE_end_end_Smove.pEEEE_Smove.pEEEE_end_Smove.pESS_Scrack.a17-8_end_Stake_end_end_end_end_end_Smove.pNNWW_Smove.pWWWW_end_Smove.pWWWW_Smove.pNNNN_end_Smove.pWWN';
 
   it('is won cleanly by waiting for the cleaner to step aside, going in and coming out', () => {
     const r = decodeReplay(WIN);
-    let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
+    let s = newState(museum, r.crew, r.seed);
     for (const a of r.actions) s = step(s, a).state;
     expect(s.status).toBe('won');
     expect(s.alarm).toBeNull();
@@ -160,7 +168,7 @@ describe('the night staff test museum', () => {
   it('runs into the cleaner when the crew leaves one turn sooner', () => {
     const early = WIN.replace('Stake_end_end_end_end_end_', 'Stake_end_end_end_end_');
     const r = decodeReplay(early);
-    let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
+    let s = newState(museum, r.crew, r.seed);
     const why = r.actions.map((a) => {
       const w = check(s, a);
       if (w === null) s = step(s, a).state;
@@ -170,7 +178,7 @@ describe('the night staff test museum', () => {
   });
 
   it('cannot be crossed while the cleaner stands in the corridor', () => {
-    let s = newState(handMadeMuseum('night-staff'), ['safecracker'], 'night-staff');
+    let s = newState(museum, ['safecracker'], 'night-staff');
     s = run(s, [move('safecracker', 'SEEE'), move('safecracker', 'ESSS'), end]).state;
     expect(staff(s).pos).toEqual({ x: 10, y: 6 });
     s = step(s, move('safecracker', 'S')).state;
