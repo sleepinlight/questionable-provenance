@@ -7,52 +7,16 @@
 
 import gsap from 'gsap';
 import {
-  CanvasTexture, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4,
-  Mesh, MeshBasicMaterial, Object3D, OctahedronGeometry, PlaneGeometry, Quaternion, SpotLight,
-  SRGBColorSpace, TorusGeometry, Vector3,
+  type CanvasTexture, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, Matrix4,
+  Mesh, MeshBasicMaterial, Object3D, OctahedronGeometry, Quaternion, SpotLight, TorusGeometry, Vector3,
 } from 'three';
-import { drawArtwork, makeArtwork, type Artwork } from '../art/index.ts';
+import { makeArtwork } from '../art/index.ts';
 import type { Fixture, Point } from '../sim/index.ts';
 import { propBox, vanBoxes, type Box, type Layout, type Prop } from './layout.ts';
 import { COLOURS, LIGHT, SIZE, TIMING } from './theme.ts';
 import { lookOf, type FixtureModel } from './fixtures/index.ts';
 import { boxMesh, lambert, unitBox } from './mesh.ts';
-
-/** A piece of art as a canvas texture, drawn by the artwork generator. */
-function artTexture(art: Artwork, px: number): CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.height = px;
-  canvas.width = Math.round(px * art.aspect);
-  const g = canvas.getContext('2d');
-  if (g) drawArtwork(g, art, canvas.width, canvas.height);
-  const t = new CanvasTexture(canvas);
-  t.colorSpace = SRGBColorSpace;
-  return t;
-}
-
-/** The first painting (not sculpture) from a seed. */
-function paintingFor(seed: string): Artwork {
-  for (let i = 0; i < 8; i++) {
-    const art = makeArtwork(i ? `${seed}:${i}` : seed);
-    if (art.kind === 'painting') return art;
-  }
-  return makeArtwork(seed);
-}
-
-/** A framed painting facing +z, its centre at the origin, at most w by h tiles. */
-function framedPainting(art: Artwork, maxW: number, maxH: number, textures: CanvasTexture[]): Group {
-  const h = Math.min(maxH, maxW / art.aspect), w = h * art.aspect;
-  const g = new Group();
-  const frame = new Mesh(unitBox, lambert(COLOURS.dark));
-  frame.scale.set(w + 0.05, h + 0.05, 0.025);
-  frame.position.y = -(h + 0.05) / 2;
-  const texture = artTexture(art, SIZE.paintingPx);
-  textures.push(texture);
-  const canvas = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ map: texture, toneMapped: false }));
-  canvas.position.z = 0.014;
-  g.add(frame, canvas);
-  return g;
-}
+import { framedPainting, paintingFor } from './paintings.ts';
 
 const propGeo = {
   pot: new CylinderGeometry(0.5, 0.38, 1, 8).translate(0, 0.5, 0),
