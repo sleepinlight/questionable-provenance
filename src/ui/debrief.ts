@@ -3,7 +3,7 @@
 // heist adds its piece to the collection (src/art) and records the team's best.
 // Score, winnable crews and wording of the rules come from the simulation.
 
-import { allThieves, score, thiefDef, winningCrews, type State, type ThiefKind } from '../sim/index.ts';
+import { crewCount, score, thiefDef, winningCrews, type State, type ThiefKind } from '../sim/index.ts';
 import { artworkCanvas, makeArtwork } from '../art/index.ts';
 import { addToCollection } from '../art/collection.ts';
 import { CREW } from '../crew/index.ts';
@@ -39,13 +39,6 @@ export function shareLine(state: State, crew: readonly ThiefKind[]): string {
     if (!state.alarm) parts.push('ghost');
   } else parts.push('caught');
   return parts.join(' · ');
-}
-
-/** Crews of this size the registered thieves can make. */
-function crewCount(size: number): number {
-  let n = 1;
-  for (let i = 0; i < size; i++) n = (n * (allThieves().length - i)) / (i + 1);
-  return n;
 }
 
 /** "N other crews can pull this off" (SPEC section 7), worded for when there is no other crew to pick. */
@@ -100,7 +93,7 @@ export function showDebrief(host: HTMLElement, o: DebriefOptions): () => void {
         `<tr class="total"><td>Score</td><td>${points.total}</td></tr></table>` +
         `<p class="debrief-best">${!o.played ? 'A replay: watched, not stolen. Nothing goes on your wall.' : !saved ? 'Could not save this win: the browser refused the storage.' : best === null ? 'First win for this crew here.' : best >= points.total ? `This crew's best here: ${best}.` : `New best for this crew. The old one was ${best}.`}</p>`
       : '') +
-    `<p class="debrief-others">${othersLine(others, crewCount(crew.length))}</p>` +
+    `<p class="debrief-others">${othersLine(others, museum ? crewCount(museum) : 1)}</p>` +
     `<div class="debrief-share"><code></code><button type="button" class="debrief-copy">Copy</button></div>` +
     `<nav class="debrief-links"><a href="${link({ seed: state.seed })}">Case it again</a><a href="./">Title</a>` +
     (won ? `<a href="?collection">The collection</a>` : '') +
