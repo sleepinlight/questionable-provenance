@@ -6,7 +6,7 @@ export type * from './types.ts';
 export { step, check, legalActions, forecast, type WatcherForecast } from './step.ts';
 export { crewSize, newState, parseMuseum, type Museum, type MuseumDraft } from './museum.ts';
 export { handMadeIds, handMadeMuseum } from './museums/index.ts';
-export { playerView, nextTurn, type PlayerView, type GuardSighting, type NpcSighting, type NextTurn } from './view.ts';
+export { playerView, nextTurn, type PlayerView, type CoveredTile, type GuardSighting, type NpcSighting, type NextTurn } from './view.ts';
 export { moveOptions, reachOptions, type MoveOption, type ReachOption } from './preview.ts';
 export { abilityChoices, actionChoices, type AbilityChoice, type ActionChoice } from './choices.ts';
 export { canWin, crewCount, planAnswers, winningCrews, type PlanAnswer } from './crews.ts';

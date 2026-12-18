@@ -295,11 +295,17 @@ class Board3D implements BoardView3D {
   setOverlay(overlay: BoardOverlay): void {
     this.overlayState = overlay;
     this.overlay?.setOverlay(overlay, this.selectedTile(overlay));
-    const hover = overlay.hover;
-    const label = hover && overlay.actions.find((a) => a.tile.x === hover.x && a.tile.y === hover.y)?.label;
+    this.showNote();
+    this.markDirty();
+  }
+
+  /** The margin note on the hovered tile: what a click there does, else why the tile is hidden (3.3). */
+  private showNote(): void {
+    const hover = this.overlayState?.hover;
+    const at = (p: Point) => !!hover && p.x === hover.x && p.y === hover.y;
+    const label = hover && (this.overlayState!.actions.find((a) => at(a.tile))?.label ?? this.view?.covered.find((c) => at(c.at))?.note);
     this.note.hidden = !label;
     if (label) this.note.textContent = label;
-    this.markDirty();
   }
 
   /** Where the selected thief stands in the view drawn now, or null. */
@@ -383,7 +389,9 @@ class Board3D implements BoardView3D {
       lastSeen: view.lastSeen.map((l) => l.pos),
       investigating: view.guards.filter((g) => g.investigate && !g.subdued).map((g) => g.investigate as Point),
       evidence: view.evidence,
+      covered: view.covered.map((c) => c.at),
     });
+    this.showNote();
     // The alarm changes the whole palette (SPEC.md 8).
     const alarm = view.alarm !== null;
     this.hemi.color.set(alarm ? LIGHT.alarm.sky : LIGHT.hemi.sky);

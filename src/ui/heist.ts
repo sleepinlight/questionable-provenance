@@ -828,6 +828,7 @@ function legend(): HTMLElement {
     ['reach', 'Where the selected thief can get this turn. Point at a tile for 1 or 2 moves.'],
     ['exposed', 'Reachable, but only through watched tiles.'],
     ['action', 'A skill: point at it to read what it does.'],
+    ['cover', 'Hidden behind a bench or island from a far guard or camera. Point at it to read why.'],
   ];
   for (const [kind, text] of rows) box.append(el('dt', `swatch ${kind}`), el('dd', '', text));
   return box;

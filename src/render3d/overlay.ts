@@ -80,6 +80,18 @@ const TEX = {
     g.beginPath(); g.moveTo(s / 2, 8); g.lineTo(s - 8, s / 2); g.lineTo(s / 2, s - 8); g.lineTo(8, s / 2); g.closePath();
     g.globalAlpha = 0.35; g.fill(); g.globalAlpha = 1; g.stroke();
   }),
+  /** A closed eye: a tile only cover hides from the guards and cameras in view (3.3). */
+  cover: texture((g, s) => {
+    g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath(); g.arc(s / 2, s * 0.28, s * 0.3, Math.PI * 0.2, Math.PI * 0.8); g.stroke();
+    for (const k of [-1, 0, 1]) {
+      const a = Math.PI / 2 + k * 0.42;
+      g.beginPath();
+      g.moveTo(s / 2 + Math.cos(a) * s * 0.3, s * 0.28 + Math.sin(a) * s * 0.3);
+      g.lineTo(s / 2 + Math.cos(a) * s * 0.42, s * 0.28 + Math.sin(a) * s * 0.42);
+      g.stroke();
+    }
+  }),
   /** A dashed circle: where a guard was last seen. */
   ghost: texture((g, s) => {
     g.lineWidth = 4; g.setLineDash([7, 6]);
@@ -163,6 +175,8 @@ export interface ViewMarks {
   investigating: readonly Point[];
   /** Evidence the crew can see (SPEC.md 3.5), marked in alarm red. */
   evidence: readonly Point[];
+  /** Tiles only cover hides from the guards and cameras in view (3.3). */
+  covered: readonly Point[];
 }
 
 const key = (p: Point) => `${p.x},${p.y}`;
@@ -231,6 +245,7 @@ export class Overlay {
   private readonly lastSeen: Layer;
   private readonly heading: Layer;
   private readonly evidence: Layer;
+  private readonly cover: Layer;
   private readonly footsteps = new Group();
   readonly selection: Mesh;
   readonly question: SpriteMaterial;
@@ -253,6 +268,7 @@ export class Overlay {
     this.lastSeen = new Layer(64, flat(TEX.ghost, wall, OVERLAY.lastSeen * 2), 0.014, 0.9);
     this.heading = new Layer(64, flat(TEX.diamond, note, 1), 0.016, 0.6);
     this.evidence = new Layer(64, flat(TEX.outline, COLOURS.alarm, 1), 0.017, 0.95);
+    this.cover = new Layer(n, flat(TEX.cover, overlay, OVERLAY.cover), 0.017, 0.62);
     this.actions = new Layer(n, flat(TEX.diamond, overlay, 0.9), 0.018, 0.5);
     this.guardPaths = new Layer(n, flat(TEX.chevron, note, 0.7), 0.02, 0.5);
     // Night staff watch nothing, so their next walk is ink, not the amber of watched tiles.
@@ -260,7 +276,7 @@ export class Overlay {
     this.path = new Layer(n, flat(TEX.chevron, overlay, 1), 0.022, 0.7);
     this.pathExposed = new Layer(n, flat(TEX.chevron, note, 1), 0.022, 0.7);
     this.hover = new Layer(1, flat(TEX.hover, overlay, OVERLAY.hover), 0.024, 1);
-    for (const l of [this.nextTurn, this.watched, this.reachOne, this.reachTwo, this.reachSplit, this.reachEdge, this.reachExposed, this.lastSeen, this.heading, this.evidence, this.actions, this.guardPaths, this.staffPaths, this.path, this.pathExposed, this.hover]) {
+    for (const l of [this.nextTurn, this.watched, this.reachOne, this.reachTwo, this.reachSplit, this.reachEdge, this.reachExposed, this.lastSeen, this.heading, this.evidence, this.cover, this.actions, this.guardPaths, this.staffPaths, this.path, this.pathExposed, this.hover]) {
       this.root.add(l.mesh);
     }
     this.selection = new Mesh(ring, new MeshBasicMaterial({ color: overlay, transparent: true, depthWrite: false, toneMapped: false }));
@@ -282,6 +298,8 @@ export class Overlay {
     this.lastSeen.set(marks.lastSeen.map((p) => ({ p })));
     this.heading.set(marks.investigating.map((p) => ({ p })));
     this.evidence.set(marks.evidence.map((p) => ({ p })));
+    // Turned so the eye's lashes point down the screen from the three-quarter camera.
+    this.cover.set(marks.covered.map((p) => ({ p, turn: Math.PI / 4 })));
     this.footsteps.clear();
     for (const p of marks.footsteps) {
       const m = new Mesh(thinRing, this.footMaterial);
