@@ -7,7 +7,7 @@ import { score, thiefDef, type State, type ThiefKind } from '../sim/index.ts';
 import { addToCollection, artworkCanvas, makeArtwork } from '../art/index.ts';
 import { CREW } from '../crew/index.ts';
 import { recordScore } from './scores.ts';
-import type { CrewsAnswer, CrewsQuestion } from './crews.worker.ts';
+import { askWinningCrews, crewKey } from './crews.ts';
 import { dailyNumber } from './seeds.ts';
 import './debrief.css';
 
@@ -115,15 +115,12 @@ export function showDebrief(host: HTMLElement, o: DebriefOptions): () => void {
   host.append(box);
   // Judging every crew takes a second or more, so a worker does it and the line fills in.
   const others = box.querySelector<HTMLElement>('.debrief-others')!;
-  const worker = new Worker(new URL('./crews.worker.ts', import.meta.url), { type: 'module' });
-  worker.onmessage = (e: MessageEvent<CrewsAnswer>) => {
-    others.textContent = e.data ? othersLine(e.data.others, e.data.crews) : '';
+  const stop = askWinningCrews(state.seed, (answer) => {
+    others.textContent = answer ? othersLine(answer.winners.filter((c) => crewKey(c) !== crewKey(crew)).length, answer.crews) : '';
     others.removeAttribute('aria-busy');
-    worker.terminate();
-  };
-  worker.postMessage({ seed: state.seed, crew } satisfies CrewsQuestion);
+  });
   return () => {
-    worker.terminate();
+    stop();
     box.remove();
   };
 }

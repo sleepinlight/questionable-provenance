@@ -151,3 +151,44 @@ test('the debrief still shows when storage refuses the write', async ({ page }) 
   await expect(page.locator('.debrief-best')).toHaveText(/Could not save this win/);
   await expect(page.locator('.debrief-share code')).toContainText('8 turns · ghost');
 });
+
+test('the crew checks come from the crews worker, never the page itself (#113)', async ({ page }) => {
+  // A worker that never answers: neither screen may work the answer out on the main thread instead.
+  await page.addInitScript(() => {
+    window.Worker = class {
+      onmessage: unknown = null;
+      postMessage(): void {}
+      terminate(): void {}
+    } as unknown as typeof Worker;
+  });
+  await page.goto('/?seed=museum-1&view=2d');
+  for (const k of ['muscle', 'safecracker', 'forger']) await page.locator(`[data-thief="${k}"]`).click();
+  await expect(page.locator('.case-go')).toHaveText('Checking the crew…');
+  await expect(page.locator('.case-go')).toBeDisabled();
+  await page.screenshot({ path: 'screenshots/case-checking.png' });
+
+  await playLastMove(page);
+  await expect(page.locator('.debrief')).toBeVisible();
+  await expect(page.locator('.debrief-others')).toHaveText('Counting the other crews…');
+});
+
+test('a crews worker that fails leaves neither screen waiting (#113)', async ({ page }) => {
+  // A worker that fails to load: the crew may start, and the debrief drops the line.
+  await page.addInitScript(() => {
+    window.Worker = class {
+      onmessage: unknown = null;
+      onerror: ((e: unknown) => void) | null = null;
+      postMessage(): void {
+        setTimeout(() => this.onerror?.(new Event('error')), 0);
+      }
+      terminate(): void {}
+    } as unknown as typeof Worker;
+  });
+  await page.goto('/?seed=museum-1&view=2d');
+  for (const k of ['muscle', 'safecracker', 'forger']) await page.locator(`[data-thief="${k}"]`).click();
+  await expect(page.locator('.case-go')).toHaveText('Start the heist');
+
+  await playLastMove(page);
+  await expect(page.locator('.debrief')).toBeVisible();
+  await expect(page.locator('.debrief-others')).toHaveText('');
+});
