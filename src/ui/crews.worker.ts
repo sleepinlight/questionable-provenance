@@ -1,16 +1,27 @@
-// Works out which crews can win a museum (winningCrews, src/sim) off the main
-// thread (#113). With six thieves that is 20 full searches, over a second, so
-// the case screen and the debrief ask here through crews.ts and show the
-// answer when it comes. Only crews.ts starts this file.
+// Answers crewReport (src/sim) off the main thread (#113, #169). The first
+// answer on a museum judges every crew, 20 full searches with six thieves and
+// over a second, so the case screen and the debrief ask here through crews.ts
+// and show the answer when it comes. Only crews.ts starts this file.
 
-import { crewCount, winningCrews, type ThiefKind } from '../sim/index.ts';
+import { crewReport, type CrewReport, type Museum, type ThiefKind } from '../sim/index.ts';
 import { museumFor } from './seeds.ts';
 
-/** Every crew that can win the museum, out of how many crews there are; null if the seed plays no museum. */
-export type CrewsAnswer = { winners: ThiefKind[][]; crews: number } | null;
+/** A question: the report on this crew, or with no crew, only start working the museum out. */
+export type CrewsQuestion = { seed: string; crew: ThiefKind[] | null };
+/** The report on the crew asked about; report is null if the seed plays no museum. */
+export type CrewsReply = { crew: ThiefKind[]; report: CrewReport | null };
 
-self.onmessage = (e: MessageEvent<string>) => {
-  const museum = museumFor(e.data);
-  const answer: CrewsAnswer = museum ? { winners: winningCrews(museum), crews: crewCount(museum) } : null;
-  self.postMessage(answer);
+// One museum object per seed, so crewReport's per-museum memory serves every later question.
+const museums = new Map<string, Museum | null>();
+
+self.onmessage = (e: MessageEvent<CrewsQuestion>) => {
+  const { seed, crew } = e.data;
+  if (!museums.has(seed)) museums.set(seed, museumFor(seed));
+  const museum = museums.get(seed)!;
+  if (!crew) {
+    if (museum) crewReport(museum, []);
+    return;
+  }
+  const reply: CrewsReply = { crew, report: museum ? crewReport(museum, crew) : null };
+  self.postMessage(reply);
 };

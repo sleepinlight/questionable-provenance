@@ -6,8 +6,9 @@
 //
 // Every decision is the simulation's: which thieves can be picked and how
 // many (the registry, crewSize), what the plan shows (playerView), who
-// answers what (planAnswers) and which crews can win (winningCrews, run in
-// the crews worker so picking never freezes, #113). This screen only lays
+// answers what (planAnswers), and whether the picked crew can win and which
+// crew to try instead (crewReport, run in the crews worker so picking never
+// freezes, #113, #169). This screen only lays
 // them out. The van choice comes with #10's multi-van format.
 
 import type { BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
@@ -19,6 +20,7 @@ import {
   playerView,
   same,
   thiefDef,
+  type CrewReport,
   type Museum,
   type PlanAnswer,
   type State,
@@ -28,7 +30,7 @@ import {
 import { thiefColour } from '../look/index.ts';
 import { baseMove, CREW, CREW_ORDER, moveScale, portrait } from '../crew/index.ts';
 import { artworkCanvas, makeArtwork } from '../art/index.ts';
-import { askWinningCrews, crewKey } from './crews.ts';
+import { crewKey, crewReports, type CrewReports } from './crews.ts';
 import { dailyNumber, museumFor } from './seeds.ts';
 import './case.css';
 
@@ -59,9 +61,10 @@ class CaseScreen {
   private readonly answers: PlanAnswer[];
   private readonly view: BoardView;
   private readonly el: Record<'top' | 'plan' | 'roster' | 'detail' | 'crew', HTMLElement>;
-  /** Crews that can win this museum, from the crews worker; null until it answers, 'unknown' if it could not. */
-  private winners: ThiefKind[][] | 'unknown' | null = null;
-  private readonly stopCrews: () => void;
+  /** The crews worker's report per crew (crewKey); null when it could not tell. A key with no entry is still being worked out. */
+  private readonly reports = new Map<string, CrewReport | null>();
+  private readonly asked = new Set<string>();
+  private readonly crews: CrewReports;
   private picked: ThiefKind[] = [];
   /** The thief the pointer is on: the plan shows only their answers. */
   private focus: ThiefKind | null = null;
@@ -104,17 +107,16 @@ class CaseScreen {
     root.addEventListener('click', (e) => this.click(e));
     root.addEventListener('pointerover', (e) => this.point(e));
     root.addEventListener('pointerleave', () => this.point(null));
-    // Which crews can win takes a second or more to work out, so a worker does it while the player picks.
-    this.stopCrews = askWinningCrews(seed, (answer) => {
-      // Without an answer every crew may start, as when canWin gives up at its search limit.
-      this.winners = answer?.winners ?? 'unknown';
+    // Which crews can win takes a second or more to work out, so a worker starts on it while the player picks.
+    this.crews = crewReports(seed, (crew, report) => {
+      this.reports.set(crewKey(crew), report);
       this.render();
     });
     this.render();
   }
 
   destroy(): void {
-    this.stopCrews();
+    this.crews.stop();
     this.view.destroy();
     this.root.replaceChildren();
   }
@@ -173,27 +175,30 @@ class CaseScreen {
 
   // ---- rules, read from the simulation -----------------------------------------
 
+  /** The picked crew's report: undefined until every seat is filled and the crews worker answers, null if it could not tell. */
+  private report(): CrewReport | null | undefined {
+    if (this.picked.length < this.seats) return undefined;
+    const key = crewKey(this.picked);
+    if (!this.asked.has(key)) {
+      this.asked.add(key);
+      this.crews.ask(this.picked);
+    }
+    return this.reports.get(key);
+  }
+
   /** Whether the picked crew can win: null until every seat is filled, 'checking' until the crews worker answers. */
   private verdict(): boolean | null | 'checking' {
     if (this.picked.length < this.seats) return null;
-    if (!this.winners) return 'checking';
-    if (this.winners === 'unknown') return true;
-    const key = crewKey(this.picked);
-    return this.winners.some((c) => crewKey(c) === key);
-  }
-
-  /** The winning crew closest to the pick: swap out as few thieves as possible. */
-  private suggest(): ThiefKind[] | null {
-    const kept = (crew: ThiefKind[]) => crew.filter((k) => this.picked.includes(k)).length;
-    if (!Array.isArray(this.winners)) return null;
-    return [...this.winners].sort((a, b) => kept(b) - kept(a))[0] ?? null;
+    const r = this.report();
+    // Without an answer every crew may start, as when canWin gives up at its search limit.
+    return r === undefined ? 'checking' : (r?.canWin ?? true);
   }
 
   // ---- drawing ----------------------------------------------------------------
 
   private render(): void {
     const v = this.verdict();
-    this.suggestion = v === false ? this.suggest() : null;
+    this.suggestion = v === false ? (this.report()?.suggestion ?? null) : null;
     // The picked thieves stand on the van in seat order; empty seats stay empty.
     const view = playerView(this.plan);
     this.view.show({ ...view, crew: this.picked.map((kind, i) => ({ ...view.crew[i]!, kind })) });

@@ -2,7 +2,7 @@
 // shows (#11).
 
 import { describe, expect, it } from 'vitest';
-import { canWin, crewCount, planAnswers, winningCrews } from './crews.ts';
+import { canWin, crewCount, crewReport, planAnswers, winningCrews } from './crews.ts';
 import { allThieves, fixture, register } from './registry.ts';
 import { newState, parseMuseum } from './museum.ts';
 import { handMadeMuseum } from './museums/index.ts';
@@ -102,6 +102,38 @@ describe('canWin', () => {
     expect(winningCrews(m)).toHaveLength((n * (n - 1) * (n - 2)) / 6);
     expect(crewCount(m)).toBe((n * (n - 1) * (n - 2)) / 6);
   }, MUSEUM_1_MS);
+});
+
+describe('crewReport', () => {
+  const set = (crew: readonly string[]) => [...crew].sort().join('+');
+
+  it('answers a winning crew with no suggestion, in any seating, and counts the other winners', () => {
+    const m = museum(['guard g1 N 3,3'], LOCKED);
+    const winners = winningCrews(m).length;
+    const a = crewReport(m, and('safecracker'));
+    expect(a).toEqual({ canWin: true, suggestion: null, others: winners - 1, crews: crewCount(m) });
+    expect(crewReport(m, [...and('safecracker')].reverse())).toEqual(a);
+  });
+
+  it('suggests a winning crew that swaps out only one thief when one swap is enough', () => {
+    const m = museum(['guard g1 N 3,3'], LOCKED);
+    const pick = and('forger');
+    const r = crewReport(m, pick);
+    expect(r.canWin).toBe(false);
+    expect(r.others).toBe(winningCrews(m).length);
+    // Many winning crews keep none of these three; the suggestion keeps two.
+    expect(canWin(m, r.suggestion!)).toBe(true);
+    expect(r.suggestion!.filter((k) => pick.includes(k))).toHaveLength(2);
+  });
+
+  it('keeps two museums with the same id apart', () => {
+    const locked = museum([], LOCKED);
+    const open = museum([], ['=VVV=', ',,,,,', '##+##', '#...#', '#.T.#', '#####']);
+    expect(locked.map.id).toBe(open.map.id);
+    expect(crewReport(locked, and('forger')).canWin).toBe(false);
+    expect(crewReport(open, and('forger')).canWin).toBe(true);
+    expect(set(crewReport(locked, and('forger')).suggestion!)).not.toBe(set(and('forger')));
+  });
 });
 
 describe('planAnswers', () => {
