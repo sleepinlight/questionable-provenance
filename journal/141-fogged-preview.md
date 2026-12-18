@@ -1,0 +1,7 @@
+# 141: fogged move preview and reach outline
+
+- `moveOptions` and `reachOptions` in `src/sim/preview.ts` now search the museum as the crew knows it: a private `asKnown(state, view)` keeps only the guards, night staff and fixtures in `playerView`, and the watched tiles come from the same view. The one-move search (`oneMove`, `canEnter`, `tileTaken`) is unchanged, so there is still one movement rule.
+- The move rule's own options (`legalActions`, the bots, `canWin`) must keep the full truth, or a hidden bench would hide real moves from `canWin` and the generator. They now call `legalMoves(state, thief)`, the same search on the true state; that is a one-line change in `mechanics/crew.ts`, outside the file the issue owns, so Chaya reviews it.
+- Proved by two rules tests with a three-thief crew, both failing on main: a guard behind a closed door (no hole in the outline, `check` still refuses walking into it, and with no door the hole comes back) and an off-plan bench (outline crosses it; on the plan it is a hole and the walk round puts the far side out of reach). 211 tests, build, and a 5,000-heist fuzz pass.
+- Surprise: `crew.ts` used `moveOptions` as its rules enumeration, so fogging the preview alone would have changed what the bots and `canWin` see.
+- Not done: travel routes (`travelRoute`) still read the full truth; the architecture doc gives `travel.ts` to #10. A click on a tile whose preview passes through an unseen guard is refused by `check`, as the issue allows.

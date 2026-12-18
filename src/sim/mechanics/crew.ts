@@ -4,7 +4,7 @@
 // lives with the case (display-case.ts).
 
 import { add, manhattan, same } from '../grid.ts';
-import { moveOptions } from '../preview.ts';
+import { legalMoves } from '../preview.ts';
 import { register, thiefDef } from '../registry.ts';
 import { ACTION_AP, HAND_AP, NOISE } from '../tuning.ts';
 import type { Point, ThiefKind } from '../types.ts';
@@ -44,7 +44,7 @@ register({
         ctx.walk({ type: 'thief', kind: thief.kind }, action.path ?? []);
       },
       options(state, thief) {
-        return moveOptions(state, thief.kind).map((o) => ({ kind: 'move', thief: thief.kind, path: o.path }));
+        return legalMoves(state, thief).map((o) => ({ kind: 'move', thief: thief.kind, path: o.path }));
       },
     },
     {

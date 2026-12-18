@@ -474,4 +474,39 @@ describe('move previews (3.3)', () => {
     expect(acrobat['6,5']).toBe(2);
     expect(acrobat['7,2']).toBeUndefined();
   });
+
+  // The Muscle stands west of the door at 6,4; the east room is not surveyed (#141).
+  const behindDoor = (header: string[], door: string, row = '#.....+.....#') =>
+    put(setup(header, [...DOORS(door).slice(0, 4), row.replace('+', door), ...DOORS(door).slice(5)], TRIO), 'muscle', 5, 4);
+  const legalEnds = (s: State) =>
+    legalActions(s)
+      .filter((a) => a.kind === 'move' && a.thief === 'muscle')
+      .map((a) => a.path!.reduce((p, d) => ({ x: p.x + (d === 'E' ? 1 : d === 'W' ? -1 : 0), y: p.y + (d === 'S' ? 1 : d === 'N' ? -1 : 0) }), { x: 5, y: 4 }));
+
+  it('do not reveal an unseen guard: the outline has no hole where it stands (#141)', () => {
+    const hidden = behindDoor(['guard g1 E 8,4'], '+');
+    expect(playerView(hidden).guards).toEqual([]);
+    expect(reach(hidden, 'muscle')).toMatchObject({ '8,4': 1, '9,4': 2, '11,4': 2 });
+    expect(moveOptions(hidden, 'muscle').map((o) => o.to)).toContainEqual({ x: 8, y: 4 });
+    // The rules still know: no legal move ends on or passes through the guard.
+    expect(legalEnds(hidden)).not.toContainEqual({ x: 8, y: 4 });
+    expect(check(hidden, move('muscle', 'EEE'))).toMatch(/cannot enter 8,4/);
+    // With no door between, the guard is in sight and a hole again.
+    const seen = behindDoor(['guard g1 E 8,4'], '.');
+    expect(playerView(seen).guards.map((g) => g.id)).toEqual(['g1']);
+    expect(reach(seen, 'muscle')['8,4']).toBeUndefined();
+  });
+
+  it('do not reveal an off-plan bench: the outline crosses it until it is seen (#141)', () => {
+    const bench = '#.....+..B..#';
+    const offPlan = behindDoor(['offplan 9,4'], '+', bench);
+    expect(playerView(offPlan).fixtures.some((f) => f.pos.x === 9 && f.pos.y === 4)).toBe(false);
+    expect(reach(offPlan, 'muscle')).toMatchObject({ '9,4': 2, '10,4': 2, '11,4': 2 });
+    expect(legalEnds(offPlan)).not.toContainEqual({ x: 9, y: 4 });
+    // On the plan, the same bench is a hole, and walking round it puts 10,4 out of reach.
+    const onPlan = behindDoor([], '+', bench);
+    expect(reach(onPlan, 'muscle')).toMatchObject({ '8,4': 1, '10,3': 2 });
+    expect(reach(onPlan, 'muscle')['9,4']).toBeUndefined();
+    expect(reach(onPlan, 'muscle')['10,4']).toBeUndefined();
+  });
 });

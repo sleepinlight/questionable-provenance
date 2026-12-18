@@ -3,11 +3,17 @@
 // avoid them reports how many watched tiles it crosses, for the amber warning.
 // reachOptions widens this to every tile the thief can end on this turn with
 // the AP left, and how many moves each takes.
+//
+// Previews judge tiles from what the crew knows (3.10), read from playerView:
+// a guard or night staff out of sight, or a fixture not on the plan and not
+// seen, blocks no preview, so the outline never shows where one is. The move
+// itself is still checked by step() against the full truth. legalMoves is the
+// same search on the full truth: the move rule's options, for bots and canWin.
 
 import { add, DIRS, same } from './grid.ts';
 import { actionDef } from './registry.ts';
 import type { Dir, Point, State, Thief, ThiefKind } from './types.ts';
-import { visibleWatched } from './view.ts';
+import { playerView, visibleWatched, type PlayerView } from './view.ts';
 import { canEnter, crewMember, moveRange, tileIndex, tileTaken } from './world.ts';
 
 export interface MoveOption {
@@ -58,16 +64,42 @@ function oneMove(state: State, thief: Thief, from: Point, watched: Set<number>):
   return best;
 }
 
-const watchedNow = (state: State) => new Set(visibleWatched(state).map((p) => tileIndex(state.map, p)));
+const indices = (state: State, tiles: Point[]) => new Set(tiles.map((p) => tileIndex(state.map, p)));
+
+/**
+ * The state as the crew knows it (3.10), for previews only: just the guards,
+ * night staff and fixtures in the player's view. Thieves, terrain and the
+ * target are always known.
+ */
+function asKnown(state: State, view: PlayerView): State {
+  const guards = new Set(view.guards.map((g) => g.id));
+  const npcs = new Set(view.npcs.map((n) => n.id));
+  return {
+    ...state,
+    guards: state.guards.filter((g) => guards.has(g.id)),
+    npcs: state.npcs.filter((n) => npcs.has(n.id)),
+    fixtures: view.fixtures,
+  };
+}
 
 /** True if a move by this thief may end on p. */
 const endsOn = (state: State, thief: Thief, p: Point) => !same(p, thief.pos) && !tileTaken(state, p, thief.kind);
 
-/** One option per tile the thief can end a move on, by the path oneMove chooses. */
+function oneMoveOptions(state: State, thief: Thief, watched: Set<number>): MoveOption[] {
+  return [...oneMove(state, thief, thief.pos, watched).values()].filter((o) => endsOn(state, thief, o.to));
+}
+
+/** One option per tile the thief can end a move on, by the path oneMove chooses, as the crew knows the museum. */
 export function moveOptions(state: State, kind: ThiefKind): MoveOption[] {
   const thief = crewMember(state, kind);
   if (!thief) return [];
-  return [...oneMove(state, thief, thief.pos, watchedNow(state)).values()].filter((o) => endsOn(state, thief, o.to));
+  const view = playerView(state);
+  return oneMoveOptions(asKnown(state, view), thief, indices(state, view.watched));
+}
+
+/** moveOptions on the full truth: every tile a legal move can end on. The move rule's options. */
+export function legalMoves(state: State, thief: Thief): MoveOption[] {
+  return oneMoveOptions(state, thief, indices(state, visibleWatched(state)));
 }
 
 /**
@@ -75,13 +107,16 @@ export function moveOptions(state: State, kind: ThiefKind): MoveOption[] {
  * its AP pays for: one entry per tile, with the fewest moves it takes and,
  * among those, the fewest watched tiles crossed. Each move after the first
  * starts where an earlier move may end, so it follows the same rules as
- * moveOptions: doors, room features and what each thief may step over.
+ * moveOptions: doors, room features and what each thief may step over,
+ * as the crew knows the museum.
  */
-export function reachOptions(state: State, kind: ThiefKind): ReachOption[] {
-  const thief = crewMember(state, kind);
+export function reachOptions(truth: State, kind: ThiefKind): ReachOption[] {
+  const thief = crewMember(truth, kind);
   if (!thief) return [];
+  const view = playerView(truth);
+  const state = asKnown(truth, view);
   const cost = actionDef('move')!.cost;
-  const watched = watchedNow(state);
+  const watched = indices(state, view.watched);
   const best = new Map<number, ReachOption>();
   let starts: ReachOption[] = [{ to: thief.pos, moves: 0, first: [], exposed: 0 }];
   for (let moves = 1; moves * cost <= thief.ap && starts.length > 0; moves++) {
