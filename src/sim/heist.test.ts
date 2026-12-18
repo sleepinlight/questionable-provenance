@@ -9,9 +9,11 @@ import { hashValue, nextRandom } from './rng.ts';
 import { legalActions, step } from './step.ts';
 import { renderText } from './text.ts';
 import { score } from './score.ts';
-import { SCORE } from './tuning.ts';
-import type { State } from './types.ts';
-import { inVan, passable } from './world.ts';
+import { LOW_COVER_RANGE, SCORE } from './tuning.ts';
+import type { Point, State } from './types.ts';
+import { allWatches, inVan, passable } from './world.ts';
+import { fixtureDef } from './registry.ts';
+import { add, chebyshev, DIRS } from './grid.ts';
 
 /** The hand-written win on museum 1: the Safecracker picks the service door, cracks the case and walks back. */
 export const MUSEUM_1_WIN =
@@ -70,6 +72,37 @@ describe('museum 1', () => {
     expect(s.alarm).toBeNull();
     expect(s.target.holder).toBe('forger');
     expect(s.fixtures.find((f) => f.kind === 'case')).toMatchObject({ open: true, fake: true });
+  });
+});
+
+describe('every hand-made museum', () => {
+  // Fairness rule 5 of the Room features design: no camping spots. Every tile
+  // next to a fixture that gives cover is watched at some point in a full
+  // patrol cycle, or lies within LOW_COVER_RANGE of a tile a guard walks.
+  // Guard cones are sampled after each security phase, which is stricter
+  // than every tile of the walk.
+  it.each(handMadeIds)('%s has no camping spots behind low cover', (id) => {
+    const museum = handMadeMuseum(id);
+    let s = newState(museum, ['muscle', 'safecracker', 'forger'], id);
+    s.clock = 1000; // hold off the night clock: the patrols must never turn into a hunt
+    const watched = new Set<string>();
+    const walked: Point[] = s.guards.map((g) => g.pos);
+    const key = (p: Point) => `${p.x},${p.y}`;
+    const look = () => allWatches(s).forEach((w) => w.tiles.forEach((p) => watched.add(key(p))));
+    look();
+    for (let turn = 0; turn < 120; turn++) {
+      const r = step(s, { kind: 'end' });
+      for (const e of r.events) if (e.type === 'guardMoved') walked.push(...e.path);
+      s = r.state;
+      look();
+    }
+    expect(s.alarm).toBeNull();
+    const behind = s.fixtures
+      .filter((f) => fixtureDef(f.kind).covers)
+      .flatMap((f) => DIRS.map((d) => add(f.pos, d)))
+      .filter((p) => passable(s, p, { type: 'thief', kind: 'muscle' }));
+    const camping = behind.filter((p) => !watched.has(key(p)) && !walked.some((w) => chebyshev(w, p) <= LOW_COVER_RANGE));
+    expect(camping).toEqual([]);
   });
 });
 

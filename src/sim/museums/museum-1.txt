@@ -1,31 +1,37 @@
-// Tutorial 1: moving, cones and noise. The front door is watched from the
-// lobby. The service door into the store is locked. A guard walks the
-// gallery; the painting sits in a case in the small cabinet room off it.
-// The gallery doors (G) are flung open once the alarm starts.
+// Tutorial 1: moving, cones and noise. Two ways in from the van, which waits
+// in the middle of the street. The front door opens into the lobby, where a
+// guard walks east and west between two rows of columns; the columns cut his
+// cone into lanes. The service door into the store is locked. In the gallery
+// a second guard loops round a sculpture in front of the cabinet door, where
+// the painting sits in a case. Benches hide the tile behind them from a guard
+// more than 3 tiles away. The gallery doors (G) are flung open once the alarm
+// starts.
 name The Halloran Annexe
 target light Quiet Arithmetic No. 4 | Ines Marchetti | 1971 | Oil on board. Three ochre bars that refuse to line up.
 room s Store
 room l Lobby
 room g Long Gallery
 room c Cabinet
-guard g1 N 17,8
-guard g2 W 10,12 4,12 16,12
+guard g1 E 10,8 21,8
+guard g2 S 12,12 15,12 15,15 12,15
 ---
-==========================
-===VVV====================
-,,,,,,,,,,,,,,,,,,,,,,,,,,
-,,,%%%,,,,,,,,,,,,,%%%,,,,
-,,,,,,,,,,,,,,,,,,,,,,,,,,
-,,#####L#########+####,,,,
-,,#sssss#lllllllllllll#,,,
-,,#sssss#lllllllllllll#,,,
-,,#sssss+lllllllllllll#,,,
-,,#sssss#lllllllllllll#,,,
-,,###+###########G#####,,,
-,,#ggggggggggggggggggg#,,,
-,,#ggggggggggggggggggg#,,,
-,,#####G###############,,,
-,,####ccTc#############,,,
-,,####cccc#############,,,
-,,#####################,,,
-,,,,,,,,,,,,,,,,,,,,,,,,,,
+===========================
+===========VVV=============
+,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,%%%,,,,,,,,,,,,,,,%%%,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,#####L#########+#######,,
+,,#sssss#lllllllllllllll#,,
+,,#sPsss#llIllIllIllIlll#,,
+,,#sssss+lllllllllllllll#,,
+,,#sssss#llIllIllIllIlll#,,
+,,#sssss#lllllllllllllll#,,
+,,###+###########G#######,,
+,,#ggggggggggggggggggggg#,,
+,,#ggHgggggggPPgBBgggHgg#,,
+,,#ggHgggggggPPggggggHgg#,,
+,,#gggggggBBggggBBgggggg#,,
+,,############G##########,,
+,,############ccc#,,,,,,,,,
+,,############cTc#,,,,,,,,,
+,,################,,,,,,,,,
