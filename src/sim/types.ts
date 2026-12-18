@@ -41,6 +41,8 @@ export interface MuseumMap {
   /** Row-major room id per tile, or -1 outside any room (grounds, street, walls). */
   roomOf: number[];
   target: TargetInfo;
+  /** Where the target starts. Hunting guards sweep toward it (3.6). */
+  targetAt: Point;
 }
 
 export interface TargetInfo {
@@ -67,8 +69,12 @@ export interface Thief {
   ap: number;
 }
 
-/** patrol: follows its route. investigate: walks to a noise. look: looks around for one turn. */
-export type GuardMode = 'patrol' | 'investigate' | 'look';
+/**
+ * patrol: follows its route. investigate: walks to a noise or a glimpse.
+ * look: looks around for one turn, the end of investigating. hunt: the alarm
+ * is on (3.6).
+ */
+export type GuardMode = 'patrol' | 'investigate' | 'look' | 'hunt';
 
 export interface Guard {
   id: string;
@@ -81,10 +87,36 @@ export interface Guard {
   /** Facing kept at a fixed post (route of one waypoint). */
   postFacing: Dir;
   mode: GuardMode;
-  /** Where an investigating guard is going. */
+  /** Where the guard is heading off its route: a noise, a glimpse, or a hunting guard's goal. */
   investigate: Point | null;
   subdued: boolean;
+  /** This guard has given its one benefit of the doubt (3.3): any later sighting starts the alarm. */
+  doubted: boolean;
+  /** A hunting guard with no sighting to chase sweeps the target, then the doors to the outside: index of its sweep goal. */
+  sweep: number;
 }
+
+/** The alarm, once started (3.6). It never stops. */
+export interface Alarm {
+  /** Turns until the police arrive. */
+  police: number;
+  cause: AlarmCause;
+}
+
+/**
+ * What can start the alarm. Mechanics add causes by augmenting this
+ * interface, as they add events, and start the alarm from an alarmTrigger
+ * hook (registry.ts).
+ */
+export interface AlarmCauses {
+  'close look': true;
+  'second sighting': true;
+  camera: true;
+  evidence: true;
+  'night clock': true;
+}
+
+export type AlarmCause = keyof AlarmCauses;
 
 export type HeistStatus = 'playing' | 'won' | 'lost';
 
@@ -102,6 +134,28 @@ export interface State {
   fixtures: Fixture[];
   /** Where the target lies, or null while a thief holds it. */
   target: { at: Point | null; holder: ThiefKind | null };
+  /** Turns left on the night clock (3.2). At zero the alarm starts. */
+  clock: number;
+  /** Null until the alarm starts (3.6). */
+  alarm: Alarm | null;
+  /** Thieves arrested and removed from the crew, in order. */
+  arrested: ThiefKind[];
+  /**
+   * Who sees which thief now. A sighting happens when a thief comes into a
+   * watcher's view; while it stays in view it is the same sighting (3.3).
+   */
+  inView: { by: string; thief: ThiefKind }[];
+  // What the crew knows (3.10). The rules never read these; playerView does.
+  /** Ids of rooms a thief has seen into. */
+  surveyed: number[];
+  /** Ids of fixtures the crew knows: on the plan, or seen. */
+  known: string[];
+  /** Where each guard was last seen by the crew. */
+  lastSeen: { guard: string; pos: Point }[];
+  /** Footstep ripples from the last security phase (3.10). */
+  footsteps: Point[];
+  /** Door tiles peeked through this turn: the crew sees from them until the turn ends. */
+  peeks: Point[];
 }
 
 /**
@@ -133,18 +187,26 @@ export interface EventKinds {
   guardMoved: { guard: string; from: Point; path: Point[]; facing: Dir };
   /** A guard turned in place, to look around or to face its post. */
   guardTurned: { guard: string; facing: Dir };
-  /** A guard heard a noise and will walk to it. */
+  /** A guard heard a noise, or glimpsed a thief, and will walk to it. */
   guardAlerted: { guard: string; toward: Point };
   /** A guard went back to its patrol. */
   guardResumed: { guard: string };
-  /** A thief was seen. by is a guard or camera id. */
+  /** A thief came into a guard's or camera's view. by is its id. */
   seen: { thief: ThiefKind; by: string; at: Point };
+  /** A guard saw a thief from 3 to 5 tiles and gives the benefit of the doubt once (3.3). */
+  glimpsed: { thief: ThiefKind; by: string; at: Point };
+  /** The alarm started (3.6). at is the sighting or evidence that started it. */
+  alarm: { cause: AlarmCause; by: string | null; at: Point | null };
+  /** A hunting guard, or the police, arrested a thief, who leaves the board. */
+  arrested: { thief: ThiefKind; by: string; at: Point };
+  /** The police countdown reached zero. */
+  police: { turn: number };
   turnEnded: { turn: number };
   turnStarted: { turn: number };
   /** The thief holding the target reached the van. */
   won: { thief: ThiefKind };
-  /** Issue #2's stand-in for the alarm: a thief who is seen loses the heist. */
-  lost: { reason: 'seen' };
+  /** The heist is lost: the holder or the whole crew arrested, or the police arrived (3.7). */
+  lost: { reason: 'arrested' | 'police' };
 }
 
 export type SimEvent = {

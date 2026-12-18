@@ -134,6 +134,8 @@ export interface ViewMarks {
   lastSeen: readonly Point[];
   /** Where suspicious guards are heading. */
   investigating: readonly Point[];
+  /** Evidence the crew can see (SPEC.md 3.5), marked in alarm red. */
+  evidence: readonly Point[];
 }
 
 export class Overlay {
@@ -149,6 +151,7 @@ export class Overlay {
   private readonly hover: Layer;
   private readonly lastSeen: Layer;
   private readonly heading: Layer;
+  private readonly evidence: Layer;
   private readonly footsteps = new Group();
   readonly selection: Mesh;
   readonly question: SpriteMaterial;
@@ -165,12 +168,13 @@ export class Overlay {
     this.reachExposed = new Layer(n, flat(TEX.outline, note, 0.95), 0.012, 0.9);
     this.lastSeen = new Layer(64, flat(TEX.ghost, wall, OVERLAY.lastSeen * 2), 0.014, 0.9);
     this.heading = new Layer(64, flat(TEX.diamond, note, 1), 0.016, 0.6);
+    this.evidence = new Layer(64, flat(TEX.outline, COLOURS.alarm, 1), 0.017, 0.95);
     this.actions = new Layer(n, flat(TEX.diamond, overlay, 0.9), 0.018, 0.5);
     this.guardPaths = new Layer(n, flat(TEX.chevron, note, 0.7), 0.02, 0.5);
     this.path = new Layer(n, flat(TEX.chevron, overlay, 1), 0.022, 0.7);
     this.pathExposed = new Layer(n, flat(TEX.chevron, note, 1), 0.022, 0.7);
     this.hover = new Layer(1, flat(TEX.hover, overlay, OVERLAY.hover), 0.024, 1);
-    for (const l of [this.nextTurn, this.watched, this.reachSafe, this.reachExposed, this.lastSeen, this.heading, this.actions, this.guardPaths, this.path, this.pathExposed, this.hover]) {
+    for (const l of [this.nextTurn, this.watched, this.reachSafe, this.reachExposed, this.lastSeen, this.heading, this.evidence, this.actions, this.guardPaths, this.path, this.pathExposed, this.hover]) {
       this.root.add(l.mesh);
     }
     this.selection = new Mesh(ring, new MeshBasicMaterial({ color: overlay, transparent: true, depthWrite: false, toneMapped: false }));
@@ -185,6 +189,7 @@ export class Overlay {
     this.watched.set(marks.watched.map((p) => ({ p })));
     this.lastSeen.set(marks.lastSeen.map((p) => ({ p })));
     this.heading.set(marks.investigating.map((p) => ({ p })));
+    this.evidence.set(marks.evidence.map((p) => ({ p })));
     this.footsteps.clear();
     for (const p of marks.footsteps) {
       const m = new Mesh(thinRing, this.footMaterial);

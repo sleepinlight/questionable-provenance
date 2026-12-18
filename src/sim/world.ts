@@ -141,7 +141,11 @@ export function moveRange(state: State, thief: Thief): number {
 }
 
 export function opaque(state: State, p: Point): boolean {
-  if (OPAQUE[terrainAt(state.map, p)]) return true;
+  return OPAQUE[terrainAt(state.map, p)] || fixtureBlocksSight(state, p);
+}
+
+/** True if a fixture on p blocks sight now, such as a closed door. */
+export function fixtureBlocksSight(state: State, p: Point): boolean {
   return fixturesAt(state, p).some((f) => fixtureDef(f.kind).blocksSight?.(state, f) ?? false);
 }
 
@@ -166,6 +170,17 @@ export function visibleCone(state: State, origin: Point, facing: Dir, length: nu
   );
 }
 
+/** Opacity of every tile now, row-major: 1 where sight stops. */
+export function opaqueGrid(state: State): Uint8Array {
+  const { map } = state;
+  const grid = new Uint8Array(map.width * map.height);
+  for (let i = 0; i < grid.length; i++) grid[i] = OPAQUE[map.terrain[i] as Terrain] ? 1 : 0;
+  for (const f of state.fixtures) {
+    if (fixtureDef(f.kind).blocksSight?.(state, f)) grid[tileIndex(map, f.pos)] = 1;
+  }
+  return grid;
+}
+
 export function allWatches(state: State): Watch[] {
   return allMechanics().flatMap((m) => m.watches?.(state) ?? []);
 }
@@ -178,6 +193,17 @@ export function watcherOf(state: State, thief: Thief, watches = allWatches(state
     return w.by;
   }
   return null;
+}
+
+/** Every tile holding evidence now (3.5), from every mechanic's evidence hook. */
+export function evidenceAt(state: State): Point[] {
+  return allMechanics().flatMap((m) => m.evidence?.(state) ?? []);
+}
+
+/** True if watcher `by` sees this thief now. */
+export function sees(state: State, by: string, thief: Thief, watches = allWatches(state)): boolean {
+  if (!watches.some((w) => w.by === by && w.tiles.some((p) => same(p, thief.pos)))) return false;
+  return !allMechanics().some((m) => m.concealed?.(state, thief, by));
 }
 
 /** Every tile watched now, as tile indices. */

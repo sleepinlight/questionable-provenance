@@ -1,10 +1,12 @@
 // Display cases (section 5). A case is furniture: nobody stands on it. The
 // target inside cannot be taken until the case is opened, silently by the
 // Safecracker (safecracker.ts) or loudly by anyone who smashes it (3.4).
+// A smashed case, or an open one with the target gone, is evidence (3.5),
+// unless the Forger hung a fake in it (forger.ts).
 //
 // Map character: T, a closed case holding the target.
 
-import { adjacent } from '../grid.ts';
+import { adjacent, same } from '../grid.ts';
 import { fixture, register } from '../registry.ts';
 import { ACTION_AP, NOISE } from '../tuning.ts';
 import type { Point, State, ThiefKind } from '../types.ts';
@@ -16,6 +18,8 @@ declare module '../types.ts' {
       open: boolean;
       /** Smashed cases are evidence (3.5). */
       smashed: boolean;
+      /** The Forger's fake hangs here, so the case does not look empty. */
+      fake: boolean;
     };
   }
   interface EventKinds {
@@ -49,7 +53,7 @@ register({
         T: (draft, pos) => {
           if (draft.targetAt) throw new Error('museum has two targets');
           draft.targetAt = { ...pos };
-          return { open: false, smashed: false };
+          return { open: false, smashed: false, fake: false };
         },
       },
       glyph: (f) => (f.smashed ? 'X' : f.open ? 'O' : 'C'),
@@ -57,6 +61,10 @@ register({
       sealsTarget: (_state, f) => !f.open && !f.smashed,
     }),
   ],
+  evidence: (state) =>
+    state.fixtures
+      .filter((f) => f.kind === 'case' && (f.smashed || (f.open && !f.fake && !(state.target.at && same(state.target.at, f.pos)))))
+      .map((f) => ({ ...f.pos })),
   actions: [
     {
       kind: 'smash',

@@ -1,7 +1,7 @@
 // The random bot and the fuzz (SPEC.md section 10): random legal play with
 // every invariant in invariants.ts checked after every step.
 
-import { DIRS, add, decodeReplay, encodeReplay, inBounds, legalActions, newState, passable, same, step, walk } from '../sim/index.ts';
+import { DIRS, add, decodeReplay, encodeReplay, inBounds, legalActions, newState, nightClock, passable, policeCountdown, same, step, walk } from '../sim/index.ts';
 import type { Action, Museum, Point, State, ThiefKind } from '../sim/index.ts';
 import { checkOffered, checkStep, stateHash, type Violation } from './invariants.ts';
 import { replayState } from './replay.ts';
@@ -82,7 +82,7 @@ export interface FuzzOptions {
   /** Crews to rotate through, one per heist. */
   crews: ThiefKind[][];
   heists: number;
-  /** Turn cap standing in for the night clock (issue #6). */
+  /** Turn cap. The night clock and police end every heist sooner; a cap past them catches a heist that does not end. */
   maxTurns: number;
   /** First heist's seed; heist i uses seed + i. */
   seed?: number;
@@ -131,6 +131,8 @@ export function fuzzHeist(museum: Museum, crew: ThiefKind[], seed: number, maxTu
   }
   const violations: Violation[] = [];
   if (state.status === 'playing' && state.turn <= maxTurns) violations.push({ rule: 'ends', detail: 'stopped with no actions left' });
+  const limit = nightClock(museum.map) + policeCountdown(museum.map);
+  if (state.status === 'playing' && state.turn > limit) violations.push({ rule: 'ends', detail: `still playing on turn ${state.turn}, past the night clock and police (${limit})` });
   if (state.status !== 'playing' && legalActions(state).length > 0) violations.push({ rule: 'outcome', detail: 'a finished heist still offers actions' });
   if (stateHash(replayState(museum, decodeReplay(replay()))) !== stateHash(state)) {
     violations.push({ rule: 'determinism', detail: 'replaying gave a different final state' });

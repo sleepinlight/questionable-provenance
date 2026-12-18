@@ -1,12 +1,20 @@
-// What every thief can do (section 4): move, knock and take the target.
+// What every thief can do (section 4): move, knock, take the target and
+// hand it to an adjacent thief (3.8).
 // Opening an unlocked door is part of moving (see door.ts); smashing a case
 // lives with the case (display-case.ts).
 
 import { add, manhattan, same } from '../grid.ts';
 import { moveOptions } from '../preview.ts';
 import { fixtureDef, register, thiefDef } from '../registry.ts';
-import { ACTION_AP, NOISE } from '../tuning.ts';
-import { canEnter, fixturesAt, moveRange, sharesTile } from '../world.ts';
+import { ACTION_AP, HAND_AP, NOISE } from '../tuning.ts';
+import type { Point, ThiefKind } from '../types.ts';
+import { canEnter, fixturesAt, moveRange, sharesTile, terrainAt } from '../world.ts';
+
+declare module '../types.ts' {
+  interface EventKinds {
+    handedOff: { from: ThiefKind; to: ThiefKind; at: Point };
+  }
+}
 
 register({
   id: 'crew',
@@ -67,6 +75,33 @@ register({
         ctx.emit({ type: 'targetTaken', thief: thief.kind, at: { ...at } });
       },
       options: (_state, thief) => [{ kind: 'take', thief: thief.kind }],
+    },
+    {
+      // Hand the target to the thief at `at`, next to the holder (3.8). Not a
+      // skill, so it is allowed while carrying. Handed to a thief in the van,
+      // the target has reached the van and the heist is won (3.7).
+      kind: 'hand',
+      cost: HAND_AP,
+      skill: false,
+      check(state, action, thief) {
+        if (state.target.holder !== thief.kind) return 'not holding the target';
+        const to = action.at && state.crew.find((t) => t !== thief && same(t.pos, action.at!));
+        if (!to) return 'no thief there';
+        if (manhattan(to.pos, thief.pos) !== 1) return 'not next to that thief';
+        if (state.map.target.weight === 'heavy' && thiefDef(to.kind).heavy === 'none') return `${thiefDef(to.kind).name} cannot carry heavy loot`;
+        return null;
+      },
+      apply(ctx, action, thief) {
+        const to = ctx.state.crew.find((t) => t !== thief && same(t.pos, action.at!))!;
+        ctx.state.target.holder = to.kind;
+        ctx.emit({ type: 'handedOff', from: thief.kind, to: to.kind, at: { ...to.pos } });
+        if (terrainAt(ctx.state.map, to.pos) === 'van') {
+          ctx.state.status = 'won';
+          ctx.emit({ type: 'won', thief: to.kind });
+        }
+      },
+      options: (state, thief) =>
+        state.crew.filter((t) => t !== thief && manhattan(t.pos, thief.pos) === 1).map((t) => ({ kind: 'hand', thief: thief.kind, at: { ...t.pos } })),
     },
   ],
 });

@@ -1,12 +1,13 @@
 // The Muscle (section 4): subdues an adjacent guard who cannot see them,
 // forces a mechanical door (loud, and evidence), carries heavy loot at full
-// speed, and drags a subdued guard at move 2.
+// speed, and drags a subdued guard at move 2, into the van too, where nobody
+// sees the body (Chaya's decision after #35).
 
 import { add, adjacent, DIRS, same } from '../grid.ts';
 import { register } from '../registry.ts';
 import { ACTION_AP, DRAG_MOVE, MOVE, NOISE } from '../tuning.ts';
-import type { Dir, Guard, Point, State, Thief, ThiefKind } from '../types.ts';
-import { allWatches, canEnter, fixtureOf, guardAt, passable, sharesTile } from '../world.ts';
+import type { Dir, Guard, Point, State, ThiefKind } from '../types.ts';
+import { canEnter, fixtureOf, guardAt, sees, sharesTile } from '../world.ts';
 import { lockedDoorNextTo, lockedDoorOptions } from './door.ts';
 
 declare module '../types.ts' {
@@ -15,10 +16,6 @@ declare module '../types.ts' {
     /** A body was dragged along these tiles, start excluded. */
     dragged: { thief: ThiefKind; guard: string; from: Point; path: Point[] };
   }
-}
-
-function sees(state: State, guard: Guard, thief: Thief): boolean {
-  return allWatches(state).some((w) => w.by === guard.id && w.tiles.some((p) => same(p, thief.pos)));
 }
 
 /** Every direction sequence of 1 to n steps. */
@@ -49,7 +46,7 @@ register({
         const g = action.at && guardAt(state, action.at);
         if (!g) return 'no guard there';
         if (!adjacent(g.pos, thief.pos)) return 'not next to the guard';
-        if (sees(state, g, thief)) return 'the guard can see the Muscle';
+        if (sees(state, g.id, thief)) return 'the guard can see the Muscle';
         return null;
       },
       apply(ctx, action, thief) {
@@ -101,8 +98,6 @@ register({
           const to = add(p, d);
           if (same(to, body)) return 'cannot walk onto the body being dragged';
           if (!canEnter(state, to, { type: 'thief', kind: thief.kind })) return `cannot enter ${to.x},${to.y}`;
-          // Guards stay off the van (3.1), subdued ones included.
-          if (!passable(state, p, { type: 'guard', id: g.id })) return 'cannot drag a body into the van';
           body = p;
           p = to;
         }

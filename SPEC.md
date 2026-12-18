@@ -32,7 +32,7 @@ Stretch, only if layer 4 is in good shape, in this order: tonight's complication
 - Square grid. A generated museum is roughly 40 by 28 tiles with 12 to 16 rooms, two to three screens across. Tutorial museums are much smaller. The camera pans and zooms. Movement is 4-directional.
 - Tile types: floor, wall, door, vent opening, terminal, display case, laser line, and outside: ground, street, hedge, climb point, van.
 - The map is the whole site: the building, the grounds around it and a strip of street. The crew starts at the van on the street and the van is the only way out.
-- **The van is a safe space**, the start and the end of the heist. Thieves may share van tiles, so the whole crew fits. A thief in the van is never seen and never arrested. The van blocks sight like a wall for guards and cameras, so nobody sees into it or through it. Guards never step onto van tiles; they walk round the van, and nobody drags a body into it. The van has no lock or other action.
+- **The van is a safe space**, the start and the end of the heist. Thieves may share van tiles, so the whole crew fits. A thief in the van is never seen and never arrested. The van blocks sight like a wall for guards and cameras, so nobody sees into it or through it. Guards never step onto van tiles and walk round the van. The Muscle can drag a body into the van, where it is hidden: nobody sees into the van, so a body there is never evidence (3.5). The van has no lock or other action.
 - Doors are **mechanical** or **electronic**, and open, closed or locked. Doors close behind whoever passes. Closed doors block vision.
 - What the player can see is covered in 3.10.
 
@@ -67,10 +67,10 @@ A guard or camera that sees any of these starts the alarm:
 - an unconscious guard
 - a forced door
 
-A picked lock, a looped camera and a forged swap leave no evidence.
+A picked lock, a looped camera and a forged swap leave no evidence. A body hidden in the van is not evidence (3.1).
 
 ### 3.6 Alarm
-- The alarm is global and does not reset. It starts when a guard or camera raises it (3.3, 3.5) or when the night clock runs out (3.2).
+- The alarm is global and does not reset. It starts when a guard or camera raises it (3.3, 3.5) or when the night clock runs out (3.2). Every trigger starts it the same way, so a new trigger is one more entry in the list, and anything that reacts to the alarm reacts to all of them.
 - All guards switch to **hunt**: move 4 tiles per turn toward the last place any guard or camera saw a thief. With no sighting they sweep toward the target room, then the doors to the outside.
 - A hunting guard that ends a step next to a thief it can see **arrests** that thief, who is removed.
 - **The police arrive** a set number of turns after the alarm starts. The count is shown on screen. It starts at 10 for a full-size museum and is tuned by map size. When it reaches zero, every thief not in the van is arrested.

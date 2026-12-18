@@ -17,7 +17,6 @@ import { buildLayout, type Layout } from './layout.ts';
 import { Overlay } from './overlay.ts';
 import { Scenery } from './scenery.ts';
 import { drawSheet, sheetBounds } from './sheet.ts';
-import { withWalkedSurvey } from './survey-stand-in.ts';
 import { CAMERA, COLOURS, crowdOffsets, FONT, LIGHT, MOTION, TIMING, walkMs, walkProgress } from './theme.ts';
 
 /** No offset: a piece alone on its tile stands at its centre. */
@@ -61,11 +60,6 @@ export function createBoardView3d(container: HTMLElement): BoardView3D {
   return new Board3D(container);
 }
 
-/** The view for the heist screen's URL: ?survey=walk adds the fog stand-in (survey-stand-in.ts). */
-export function boardViewFor(params: URLSearchParams): CreateBoardView {
-  return params.get('survey') === 'walk' ? withWalkedSurvey(createBoardView) : createBoardView;
-}
-
 class Board3D implements BoardView3D {
   private readonly element = document.createElement('div');
   private readonly note = document.createElement('div');
@@ -75,6 +69,7 @@ class Board3D implements BoardView3D {
   private readonly target = new Vector3();
   private viewHeight: number = CAMERA.maxHeight;
   private readonly key: DirectionalLight;
+  private readonly hemi: HemisphereLight;
   private readonly raycaster = new Raycaster();
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
 
@@ -115,7 +110,8 @@ class Board3D implements BoardView3D {
     container.append(this.element);
 
     this.renderer.setClearColor(COLOURS.page);
-    this.scene.add(new HemisphereLight(LIGHT.hemi.sky, LIGHT.hemi.ground, LIGHT.hemi.intensity));
+    this.hemi = new HemisphereLight(LIGHT.hemi.sky, LIGHT.hemi.ground, LIGHT.hemi.intensity);
+    this.scene.add(this.hemi);
     this.key = new DirectionalLight(LIGHT.key.colour, LIGHT.key.intensity);
     this.key.castShadow = true;
     this.key.shadow.mapSize.set(LIGHT.key.shadowMap, LIGHT.key.shadowMap);
@@ -368,7 +364,15 @@ class Board3D implements BoardView3D {
       footsteps: view.footsteps,
       lastSeen: view.lastSeen.map((l) => l.pos),
       investigating: view.guards.filter((g) => g.investigate && !g.subdued).map((g) => g.investigate as Point),
+      evidence: view.evidence,
     });
+    // The alarm changes the whole palette (SPEC.md 8).
+    const alarm = view.alarm !== null;
+    this.hemi.color.set(alarm ? LIGHT.alarm.sky : LIGHT.hemi.sky);
+    this.key.color.set(alarm ? LIGHT.alarm.key : LIGHT.key.colour);
+    this.renderer.setClearColor(alarm ? LIGHT.alarm.page : COLOURS.page);
+    if (this.sheet) (this.sheet.mesh.material as MeshStandardMaterial).emissive.set(alarm ? LIGHT.alarm.sheet : 0xffffff);
+    this.element.dataset.alarm = String(alarm);
     if (this.overlayState) this.overlay?.setOverlay(this.overlayState);
     this.markDirty();
   }

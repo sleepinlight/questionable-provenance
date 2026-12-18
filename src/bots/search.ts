@@ -2,10 +2,13 @@
 // with a given crew. A beam search over whole turns: each turn it keeps the
 // best few states, and from each one a smaller beam over single actions
 // (moves and skills) builds candidate turns that end with "end". States are
-// scored by distance to the target, distance from there to the van, and
-// exposure to tiles guards will watch next turn. Lost states are dropped.
+// scored by distance to the target, distance from there to the van,
+// exposure to tiles guards will watch next turn, and the alarm and arrests,
+// so it looks for a ghost win first but can still win with the alarm
+// running. Lost states are dropped.
 //
-// It plays from the full truth (SPEC.md 3.10 lets bots use either view).
+// It plays from the full truth (SPEC.md 3.10 lets bots use either view), so
+// it skips actions that change nothing the rules read, such as peeking.
 // The weights below are the bot's own, not rules, so they live here and not
 // in tuning.ts.
 
@@ -19,6 +22,11 @@ const CASE_COST = 1;
 const TAKE_COST = 1;
 /** Score lost for each thief standing on a tile watched during the next security phase. */
 const EXPOSED_COST = 20;
+/** Score lost once the alarm runs: worth about this many tiles of walking. */
+const ALARM_COST = 60;
+/** Score lost per arrested thief. */
+const ARREST_COST = 40;
+
 
 export interface SearchOptions {
   /** States kept per turn. */
@@ -54,6 +62,11 @@ interface Node {
 }
 
 const END: Action = { kind: 'end' };
+
+/** What the rules read of a state, AP and the crew's knowledge left out. */
+function rulesKey(s: State): string {
+  return JSON.stringify([s.crew.map((t) => [t.kind, t.pos]), s.guards, s.fixtures, s.target, s.alarm, s.arrested, s.inView]);
+}
 
 /** A key for states that are the same for the rest of the heist. */
 function stateKey(s: State): string {
@@ -162,7 +175,12 @@ class Scorer {
     const watched = new Set<string>();
     for (const w of forecast(state)) for (const p of w.tiles) watched.add(`${p.x},${p.y}`);
     const exposed = state.crew.filter((t) => watched.has(`${t.pos.x},${t.pos.y}`)).length;
-    return -this.remaining(state) - EXPOSED_COST * exposed;
+    return -this.remaining(state) - EXPOSED_COST * exposed - this.trouble(state);
+  }
+
+  /** What the alarm and arrests cost a state. */
+  trouble(state: State): number {
+    return (state.alarm ? ALARM_COST : 0) + ARREST_COST * state.arrested.length;
   }
 }
 
@@ -209,17 +227,19 @@ function planTurn(start: Node, scorer: Scorer, o: Required<SearchOptions>, count
     for (const node of layer) {
       const ended = step(node.state, END).state;
       counter.steps += 1;
-      if (ended.status !== 'lost') results.push({ state: ended, actions: [...node.actions, END], score: -scorer.remaining(ended) });
+      if (ended.status === 'won') return [{ state: ended, actions: [...node.actions, END], score: Infinity }];
+      if (ended.status !== 'lost') results.push({ state: ended, actions: [...node.actions, END], score: -scorer.remaining(ended) - scorer.trouble(ended) });
       for (const a of candidates(node.state, scorer, o.moves, node.from ?? 0, o.exclude)) {
         const s = step(node.state, a).state;
         counter.steps += 1;
-        if (s.status === 'lost') continue;
+        // An action that spends AP and changes nothing the rules read, such as a peek, which shows only what the bot already knows.
+        if (s.status === 'lost' || rulesKey(s) === rulesKey(node.state)) continue;
         const actions = [...node.actions, a];
         if (s.status === 'won') return [{ state: s, actions, score: Infinity }];
         const key = stateKey(s);
         if (seen.has(key)) continue;
         seen.add(key);
-        next.push({ state: s, actions, score: -scorer.remaining(s), from: s.crew.findIndex((t) => t.kind === a.thief) });
+        next.push({ state: s, actions, score: -scorer.remaining(s) - scorer.trouble(s), from: Math.max(0, s.crew.findIndex((t) => t.kind === a.thief)) });
       }
     }
     next.sort((a, b) => b.score - a.score);
