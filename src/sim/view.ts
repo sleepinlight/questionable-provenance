@@ -106,24 +106,25 @@ export function visibleWatched(state: State): Point[] {
 export interface NextTurn {
   /** Every tile watched at any point in the next security phase (the next-turn toggle, 3.3). */
   watched: Point[];
-  /** The tiles each visible guard will walk, start excluded, in order. */
-  guardPaths: { guard: string; path: Point[] }[];
-  /** The tiles each visible night staff member will walk, start excluded, in order. */
-  npcPaths: { npc: string; path: Point[] }[];
+  /** The tiles each visible guard will walk from where it stands (from), start excluded, in order. */
+  guardPaths: { guard: string; from: Point; path: Point[] }[];
+  /** The tiles each visible night staff member will walk from where they stand (from), start excluded, in order. */
+  npcPaths: { npc: string; from: Point; path: Point[] }[];
 }
 
 /** What the next security phase will do if the turn ends now, for watchers and staff the crew can see. */
 export function nextTurn(state: State): NextTurn {
   const visible = visibleWatchers(state);
   const grid = sightMap(state);
-  const from = eyes(state);
-  const staff = new Set(state.npcs.filter((n) => guardInView(state, grid, n, from)).map((n) => n.id));
+  const eye = eyes(state);
+  const staff = new Set(state.npcs.filter((n) => guardInView(state, grid, n, eye)).map((n) => n.id));
   const all = forecast(state);
+  const from = (id: string): Point => ({ ...[...state.guards, ...state.npcs].find((p) => p.id === id)!.pos });
   const f = all.filter((w) => visible.has(w.by));
   return {
     watched: unique(state, f.flatMap((w) => w.tiles)),
-    guardPaths: f.filter((w) => w.path.length > 0).map((w) => ({ guard: w.by, path: w.path })),
-    npcPaths: all.filter((w) => staff.has(w.by) && w.path.length > 0).map((w) => ({ npc: w.by, path: w.path })),
+    guardPaths: f.filter((w) => w.path.length > 0).map((w) => ({ guard: w.by, from: from(w.by), path: w.path })),
+    npcPaths: all.filter((w) => staff.has(w.by) && w.path.length > 0).map((w) => ({ npc: w.by, from: from(w.by), path: w.path })),
   };
 }
 

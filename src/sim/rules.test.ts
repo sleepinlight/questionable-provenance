@@ -158,7 +158,7 @@ describe('guard patrols', () => {
     // The Safecracker stands where she sees the guard, out of its cone.
     const s = put(setup(['guard g1 E 2,4 6,4'], OPEN), 'safecracker', 10, 7);
     const f = nextTurn(s);
-    expect(f.guardPaths).toEqual([{ guard: 'g1', path: [{ x: 3, y: 4 }, { x: 4, y: 4 }] }]);
+    expect(f.guardPaths).toEqual([{ guard: 'g1', from: { x: 2, y: 4 }, path: [{ x: 3, y: 4 }, { x: 4, y: 4 }] }]);
     expect(f.watched).toContainEqual({ x: 9, y: 4 }); // 5 ahead of where it stops
     expect(playerView(s).watched).not.toContainEqual({ x: 9, y: 4 });
     expect(guard(step(s, end).state).pos).toEqual({ x: 4, y: 4 });

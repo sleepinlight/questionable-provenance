@@ -24,7 +24,8 @@ register({
       if (!id) throw new Error('guard needs an id');
       if (!FACINGS.has(facing)) throw new Error(`guard ${id}: facing must be N, E, S or W`);
       if (points.length === 0) throw new Error(`guard ${id} needs at least one waypoint`);
-      if (draft.guards.some((g) => g.id === id)) throw new Error(`guard ${id} declared twice`);
+      // Staff share the id space (staff.ts): footsteps, forecasts and sightings name people by id.
+      if (draft.guards.some((g) => g.id === id) || draft.npcs.some((n) => n.id === id)) throw new Error(`guard ${id} declared twice`);
       const route = points.map(parsePoint);
       for (const p of route) {
         const t = draft.map.terrain[p.y * draft.map.width + p.x];

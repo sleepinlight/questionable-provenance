@@ -106,7 +106,7 @@ describe('night staff (#51)', () => {
     expect(nextTurn(s).npcPaths).toEqual([]);
     const near = put(setup(['staff c1 cleaner E 2,3 6,3'], HALL), 'muscle', 2, 2);
     expect(playerView(near).npcs).toEqual([{ id: 'c1', kind: 'cleaner', pos: { x: 2, y: 3 }, facing: 'E' }]);
-    expect(nextTurn(near).npcPaths).toEqual([{ npc: 'c1', path: [{ x: 3, y: 3 }] }]);
+    expect(nextTurn(near).npcPaths).toEqual([{ npc: 'c1', from: { x: 2, y: 3 }, path: [{ x: 3, y: 3 }] }]);
     expect(nextTurn(near).watched).toEqual([]);
   });
 

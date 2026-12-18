@@ -138,14 +138,14 @@ export interface ViewMarks {
   evidence: readonly Point[];
 }
 
-/** Chevrons along each next-turn walk, pointing the way it steps. */
-function chevrons(walks: readonly { path: Point[] }[]): Mark[] {
+/** Chevrons along each next-turn walk, each pointing the way that step goes, the first from where the walker stands. */
+function chevrons(walks: readonly { from: Point; path: Point[] }[]): Mark[] {
   const out: Mark[] = [];
   for (const w of walks) {
     w.path.forEach((p, i) => {
-      const prev = i > 0 ? (w.path[i - 1] as Point) : null;
-      const dir: Dir = !prev ? 'E' : p.x > prev.x ? 'E' : p.x < prev.x ? 'W' : p.y < prev.y ? 'N' : 'S';
-      out.push({ p, turn: prev ? TURN[dir] : 0 });
+      const prev = i > 0 ? (w.path[i - 1] as Point) : w.from;
+      const dir: Dir = p.x > prev.x ? 'E' : p.x < prev.x ? 'W' : p.y < prev.y ? 'N' : 'S';
+      out.push({ p, turn: TURN[dir] });
     });
   }
   return out;
