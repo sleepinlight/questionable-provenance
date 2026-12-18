@@ -1,12 +1,42 @@
 // Doors: a framed doorway with a leaf under a lintel, hidden while the door
 // stands open or someone stands in it, slate when locked, lying broken when
-// forced; a quarter-arc swing on the sheet.
+// forced; a quarter-arc swing on the sheet. A gallery door that guards will
+// fling open when the alarm starts wears a red security shield on its leaf
+// and in its swing, until it has been flung.
 
-import { Group, Mesh } from 'three';
+import { Group, Mesh, Shape, ShapeGeometry } from 'three';
 import { doorLeaf, type Box } from '../layout.ts';
 import { boxMesh, lambert, unitBox } from '../mesh.ts';
 import { COLOURS, FIXTURE, SIZE } from '../theme.ts';
 import { look } from './look.ts';
+
+/** A shield w wide and h tall, centred on the origin, point down: drawn by moveTo/lineTo/quadraticCurveTo. */
+function shieldPath(
+  p: { moveTo(x: number, y: number): void; lineTo(x: number, y: number): void; quadraticCurveTo(cx: number, cy: number, x: number, y: number): void },
+  w: number,
+  h: number,
+  flip = 1,
+): void {
+  const x = w / 2, top = (h / 2) * flip, shoulder = (h * 0.12) * flip, tip = (-h / 2) * flip;
+  p.moveTo(-x, top);
+  p.lineTo(x, top);
+  p.lineTo(x, shoulder);
+  p.quadraticCurveTo(x, tip * 0.55, 0, tip);
+  p.quadraticCurveTo(-x, tip * 0.55, -x, shoulder);
+  p.lineTo(-x, top);
+}
+
+/** A gallery door guards have yet to fling open: it wears the shield on its leaf and on the sheet. */
+const marked = (f: { gallery: boolean; flung: boolean; forced: boolean }) => f.gallery && !f.flung && !f.forced;
+
+const SHIELD = (() => {
+  const { w, h } = FIXTURE.door.shield;
+  const outer = new Shape();
+  shieldPath(outer, w, h);
+  const inner = new Shape();
+  shieldPath(inner, w * 0.62, h * 0.62);
+  return { outer: new ShapeGeometry(outer), inner: new ShapeGeometry(inner) };
+})();
 
 look({
   kind: 'door',
@@ -47,12 +77,26 @@ look({
       handle.position.set(along ? edge : out, hand, along ? out : edge);
       leaf.add(handle);
     }
+    // The security shield, on the camera side of the leaf: red, with an ink
+    // inset so it reads as a badge rather than a stain.
+    const shield = new Group();
+    if (f.gallery && box.h > SIZE.wallStub) {
+      const out = (c1 - d.inset - c0) / 2 + 0.004;
+      shield.add(new Mesh(SHIELD.outer, lambert(COLOURS.alarm)));
+      const inset = new Mesh(SHIELD.inner, lambert(COLOURS.wall));
+      inset.position.z = 0.002;
+      shield.add(inset);
+      shield.position.set(along ? 0 : out, leafH * d.shield.at, along ? out : 0);
+      if (!along) shield.rotation.y = Math.PI / 2;
+      pivot.add(shield);
+    }
     group.add(pivot);
     return {
       object: group,
       owners: box.owners,
       update(f, occupied) {
         leaf.visible = !occupied && !f.open;
+        shield.visible = leaf.visible && marked(f);
         leaf.material = lambert(f.locked ? COLOURS.prop : COLOURS.door);
         // A forced door lies broken across its frame.
         leaf.rotation.set(0, 0, 0);
@@ -72,5 +116,17 @@ look({
     if (horizontal) { g.moveTo(X(x), Z(y + 1)); g.arc(X(x), Z(y + 1), P, -Math.PI / 2, 0); }
     else { g.moveTo(X(x + 1), Z(y)); g.arc(X(x + 1), Z(y), P, Math.PI / 2, Math.PI); }
     g.closePath(); g.stroke();
+    if (marked(f)) {
+      // The same shield at the middle of the doorway, so the plan shows which doors fling open.
+      const s = P * 0.34;
+      g.save();
+      g.translate(X(x + 0.5), Z(y + 0.5));
+      g.beginPath();
+      shieldPath(g, s, s * 1.2, -1);
+      g.closePath();
+      g.fillStyle = COLOURS.alarm;
+      g.fill();
+      g.restore();
+    }
   },
 });

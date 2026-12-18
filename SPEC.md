@@ -146,6 +146,7 @@ Every obstacle has at least two clean answers from different thieves, plus a fal
 | Display case | Safecracker opens it. Forger's swap opens it. | Smash: loud, and evidence. |
 | Empty frame | Forger's fake. | Be gone before a patrol passes. |
 | Heavy target | Muscle carries. | Anyone else at move 2. |
+| Night staff (a cleaner or maintenance worker on a fixed loop; blocks their tile, sees and hears nothing) | None: an exception to the two-answer rule (Andy, 18 December). Staff are neutral, not security, so there is nothing to beat, only a tile to get past; no thief needs a skill or AP for them. They walk through doors and leave them as they found them. If they become witnesses (#52), the Grifter's chat and the Muscle's subdue are the proposed answers. | Wait for them to pass, or go round. |
 
 No fallback ever needs a mini-game (3.11): the loud answer is always certain.
 
