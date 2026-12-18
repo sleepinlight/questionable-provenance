@@ -6,9 +6,9 @@
 // Which thieves can be picked is the simulation's registry: a thief without a
 // mechanic yet shows as "not built yet" and unlocks when its mechanic lands.
 
-import { allThieves, handMadeIds, handMadeMuseum, tuning, type ThiefKind } from '../sim/index.ts';
+import { allThieves, handMadeIds, handMadeMuseum, type ThiefKind } from '../sim/index.ts';
 import { thiefColour } from '../look/index.ts';
-import { CREW, CREW_ORDER, portrait } from '../crew/index.ts';
+import { baseMove, CREW, CREW_ORDER, moveScale, portrait } from '../crew/index.ts';
 import './picker.css';
 
 export interface PickerOptions {
@@ -16,9 +16,6 @@ export interface PickerOptions {
   /** Open the heist with these URL parameters. */
   go: (params: URLSearchParams) => void;
 }
-
-/** The longest move range on the crew: the length of each card's move scale. */
-const MOST_MOVE = Math.max(...Object.values(tuning.MOVE));
 
 export function showCrewPicker(root: HTMLElement, options: PickerOptions): void {
   const seed = options.params.get('seed') ?? handMadeIds[0] ?? 'museum-1';
@@ -33,9 +30,7 @@ export function showCrewPicker(root: HTMLElement, options: PickerOptions): void 
   const picked: ThiefKind[] = [];
   let focus: ThiefKind = CREW_ORDER.find((k) => built.has(k)) ?? CREW_ORDER[0]!;
 
-  const moveOf = (kind: ThiefKind) => built.get(kind)?.move ?? (tuning.MOVE as Record<string, number>)[kind] ?? 0;
-  const dots = (n: number) =>
-    `<span class="pick-dots">${Array.from({ length: MOST_MOVE }, (_, i) => `<i${i < n ? '' : ' class="off"'}></i>`).join('')}</span>`;
+  const moveOf = baseMove;
 
   function start(): void {
     if (picked.length === 0) return;
@@ -90,7 +85,7 @@ export function showCrewPicker(root: HTMLElement, options: PickerOptions): void 
           `<span class="pick-txt"><span class="pick-name">${c.name}</span>` +
           `<span class="pick-role"><span class="pick-chip" style="background:${thiefColour(k)}"></span>${c.role}</span>` +
           `<span class="pick-tag">${c.tagline}</span>` +
-          `<span class="pick-move">Move ${dots(moveOf(k))} ${moveOf(k)}</span></span></button>`
+          `<span class="pick-move">Move ${moveScale(moveOf(k))} ${moveOf(k)}</span></span></button>`
         );
       }).join('')}</div>` +
       `<footer class="pick-dock">` +
