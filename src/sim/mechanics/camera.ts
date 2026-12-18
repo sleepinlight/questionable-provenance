@@ -3,7 +3,7 @@
 // between two fixed facings, turning once every security phase. What a
 // camera sighting leads to lives in sightings.ts: it sends the nearest guard
 // to look. A camera that sees evidence starts the alarm (alarm-triggers.ts).
-// The Hacker loops one from a terminal it is wired to (hacker.ts): a looped
+// The Hacker loops one from a terminal it is wired to (terminal.ts): a looped
 // camera sees nothing but keeps sweeping, so it is where it should be when the
 // loop ends. Nobody stands on the post.
 //
@@ -16,7 +16,7 @@ import { fixture, register } from '../registry.ts';
 import { CAMERA_SIGHT } from '../tuning.ts';
 import type { Dir } from '../types.ts';
 import { visibleCone } from '../world.ts';
-import { held, lapse, type Held } from './hacker.ts';
+import { held, lapse, type Held } from './terminal.ts';
 
 declare module '../types.ts' {
   interface FixtureKinds {
@@ -61,7 +61,8 @@ register({
     state.fixtures.flatMap((f) =>
       f.kind === 'camera' && !held(f) ? [{ by: f.id, tiles: visibleCone(state, f.pos, f.facing, CAMERA_SIGHT) }] : [],
     ),
-  // Runs before the guards walk (mechanic id order), so a loop nobody paid
+  // Runs before the guards walk: hooks run in mechanic id order and "camera"
+  // sorts before "guard", so renaming either changes this. A loop nobody paid
   // for is gone before anyone moves.
   securityPhase(ctx) {
     let changed = false;

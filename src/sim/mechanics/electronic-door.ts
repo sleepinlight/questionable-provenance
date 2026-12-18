@@ -2,7 +2,7 @@
 // whoever passes, guards included, and block sight unless someone stands in
 // them. A locked one blocks everyone. No pick or force opens it: the Hacker
 // opens it from a terminal it is wired to, or locks an unlocked one, and it
-// goes back as it was when she lets go (hacker.ts). A door never locks on
+// goes back as it was when she lets go (terminal.ts). A door never locks on
 // whoever stands in it: they can always step out.
 //
 // Map characters: E locked electronic door, U unlocked electronic door.
@@ -11,7 +11,7 @@ import { register, fixture, type Mover } from '../registry.ts';
 import type { Point, State } from '../types.ts';
 import { guardAt, thiefAt } from '../world.ts';
 import { doorOpen } from './door.ts';
-import { lapse, type Held } from './hacker.ts';
+import { lapse, type Held } from './terminal.ts';
 
 declare module '../types.ts' {
   interface FixtureKinds {
@@ -45,7 +45,8 @@ register({
       blocksSight: (state, f) => !doorOpen(state, f.pos),
     }),
   ],
-  // Runs before the guards walk (mechanic id order).
+  // Runs before the guards walk: hooks run in mechanic id order and
+  // "electronic-door" sorts before "guard", so renaming either changes this.
   securityPhase(ctx) {
     for (const f of ctx.state.fixtures) if (f.kind === 'edoor') lapse(ctx.state, f);
   },
