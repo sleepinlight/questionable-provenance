@@ -35,6 +35,7 @@ export const ACTION_ICONS: Readonly<Record<string, IconName>> = {
   monitors: 'radar',
   crawl: 'vent',
   climb: 'climb',
+  cut: 'lasers',
 };
 
 /** The icon for an action with no entry above, so a new action still shows. */

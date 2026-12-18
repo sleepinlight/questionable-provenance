@@ -1,6 +1,7 @@
 // The Hacker (section 4). From next to a terminal (terminal.ts) she holds one
 // device wired to it: she loops a camera (camera.ts), or opens or locks an
-// electronic door (electronic-door.ts). From next to the security room
+// electronic door (electronic-door.ts), or switches off a laser line
+// (laser.ts). From next to the security room
 // terminal she watches the monitors (3.10), which show every guard, and night
 // staff too, since both go through guardInView. She holds one effect at a
 // time; starting another ends the last.
@@ -15,6 +16,7 @@ import { register, type ActionDef } from '../registry.ts';
 import { ACTION_AP, MOVE } from '../tuning.ts';
 import type { Fixture, FixtureKind, Point, State, Thief, ThiefKind } from '../types.ts';
 import { fixtureOf } from '../world.ts';
+import { cutLine } from './laser.ts';
 import { hold, release, terminalsNextTo, type Held } from './terminal.ts';
 
 declare module '../types.ts' {
@@ -26,12 +28,19 @@ declare module '../types.ts' {
   }
 }
 
-/** The device kind each holding action works on. */
-const DEVICES: Record<string, FixtureKind> = { loop: 'camera', override: 'edoor' };
+/**
+ * The device kind each holding action works on, and how it is held: one
+ * fixture, or a whole laser line through the rule laser.ts exports.
+ */
+const DEVICES: Record<string, { kind: FixtureKind; take: (state: State, f: Fixture & Held) => void }> = {
+  loop: { kind: 'camera', take: hold },
+  override: { kind: 'edoor', take: hold },
+  cut: { kind: 'laser', take: cutLine },
+};
 
 /** An action that holds one device of `device` kind, wired to a terminal next to the Hacker. */
 function holding(kind: string, label: string, note: string, needs: string): ActionDef {
-  const device = DEVICES[kind]!;
+  const { kind: device, take } = DEVICES[kind]!;
   const target = (state: State, at: Point | undefined) => (at ? (fixtureOf(state, at, device) as (Fixture & Held) | undefined) : undefined);
   return {
     kind,
@@ -52,7 +61,7 @@ function holding(kind: string, label: string, note: string, needs: string): Acti
     apply(ctx, action, thief) {
       const f = target(ctx.state, action.at)!;
       release(ctx.state, f);
-      hold(ctx.state, f);
+      take(ctx.state, f);
       ctx.emit({ type: 'deviceHeld', thief: thief.kind, at: { ...f.pos } });
     },
     options(state, thief) {
@@ -89,6 +98,12 @@ register({
       'Override door',
       'Open a locked electronic door wired to this terminal, or lock an unlocked one. Holds while you stay.',
       'sit at a terminal wired to an electronic door.',
+    ),
+    holding(
+      'cut',
+      'Switch off laser',
+      'Switch off a laser line wired to this terminal, end to end. Holds while you stay.',
+      'sit at a terminal wired to a laser line.',
     ),
     {
       kind: 'monitors',
