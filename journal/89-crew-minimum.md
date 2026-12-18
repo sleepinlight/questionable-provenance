@@ -5,4 +5,4 @@
 - The heist screen's default crew (no `?crew`) is now `MSF`.
 - `allCrews` in `tools/main.ts` lists only full crews of `crewSize(museum)`. With three thieves built that is one trio, so the fun report and tournament cover one crew until #7 to #9 land.
 - Surprise: crew order decides who starts on which van tile, and the search bot at its default beam of 16 finds no win for the seating F M S, the one `allCrews` lists. The other five seatings win in 8 to 13 turns, and F M S wins at beam 32. So the fun check reports museum 1 unwinnable. This is a gap in the bot's search, not in the rules, and how to close it is Chaya's call.
-- Proof: `npm test` (127), build, Playwright (18) and a clean 500-heist fuzz pass. The fun check fails as described above.
+- Proof: `npm test` (154 after merging main), build, Playwright (18) and a clean 500-heist fuzz pass. The fun check fails as described above.

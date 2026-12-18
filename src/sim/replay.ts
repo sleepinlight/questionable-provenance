@@ -1,7 +1,7 @@
 // Replays (SPEC.md section 10): seed, crew and action list as one string that
 // is safe in a URL without escaping. It uses only letters, digits and - . _ ~:
 //
-//   qp1~museum-1~MS~Smove.pEENN_Spick.a8-5_end
+//   qp1~museum-1~MSF~Smove.pEENN_Spick.a8-5_end
 //
 // Parts, split on ~: the format version, the seed (a hand-made museum's id or
 // a generated museum's seed), the crew as thief letters, and the actions split
