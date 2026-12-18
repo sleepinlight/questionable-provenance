@@ -28,6 +28,11 @@ declare module '../types.ts' {
   }
 }
 
+/** True if the target lies on tile p now: the case there holds it. The one answer for its cost (#159) and its wiring (3.11). */
+export function holdsTarget(state: State, p: Point): boolean {
+  return state.target.at !== null && same(state.target.at, p);
+}
+
 /** Check shared by opening and smashing: a closed case next to the thief. */
 export function closedCaseNextTo(state: State, at: Point | undefined, from: Point): string | null {
   if (!at) return 'no case given';

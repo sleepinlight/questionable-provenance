@@ -11,11 +11,11 @@
 // Mechanic hooks build their challenge with challengeOn, so the level, the
 // puzzle seed, the wiring and the card's wording are written once, here.
 
-import { same } from '../grid.ts';
 import { register, type Challenge } from '../registry.ts';
 import { hashValue } from '../rng.ts';
 import { FUMBLES_FORGIVEN, MINIGAME_LEVEL, TARGET_WIRED } from '../tuning.ts';
 import type { Fixture, State } from '../types.ts';
+import { holdsTarget } from './display-case.ts';
 
 declare module '../types.ts' {
   interface AlarmCauses {
@@ -26,7 +26,7 @@ declare module '../types.ts' {
 /** True if this fixture is wired to the alarm (3.11): terminals always, the target's case on normal and hard, mechanical locks never. */
 export function alarmWired(state: State, f: Fixture): boolean {
   if (f.kind === 'terminal') return true;
-  if (f.kind === 'case') return TARGET_WIRED && same(f.pos, state.map.targetAt);
+  if (f.kind === 'case') return TARGET_WIRED && holdsTarget(state, f.pos);
   return false;
 }
 
