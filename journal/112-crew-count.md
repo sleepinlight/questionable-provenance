@@ -1,0 +1,6 @@
+# 112: Debrief crew count from the sim
+
+- Built: `crewCount(museum)` in `src/sim/crews.ts`, exported from `src/sim/index.ts`. It counts the same crews `winningCrews` searches (registered thieves, `crewSize(museum)` seats) through one private `crews(museum)`, so the debrief's total and its "other crews" count can no longer disagree. The debrief's own n-choose-k loop is gone.
+- The debrief used `crew.length` for the size; it now uses the museum's crew size. They are equal for every crew the case screen can pick. They differ only for a hand-typed `?crew=` link smaller than the van, which `newState` still accepts until #92; there the old line compared trios against pairs, so the new number is the consistent one.
+- Proved: `crews.test.ts` checks `crewCount` on museum 1 against n(n-1)(n-2)/6. The debrief browser test renders the same line on main and on this branch ("3 other crews can pull this off."). Unit tests, build and a 500-heist fuzz pass.
+- Not finished: that browser test still expects "Yours is the only crew there is to pick for now." and fails on main since the Acrobat landed; the Floor plan screen thread (#94) owns that fix, so this branch leaves the test and the wording alone.

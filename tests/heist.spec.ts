@@ -109,6 +109,25 @@ test('a click on a van tile a teammate holds moves the selected thief there', as
   await expect(page.locator('.crew-button[data-thief="safecracker"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('a left click never runs a loud action: the Muscle smashes a case only by right-clicking', async ({ page }) => {
+  // Turn 7: the Muscle stands at 7,14, next to the closed case at 8,14, with 2 AP. Smashing is his only action on it.
+  const before =
+    'qp1~museum-1~MSF~Mmove.pEEE_Mmove.pESS_Smove.pEEES_end_Mmove.pS_Mforce.a7-5_Smove.pSSSS_Smove.pSSSW_end_Mmove.pSSS_Smove.pWS_end_Mmove.pSSW_Smove.pSEES_Smove.pSS_end_Mmove.pWSS_Smove.pSW_end_Mmove.pESE_Mmove.pSS_end';
+  await page.goto(`/?replay=${before}&view=2d`);
+  await settled(page);
+  await page.keyboard.press('1');
+  const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 8, y: 14 }));
+  await page.mouse.move(c.x, c.y);
+  await expect(page.locator('.heist-click')).toContainText('Click: nothing. Right-click: smash the case, loud.');
+  await page.screenshot({ path: 'screenshots/heist-loud-right-click.png' });
+  await page.mouse.click(c.x, c.y);
+  await settled(page);
+  expect(await page.evaluate(() => window.heist!.replay())).toBe(before);
+  await page.mouse.click(c.x, c.y, { button: 'right' });
+  await settled(page);
+  expect(await page.evaluate(() => window.heist!.replay())).toBe(`${before}_Msmash.a8-14`);
+});
+
 test('a subdued guard is dragged by right-clicking where the Muscle should end', async ({ page }) => {
   // Turn 6 of a fun-report route: the Muscle stands at 7,12 with guard g2 subdued at 7,13.
   const before =

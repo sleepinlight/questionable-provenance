@@ -8,6 +8,7 @@ import { STYLE_IDS, STYLES, type StyleId } from './styles.ts';
 import { makeLabel } from './words.ts';
 
 export type { StyleId } from './styles.ts';
+export { addToCollection, loadCollection, provenance, type Acquisition } from './collection.ts';
 
 export interface Artwork {
   readonly seed: string;
