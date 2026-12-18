@@ -8,7 +8,7 @@ import { moveOptions } from '../preview.ts';
 import { register, thiefDef } from '../registry.ts';
 import { ACTION_AP, HAND_AP, NOISE } from '../tuning.ts';
 import type { Point, ThiefKind } from '../types.ts';
-import { canEnter, moveRange, targetNextTo, terrainAt, tileTaken } from '../world.ts';
+import { canEnter, inVan, moveRange, targetNextTo, tileTaken } from '../world.ts';
 
 declare module '../types.ts' {
   interface EventKinds {
@@ -105,7 +105,7 @@ register({
         const to = ctx.state.crew.find((t) => t !== thief && same(t.pos, action.at!))!;
         ctx.state.target.holder = to.kind;
         ctx.emit({ type: 'handedOff', from: thief.kind, to: to.kind, at: { ...to.pos } });
-        if (terrainAt(ctx.state.map, to.pos) === 'van') {
+        if (inVan(ctx.state, to.pos)) {
           ctx.state.status = 'won';
           ctx.emit({ type: 'won', thief: to.kind });
         }

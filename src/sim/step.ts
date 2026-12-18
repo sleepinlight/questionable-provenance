@@ -9,7 +9,7 @@ import { nextRandom } from './rng.ts';
 import { footsteps, observe } from './sight.ts';
 import { AP_PER_TURN } from './tuning.ts';
 import type { Action, Dir, Point, SimEvent, State, StepResult } from './types.ts';
-import { allWatches, canEnter, crewMember, sees, terrainAt, tileIndex } from './world.ts';
+import { allWatches, canEnter, crewMember, inVan, sees, tileIndex } from './world.ts';
 
 /** Why this action is illegal now, or null if step() will accept it. */
 export function check(state: State, action: Action): string | null {
@@ -135,7 +135,7 @@ function policeArrive(ctx: Ctx): void {
   const { state } = ctx;
   ctx.emit({ type: 'police', turn: state.turn });
   for (const t of [...state.crew]) {
-    if (terrainAt(state.map, t.pos) === 'van') continue;
+    if (inVan(state, t.pos)) continue;
     state.crew.splice(state.crew.indexOf(t), 1);
     state.arrested.push(t.kind);
     ctx.emit({ type: 'arrested', thief: t.kind, by: 'police', at: { ...t.pos } });
@@ -253,7 +253,7 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
         walked.push(to);
         onStep?.(prev);
         if (over()) break;
-        if (mover.type === 'thief' && state.target.holder === mover.kind && terrainAt(state.map, to) === 'van') {
+        if (mover.type === 'thief' && state.target.holder === mover.kind && inVan(state, to)) {
           state.status = 'won';
           emit({ type: 'won', thief: mover.kind });
           break;
