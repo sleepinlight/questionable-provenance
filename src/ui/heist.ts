@@ -1,0 +1,532 @@
+// The heist screen (SPEC.md section 7): the board, a crew bar with AP, the
+// turn counter, the next-turn toggle (3.3), end turn and undo. This file owns
+// the rules of input: it turns hovers and clicks into the overlay and into
+// actions for step(), and hands the board view only what it should draw.
+//
+// URL: ?replay=<replay> loads a heist and plays its actions; otherwise
+// ?seed=<museum> (default museum-1) and ?crew=<letters> (default MS) start a
+// new one. After every action the address bar holds the replay so far, so a
+// reload resumes and any heist can be shared as one link.
+
+import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
+import {
+  allThieves,
+  check,
+  decodeReplay,
+  encodeReplay,
+  handMadeIds,
+  handMadeMuseum,
+  legalActions,
+  moveOptions,
+  newState,
+  nextTurn,
+  playerView,
+  renderText,
+  same,
+  step,
+  thiefDef,
+  walk,
+  type Action,
+  type Point,
+  type SimEvent,
+  type State,
+  type ThiefKind,
+} from '../sim/index.ts';
+import { thiefColour } from './palette.ts';
+import './heist.css';
+
+export interface HeistOptions {
+  params: URLSearchParams;
+  createView: CreateBoardView;
+}
+
+declare global {
+  interface Window {
+    /** Test hook: the heist as text (SPEC.md section 10) and as a replay string. */
+    heist?: { text(): string; replay(): string };
+  }
+}
+
+/** Quiet answers first: a left click does the first, a right click the second. */
+const ORDER = ['take', 'crack', 'pick', 'subdue', 'force', 'smash', 'knock'];
+const VERB: Record<string, string> = {
+  take: 'take the piece',
+  crack: 'crack the case, silent',
+  pick: 'pick the lock, 2 AP, silent',
+  subdue: 'subdue the guard',
+  force: 'force the door, loud',
+  smash: 'smash the case, loud',
+  knock: 'knock, loud: draws guards',
+};
+
+interface Entry {
+  state: State;
+  action: Action | null;
+  events: SimEvent[];
+}
+
+interface TileChoice {
+  tile: Point;
+  left: Action | null;
+  right: Action | null;
+}
+
+export function startHeist(root: HTMLElement, options: HeistOptions): void {
+  const loaded = load(options.params);
+  if ('error' in loaded) {
+    root.append(el('div', 'heist-error', loaded.error));
+    return;
+  }
+  new Heist(root, options, loaded.history, loaded.note);
+}
+
+function load(params: URLSearchParams): { history: Entry[]; note: string } | { error: string } {
+  try {
+    const text = params.get('replay');
+    if (text) {
+      const replay = decodeReplay(text);
+      if (!handMadeIds.includes(replay.seed)) return { error: `No museum called ${replay.seed} yet.` };
+      const history: Entry[] = [{ state: newState(handMadeMuseum(replay.seed), replay.crew, replay.seed), action: null, events: [] }];
+      for (const [i, action] of replay.actions.entries()) {
+        const state = history[history.length - 1]!.state;
+        const why = check(state, action);
+        if (why) return { history, note: `Replay stopped at action ${i + 1}: ${why}.` };
+        const r = step(state, action);
+        history.push({ state: r.state, action, events: r.events });
+      }
+      return { history, note: `Replay loaded: ${replay.actions.length} actions.` };
+    }
+    const seed = params.get('seed') ?? 'museum-1';
+    if (!handMadeIds.includes(seed)) return { error: `No museum called ${seed} yet. Try ?seed=${handMadeIds[0] ?? 'museum-1'}.` };
+    const crew = [...(params.get('crew') ?? 'MS')].map((letter) => {
+      const def = allThieves().find((t) => t.letter === letter.toUpperCase());
+      if (!def) throw new Error(`No thief with the letter ${letter}.`);
+      return def.kind;
+    });
+    return { history: [{ state: newState(handMadeMuseum(seed), crew, seed), action: null, events: [] }], note: '' };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+class Heist {
+  private readonly view: BoardView;
+  private readonly el: Record<'top' | 'crew' | 'click' | 'log' | 'banner' | 'forecast' | 'undo' | 'end' | 'message', HTMLElement>;
+  private selected: ThiefKind | null;
+  private hover: Point | null = null;
+  private forecast = false;
+  private busy = false;
+  private log: string[] = [];
+
+  constructor(
+    root: HTMLElement,
+    private readonly opts: HeistOptions,
+    private readonly history: Entry[],
+    note: string,
+  ) {
+    const screen = el('div', 'heist');
+    const board = el('div', 'heist-board');
+    const top = el('header', 'heist-top');
+    const side = el('aside', 'heist-side');
+    const crew = el('footer', 'heist-crew');
+    const click = el('div', 'heist-click');
+    const log = el('ol', 'heist-log');
+    const message = el('div', 'heist-message');
+    const banner = el('div', 'heist-banner');
+    const forecast = button('Next turn: off', 'N');
+    const undo = button('Undo move', 'Z');
+    const end = button('End turn', 'Enter');
+    end.classList.add('heist-end');
+    side.append(
+      legend(),
+      el('h3', 'heist-h', 'A click will'),
+      click,
+      el('div', 'heist-buttons'),
+      el('h3', 'heist-h', 'Last turn'),
+      log,
+    );
+    side.querySelector('.heist-buttons')!.append(forecast, undo, end);
+    screen.append(board, top, side, crew, message, banner);
+    root.append(screen);
+    this.el = { top, crew, click, log, banner, forecast, undo, end, message };
+    screen.dataset.busy = 'false';
+    message.hidden = true;
+
+    this.view = opts.createView(board);
+    this.view.onInput((input) => this.input(input));
+    this.view.show(playerView(this.state));
+    this.selected = this.state.crew.find((t) => t.ap > 0)?.kind ?? null;
+
+    forecast.addEventListener('click', () => this.toggleForecast());
+    undo.addEventListener('click', () => this.undo());
+    end.addEventListener('click', () => void this.act({ kind: 'end' }));
+    window.addEventListener('keydown', (e) => this.key(e));
+    window.heist = { text: () => renderText(this.state), replay: () => this.replay() };
+    if (note) this.say(note);
+    this.refresh();
+  }
+
+  private get state(): State {
+    return this.history[this.history.length - 1]!.state;
+  }
+
+  // ---- input ------------------------------------------------------------
+
+  private input(input: BoardInput): void {
+    if (input.type === 'hover') {
+      this.hover = input.tile && inMap(this.state, input.tile) ? input.tile : null;
+      this.refresh();
+      return;
+    }
+    if (this.busy) {
+      this.view.skip();
+      return;
+    }
+    if (this.state.status !== 'playing' || !inMap(this.state, input.tile)) return;
+    const what = this.clickAt(input.tile, input.button);
+    if (what.kind === 'select') this.select(what.thief);
+    else if (what.kind === 'act') void this.act(what.action);
+    else if (what.why) this.say(what.why);
+  }
+
+  /** What a click on this tile would do now: the single source for the click note and the click itself. */
+  private clickAt(
+    tile: Point,
+    button: 'left' | 'right',
+  ): { kind: 'select'; thief: ThiefKind } | { kind: 'act'; action: Action; text: string } | { kind: 'none'; why: string } {
+    const state = this.state;
+    const choice = this.choices().find((c) => same(c.tile, tile));
+    const pick = choice && (button === 'left' ? choice.left : choice.right);
+    if (pick) return { kind: 'act', action: pick, text: VERB[pick.kind] ?? pick.kind };
+    const thief = state.crew.find((t) => same(t.pos, tile));
+    if (thief && button === 'left') {
+      return thief.kind === this.selected
+        ? { kind: 'none', why: `${name(thief.kind)} is selected.` }
+        : { kind: 'select', thief: thief.kind };
+    }
+    const sel = this.selectedThief();
+    if (!sel) return { kind: 'none', why: 'Select a thief first: click one, or press 1 to 3.' };
+    if (sel.ap < 1) return { kind: 'none', why: `${name(sel.kind)} has no AP left. End the turn or pick another thief.` };
+    const option = this.moves().find((o) => same(o.to, tile));
+    if (option && button === 'left') {
+      return {
+        kind: 'act',
+        action: { kind: 'move', thief: sel.kind, path: option.path },
+        text: option.exposed
+          ? `move ${option.path.length}, 1 AP. Crosses ${option.exposed} watched tile${option.exposed > 1 ? 's' : ''}: you will be seen`
+          : `move ${option.path.length}, 1 AP`,
+      };
+    }
+    return { kind: 'none', why: `Out of ${name(sel.kind)}'s reach this move (${thiefDef(sel.kind).move} tiles).` };
+  }
+
+  private key(e: KeyboardEvent): void {
+    if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key;
+    if (k === ' ') {
+      e.preventDefault();
+      this.view.skip();
+      return;
+    }
+    if (this.busy) return;
+    const crew = this.state.crew;
+    if (/^[1-9]$/.test(k)) {
+      const t = crew[Number(k) - 1];
+      if (t) this.select(t.kind);
+    } else if (k === 'Tab') {
+      e.preventDefault();
+      const i = crew.findIndex((t) => t.kind === this.selected);
+      const t = crew[(i + (e.shiftKey ? crew.length - 1 : 1)) % crew.length];
+      if (t) this.select(t.kind);
+    } else if (k === 'n' || k === 'N') this.toggleForecast();
+    else if (k === 'z' || k === 'Z') this.undo();
+    else if (k === 'Enter' || k === 'e' || k === 'E') void this.act({ kind: 'end' });
+    else if (k === 'Escape') {
+      this.selected = null;
+      this.refresh();
+    }
+  }
+
+  private select(kind: ThiefKind): void {
+    this.selected = kind;
+    const t = this.state.crew.find((x) => x.kind === kind);
+    if (t) this.view.focus(t.pos);
+    this.refresh();
+  }
+
+  private toggleForecast(): void {
+    this.forecast = !this.forecast;
+    this.refresh();
+  }
+
+  private async act(action: Action): Promise<void> {
+    if (this.busy || this.state.status !== 'playing') return;
+    const why = check(this.state, action);
+    if (why) {
+      this.say(`Cannot: ${why}.`);
+      return;
+    }
+    const r = step(this.state, action);
+    this.history.push({ state: r.state, action, events: r.events });
+    this.setBusy(true);
+    this.say('');
+    if (action.kind === 'end') this.log = [];
+    this.log.push(...r.events.map(describe).filter((s): s is string => s !== null));
+    this.writeUrl();
+    this.refresh();
+    await this.view.play(r.events, playerView(r.state));
+    this.setBusy(false);
+    this.refresh();
+  }
+
+  /** Undo the last move if it is this turn's and nobody was seen. */
+  private undoable(): boolean {
+    const last = this.history[this.history.length - 1]!;
+    return last.action?.kind === 'move' && !last.events.some((e) => e.type === 'seen' || e.type === 'won' || e.type === 'lost');
+  }
+
+  private undo(): void {
+    if (this.busy || !this.undoable()) return;
+    const last = this.history.pop()!;
+    this.selected = last.action?.thief ?? this.selected;
+    this.log = [];
+    this.view.show(playerView(this.state));
+    this.writeUrl();
+    this.say('Move undone.');
+    this.refresh();
+  }
+
+  private setBusy(busy: boolean): void {
+    this.busy = busy;
+    this.el.top.closest<HTMLElement>('.heist')!.dataset.busy = String(busy);
+  }
+
+  private say(text: string): void {
+    this.el.message.textContent = text;
+    this.el.message.hidden = text === '';
+  }
+
+  // ---- what to draw --------------------------------------------------------
+
+  private selectedThief() {
+    return this.state.crew.find((t) => t.kind === this.selected) ?? null;
+  }
+
+  private moves() {
+    const sel = this.selectedThief();
+    return sel && sel.ap >= 1 ? moveOptions(this.state, sel.kind) : [];
+  }
+
+  /** Tiles where a click does something other than move, for the selected thief. */
+  private choices(): TileChoice[] {
+    const state = this.state;
+    const sel = this.selectedThief();
+    if (!sel || state.status !== 'playing') return [];
+    const byTile = new Map<string, { tile: Point; actions: Action[] }>();
+    for (const a of legalActions(state)) {
+      if (a.thief !== sel.kind || !ORDER.includes(a.kind)) continue;
+      const tile = a.at ?? (a.kind === 'take' ? state.target.at : sel.pos);
+      if (!tile) continue;
+      const key = `${tile.x},${tile.y}`;
+      const entry = byTile.get(key) ?? { tile, actions: [] };
+      entry.actions.push(a);
+      byTile.set(key, entry);
+    }
+    return [...byTile.values()].map(({ tile, actions }) => {
+      actions.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+      // Left-clicking yourself keeps you selected; knocking is a right click.
+      const own = same(tile, sel.pos);
+      return { tile, left: own ? null : (actions[0] ?? null), right: own ? (actions[0] ?? null) : (actions[1] ?? null) };
+    });
+  }
+
+  private overlay(): BoardOverlay {
+    const state = this.state;
+    const playing = state.status === 'playing' && !this.busy;
+    const forecast = this.forecast && state.status === 'playing' ? nextTurn(state) : null;
+    if (!playing) return { selected: this.selected, reachable: [], path: null, actions: [], nextTurn: forecast, hover: null };
+    const sel = this.selectedThief();
+    const options = this.moves();
+    const hovered = this.hover && options.find((o) => same(o.to, this.hover!));
+    const onAction = this.hover && this.choices().some((c) => same(c.tile, this.hover!));
+    return {
+      selected: this.selected,
+      reachable: options.map((o) => ({ tile: o.to, exposed: o.exposed })),
+      path:
+        sel && hovered && !onAction
+          ? { tiles: walk(sel.pos, hovered.path), dirs: hovered.path, exposed: hovered.exposed }
+          : null,
+      actions: this.choices().map((c) => ({
+        tile: c.tile,
+        label: [c.left && `click: ${VERB[c.left.kind]}`, c.right && `right-click: ${VERB[c.right.kind]}`].filter(Boolean).join('\n'),
+      })),
+      nextTurn: forecast,
+      hover: this.hover,
+    };
+  }
+
+  private refresh(): void {
+    const state = this.state;
+    this.view.setOverlay(this.overlay());
+    const screen = this.el.top.closest<HTMLElement>('.heist')!;
+    screen.dataset.status = state.status;
+    screen.dataset.turn = String(state.turn);
+
+    this.el.top.replaceChildren(
+      el('b', 'heist-museum', state.map.name),
+      el('span', 'heist-turn', `Turn ${state.turn}`),
+      el('span', 'heist-piece', `Target: ${state.map.target.title}, ${state.map.target.artist}`),
+    );
+
+    this.el.crew.replaceChildren(
+      ...state.crew.map((t, i) => {
+        const card = el('button', `heist-card${t.kind === this.selected ? ' on' : ''}${t.ap === 0 ? ' spent' : ''}`);
+        card.dataset.thief = t.kind;
+        const chip = el('span', 'heist-chip');
+        chip.style.background = thiefColour(t.kind);
+        const pips = el('span', 'heist-pips');
+        for (let k = 0; k < 2; k++) pips.append(el('i', k < t.ap ? '' : 'off'));
+        const row = el('span', 'heist-row');
+        row.append(chip, el('b', '', `${i + 1} ${name(t.kind)}`), pips);
+        card.append(row, el('small', '', state.target.holder === t.kind ? (state.status === 'won' ? 'Delivered the piece.' : 'Holding the piece. Get to the van.') : `${t.ap} AP · move ${thiefDef(t.kind).move}`));
+        card.addEventListener('click', () => !this.busy && this.select(t.kind));
+        return card;
+      }),
+    );
+
+    this.el.forecast.querySelector('b')!.textContent = `Next turn: ${this.forecast ? 'on' : 'off'}`;
+    this.el.forecast.classList.toggle('on', this.forecast);
+    (this.el.undo as HTMLButtonElement).disabled = this.busy || !this.undoable();
+    (this.el.end as HTMLButtonElement).disabled = this.busy || state.status !== 'playing';
+
+    this.el.click.textContent = this.clickNote();
+    this.el.log.replaceChildren(...this.log.slice(-6).map((s) => el('li', '', s)));
+
+    if (state.status === 'playing') {
+      this.el.banner.hidden = true;
+    } else {
+      this.el.banner.hidden = false;
+      const won = state.status === 'won';
+      const again = el('a', 'heist-again', 'Try again');
+      const params = new URLSearchParams({ seed: state.seed, crew: state.crew.map((t) => thiefDef(t.kind).letter).join('') });
+      again.setAttribute('href', `?${params}`);
+      this.el.banner.className = `heist-banner ${state.status}`;
+      this.el.banner.replaceChildren(
+        el('b', '', won ? 'Won' : 'Lost'),
+        el(
+          'p',
+          '',
+          won
+            ? `The piece is in the van after ${state.turn} turn${state.turn > 1 ? 's' : ''}. Nobody saw a thing.`
+            : 'Seen. Until the alarm is built, being seen ends the heist.',
+        ),
+        again,
+      );
+    }
+  }
+
+  private clickNote(): string {
+    const state = this.state;
+    if (state.status !== 'playing') return 'The heist is over.';
+    if (this.busy) return 'Security is moving. Click or press Space to skip.';
+    const sel = this.selectedThief();
+    if (!this.hover) {
+      if (!sel) return 'Select a thief: click one, or press 1 to 3.';
+      if (sel.ap < 1) return `${name(sel.kind)} is out of AP. Select another thief or end the turn.`;
+      return `Point at a tile. Boxes show where ${name(sel.kind)} can end a move; amber boxes are watched.`;
+    }
+    const left = this.clickAt(this.hover, 'left');
+    const right = this.clickAt(this.hover, 'right');
+    const lines: string[] = [];
+    if (left.kind === 'select') lines.push(`Click: select ${name(left.thief)}.`);
+    else if (left.kind === 'act') lines.push(`Click: ${left.text}.`);
+    else lines.push(left.why);
+    if (right.kind === 'act') lines.push(`Right-click: ${right.text}.`);
+    return lines.join(' ');
+  }
+
+  private replay(): string {
+    return encodeReplay({
+      seed: this.state.seed,
+      crew: this.state.crew.map((t) => t.kind),
+      actions: this.history.flatMap((h) => (h.action ? [h.action] : [])),
+    });
+  }
+
+  private writeUrl(): void {
+    const params = new URLSearchParams();
+    const view = this.opts.params.get('view');
+    if (view) params.set('view', view);
+    params.set('replay', this.replay());
+    history.replaceState(null, '', `?${params.toString().replace(/%7E/g, '~')}`);
+  }
+}
+
+/** One line in the "last turn" log, in the planner's voice, or null to leave it out. */
+function describe(e: SimEvent): string | null {
+  switch (e.type) {
+    case 'moved':
+      return `${name(e.thief)} moved ${e.path.length}.`;
+    case 'guardMoved':
+      return `Guard ${e.guard} walked ${e.path.length}.`;
+    case 'guardAlerted':
+      return `Guard ${e.guard} heard something. Coming to look.`;
+    case 'guardResumed':
+      return `Guard ${e.guard} lost interest.`;
+    case 'noise':
+      return `Noise: ${e.cause}, heard ${e.radius} tiles out.`;
+    case 'seen':
+      return `${name(e.thief)} was seen by ${e.by}.`;
+    case 'targetTaken':
+      return `${name(e.thief)} has the piece.`;
+    case 'won':
+      return 'The piece is in the van.';
+    case 'doorPicked':
+      return `${name(e.thief)} picked the lock.`;
+    case 'doorForced':
+      return `${name(e.thief)} forced the door. Loud.`;
+    case 'caseOpened':
+      return `${name(e.thief)} opened the case.`;
+    case 'caseSmashed':
+      return `${name(e.thief)} smashed the case. Loud.`;
+    case 'subdued':
+      return `${name(e.thief)} subdued ${e.guard}.`;
+    default:
+      return null;
+  }
+}
+
+function name(kind: ThiefKind): string {
+  return thiefDef(kind).name;
+}
+
+function inMap(state: State, p: Point): boolean {
+  return p.x >= 0 && p.y >= 0 && p.x < state.map.width && p.y < state.map.height;
+}
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+function button(text: string, key: string): HTMLButtonElement {
+  const b = el('button', 'heist-button');
+  b.type = 'button';
+  b.append(el('b', '', text), el('kbd', '', key));
+  return b;
+}
+
+function legend(): HTMLElement {
+  const box = el('dl', 'heist-legend');
+  const rows: [string, string][] = [
+    ['watched', 'Watched now. Stepping here is seen.'],
+    ['next', 'Watched during next security phase (N).'],
+    ['reach', 'Where the selected thief can end a move.'],
+    ['exposed', 'Reachable, but only through watched tiles.'],
+    ['action', 'A skill: point at it to read what it does.'],
+  ];
+  for (const [kind, text] of rows) box.append(el('dt', `swatch ${kind}`), el('dd', '', text));
+  return box;
+}
