@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { adjacent } from './grid.ts';
 import { fixture, register } from './registry.ts';
 import { decodeReplay, encodeReplay } from './replay.ts';
+import { actionChoices } from './choices.ts';
 import { check, legalActions, step } from './step.ts';
 import { setup } from './test-helpers.ts';
 import { renderText } from './text.ts';
@@ -33,6 +34,8 @@ register({
   actions: [
     {
       kind: 'ring',
+      label: 'Ring',
+      note: 'Ring the bell.',
       cost: 1,
       skill: true,
       thieves: ['bellringer'],
@@ -64,9 +67,20 @@ describe('the mechanics registry', () => {
     expect(decodeReplay(replay).actions[0]).toEqual({ kind: 'ring', thief: 'bellringer', at: { x: 0, y: 1 } });
   });
 
+  it('lists a new action for the interface with its label, cost and reason, with no other edit', () => {
+    const s = setup([], ['VV=====', '@,,,,,T'], ['bellringer', 'muscle']);
+    const ring = actionChoices(s, 'bellringer').find((c) => c.kind === 'ring')!;
+    expect(ring).toMatchObject({ label: 'Ring', cost: 1, own: true, noise: null, why: null });
+    expect(ring.actions).toEqual([{ kind: 'ring', thief: 'bellringer', at: { x: 0, y: 1 } }]);
+    expect(actionChoices(s, 'muscle').some((c) => c.kind === 'ring')).toBe(false);
+    const away = step(s, { kind: 'move', thief: 'bellringer', path: ['E', 'E', 'S'] }).state;
+    expect(actionChoices(away, 'bellringer').find((c) => c.kind === 'ring')).toMatchObject({ actions: [], why: 'nothing here to use it on.' });
+    expect(actionChoices(null, 'bellringer').find((c) => c.kind === 'ring')).toMatchObject({ actions: [], why: null });
+  });
+
   it('refuses a second claim on a map character, action or letter', () => {
     expect(() => register({ id: 'zz-dup-glyph', fixtures: [fixture({ kind: 'bell', glyphs: { '@': () => ({ rung: false }) }, glyph: () => '@' })] })).toThrow(/character @/);
-    expect(() => register({ id: 'zz-dup-action', actions: [{ kind: 'move', cost: 1, skill: false, check: () => null, apply: () => {}, options: () => [] }] })).toThrow(/action move/);
+    expect(() => register({ id: 'zz-dup-action', actions: [{ kind: 'move', label: 'Move', note: '', cost: 1, skill: false, check: () => null, apply: () => {}, options: () => [] }] })).toThrow(/action move/);
     expect(() => register({ id: 'zz-dup-letter', thief: { kind: 'other', letter: 'M', name: 'Other', move: 4, heavy: 'slow' } })).toThrow(/letter M/);
   });
 });

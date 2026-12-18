@@ -13,6 +13,9 @@ register({
   actions: [
     {
       kind: 'pick',
+      label: 'Pick lock',
+      note: 'Open a locked mechanical door silently. You stay at the door while you work.',
+      needs: 'stand next to a locked door.',
       cost: PICK_AP,
       skill: true,
       thieves: ['safecracker'],
@@ -25,6 +28,9 @@ register({
     },
     {
       kind: 'crack',
+      label: 'Open case',
+      note: 'Open a display case silently.',
+      needs: 'stand next to a closed display case.',
       cost: ACTION_AP,
       skill: true,
       thieves: ['safecracker'],

@@ -39,6 +39,9 @@ register({
   actions: [
     {
       kind: 'subdue',
+      label: 'Subdue',
+      note: 'Put an adjacent guard down for the night. Only works if they cannot see you.',
+      needs: 'no guard next to you.',
       cost: ACTION_AP,
       skill: true,
       thieves: ['muscle'],
@@ -63,6 +66,10 @@ register({
     },
     {
       kind: 'force',
+      label: 'Force door',
+      note: 'Break a locked mechanical door open. Leaves evidence.',
+      noise: NOISE.force,
+      needs: 'stand next to a locked door.',
       cost: ACTION_AP,
       skill: true,
       thieves: ['muscle'],
@@ -80,6 +87,9 @@ register({
       // Drag the subdued guard at `at` (next to the Muscle) along path; the
       // body follows into the tile the Muscle just left.
       kind: 'drag',
+      label: 'Drag',
+      note: `Move a subdued guard out of sight, at move ${DRAG_MOVE}.`,
+      needs: 'nobody to drag yet.',
       cost: ACTION_AP,
       skill: true,
       thieves: ['muscle'],

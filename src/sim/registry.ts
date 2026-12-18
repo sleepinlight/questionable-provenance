@@ -72,6 +72,18 @@ export interface ThiefDef {
 
 export interface ActionDef {
   kind: string;
+  /** Player-facing name, as the info card shows it, such as "Pick lock". */
+  label: string;
+  /** What it does, one sentence for the player. */
+  note: string;
+  /** Noise radius in tiles for a loud action; absent for a quiet one. */
+  noise?: number;
+  /**
+   * Why no instance is possible when the thief could otherwise use it, such
+   * as "stand next to a locked door." Static copy, so it never reveals what
+   * the crew has not seen. Absent: "nothing here to use it on."
+   */
+  needs?: string;
   /** AP spent. */
   cost: number;
   /** Skills cannot be used while carrying loot (3.8). */
