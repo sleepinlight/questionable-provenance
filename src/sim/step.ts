@@ -4,7 +4,7 @@
 import { raiseAlarm } from './alarm.ts';
 import { add } from './grid.ts';
 import './mechanics/index.ts';
-import { actionDef, allActions, allMechanics, thiefDef, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
+import { actionDef, allActions, allMechanics, thiefDef, type Challenge, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
 import { nextRandom } from './rng.ts';
 import { footsteps, observe } from './sight.ts';
 import { AP_PER_TURN } from './tuning.ts';
@@ -23,7 +23,19 @@ export function check(state: State, action: Action): string | null {
   if (def.thieves && !def.thieves.includes(thief.kind)) return `${thiefDef(thief.kind).name} cannot ${def.kind}`;
   if (thief.ap < def.cost) return `${def.kind} needs ${def.cost} AP, ${thief.ap} left`;
   if (def.skill && state.target.holder === thief.kind) return 'a thief carrying loot cannot use skills';
-  return def.check(state, action, thief);
+  const why = def.check(state, action, thief);
+  if (why || action.fumbles === undefined) return why;
+  if (!Number.isInteger(action.fumbles) || action.fumbles < 1) return 'fumbles must be a whole number above 0';
+  if (!def.challenge?.(state, action, thief)) return `${def.kind} has no mini-game to fumble here`;
+  return null;
+}
+
+/** The mini-game a legal action opens now (3.11), or null. For the heist screen, the info card and the bots. */
+export function challengeFor(state: State, action: Action): Challenge | null {
+  if (action.kind === 'end' || action.thief === undefined) return null;
+  const def = actionDef(action.kind);
+  const thief = crewMember(state, action.thief);
+  return def && thief ? (def.challenge?.(state, action, thief) ?? null) : null;
 }
 
 /** Apply one action. Throws on an illegal action; call check() first to ask. */
@@ -38,8 +50,16 @@ export function step(state: State, action: Action): StepResult {
   } else {
     const def = actionDef(action.kind)!;
     const thief = crewMember(next, action.thief!)!;
+    // A wired fixture fumbled past what it forgives is tripped (3.11); the
+    // wiring mechanic's alarmTrigger starts the alarm in the sweep below.
+    // Fumbles never change the AP spent.
+    const c = action.fumbles ? challengeFor(next, action) : null;
     thief.ap -= def.cost;
     def.apply(ctx, action, thief);
+    if (c?.wired && action.fumbles! > c.forgiven) {
+      const f = next.fixtures.find((x) => x.id === c.fixture);
+      if (f) f.tripped = true;
+    }
     ctx.sweep();
   }
   return { state: next, events };

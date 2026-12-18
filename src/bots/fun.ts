@@ -6,7 +6,7 @@
 // again with one way in left open, or with a skill the last win used
 // forbidden. Every win is replayed on the real museum and read from there.
 
-import { allThieves, encodeReplay, exits, handMadeIds, newState, same, step } from '../sim/index.ts';
+import { allThieves, challengeFor, check, encodeReplay, exits, handMadeIds, newState, same, step } from '../sim/index.ts';
 import type { Action, Museum, Point, ThiefKind } from '../sim/index.ts';
 import { fuzz } from './random.ts';
 import { searchHeist } from './search.ts';
@@ -117,6 +117,49 @@ export interface MuseumFun {
   noGuards: number | null;
   searches: number;
   luck: { heists: number; won: number };
+  /** The wins replayed with clumsy hands (3.11): how many still win, and how many of those stay ghosts. Absent when not measured. */
+  clumsy?: Clumsy;
+}
+
+export interface Clumsy {
+  /** Wins replayed. */
+  wins: number;
+  /** Wins with at least one wired mini-game. */
+  wired: number;
+  /** Still won with every wired mini-game fumbled one past what it forgives. */
+  kept: number;
+  /** Of those, wins with no alarm. */
+  ghosts: number;
+}
+
+/**
+ * Replay a win with every wired mini-game fumbled one past what it forgives
+ * (3.11), so each trips the alarm. The plan is played as written: it stops
+ * when an action is no longer legal, as a person's plan would fail.
+ */
+export function clumsyHeist(museum: Museum, crew: ThiefKind[], actions: Action[]): { won: boolean; ghost: boolean; wired: boolean } {
+  let state = newState(museum, crew, museum.map.id);
+  let wired = false;
+  for (const a of actions) {
+    if (state.status !== 'playing') break;
+    const c = challengeFor(state, a);
+    const action = c?.wired ? { ...a, fumbles: c.forgiven + 1 } : a;
+    wired ||= !!c?.wired;
+    if (check(state, action) !== null) break;
+    state = step(state, action).state;
+  }
+  return { won: state.status === 'won', ghost: state.alarm === null, wired };
+}
+
+function measureClumsy(museum: Museum, wins: Win[]): Clumsy {
+  const out: Clumsy = { wins: wins.length, wired: 0, kept: 0, ghosts: 0 };
+  for (const w of wins) {
+    const r = clumsyHeist(museum, w.crew, w.actions);
+    if (r.wired) out.wired += 1;
+    if (r.won) out.kept += 1;
+    if (r.won && r.ghost) out.ghosts += 1;
+  }
+  return out;
 }
 
 export interface FunOptions {
@@ -212,10 +255,12 @@ export function measureMuseum(museum: Museum, crews: ThiefKind[][], options: Fun
     return n.length ? Math.min(...n) : null;
   };
   const crewRows = crews.map((crew) => ({ crew, fastest: fastest.get(crew) ?? null, noGuards: noGuards.get(crew) ?? null }));
+  const wins = [...routes.values()].sort((a, b) => a.reading.turns - b.reading.turns || a.reading.route.localeCompare(b.reading.route));
   return {
     museum: id,
     crews: crewRows,
-    wins: [...routes.values()].sort((a, b) => a.reading.turns - b.reading.turns || a.reading.route.localeCompare(b.reading.route)),
+    wins,
+    clumsy: measureClumsy(museum, wins),
     fastest: minOf(crewRows.map((c) => c.fastest)),
     noGuards: minOf(crewRows.map((c) => c.noGuards)),
     searches,
@@ -338,6 +383,22 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
       '5 to 10 turns left on the night clock',
       left !== null && left >= 5 && left <= 10,
     ),
+  );
+
+  // 3.11: wired mini-games are where clumsy hands cost something. The bots play
+  // clean hands, so this replays their wins with every wired mini-game
+  // fumbled into a trip; real fumbles come from recorded playtests.
+  const k = m.clumsy ?? { wins: 0, wired: 0, kept: 0, ghosts: 0 };
+  rows.push(
+    row(
+      'Clumsy hands',
+      !m.clumsy ? 'not measured' : k.wins
+        ? `${k.kept} of ${k.wins} wins kept (${pct(k.kept, k.wins)}), ${k.ghosts} of them ghosts (${pct(k.ghosts, k.kept)}); ${k.wired} touch a wired mini-game`
+        : 'no wins to read',
+      'at least two thirds of wins kept; 30% to 70% of those are ghosts (above about 90%: wiring too light)',
+      !m.clumsy ? null : k.wins ? k.kept * 3 >= k.wins * 2 && k.ghosts * 10 >= k.kept * 3 && k.ghosts * 10 <= k.kept * 7 : false,
+    ),
+    row('Clumsy hands: playtests', 'no recorded playtest replays yet', 'wired trips read from playtest replays (their f fields)', null),
   );
 
   rows.push(row('Luck', `${m.luck.won} of ${m.luck.heists} random heists won (${pct(m.luck.won, m.luck.heists)})`, 'under 2%', m.luck.won / Math.max(1, m.luck.heists) < 0.02));

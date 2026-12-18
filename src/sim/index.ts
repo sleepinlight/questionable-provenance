@@ -3,7 +3,7 @@
 // Everything outside src/sim imports from this file.
 
 export type * from './types.ts';
-export { step, check, legalActions, forecast, type WatcherForecast } from './step.ts';
+export { step, check, challengeFor, legalActions, forecast, type WatcherForecast } from './step.ts';
 export { crewSize, newState, parseMuseum, type Museum, type MuseumDraft } from './museum.ts';
 export { handMadeIds, handMadeMuseum } from './museums/index.ts';
 export { playerView, nextTurn, type PlayerView, type GuardSighting, type NpcSighting, type NextTurn } from './view.ts';
@@ -15,7 +15,7 @@ export { renderText, type TextOptions } from './text.ts';
 export { encodeReplay, decodeReplay, REPLAY_VERSION, type Replay } from './replay.ts';
 export { hashValue } from './rng.ts';
 export { allThieves, allMechanics, thiefDef, actionDef, register } from './registry.ts';
-export type { Mechanic, ThiefDef, ActionDef, FixtureDef, Ctx, Mover, Watch, Noise } from './registry.ts';
+export type { Mechanic, ThiefDef, ActionDef, Challenge, FixtureDef, Ctx, Mover, Watch, Noise } from './registry.ts';
 export { allWatches, canEnter, concealedFrom, evidenceAt, inVan, passable, sees, pathTo, moveRange, terrainAt, inBounds } from './world.ts';
 export { nightClock, policeCountdown, exits } from './alarm.ts';
 export { travel, travelRoute, type TravelOrder, type TravelResult, type TravelStop } from './travel.ts';

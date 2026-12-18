@@ -7,7 +7,8 @@
 // a generated museum's seed), the crew as thief letters, and the actions split
 // on _. An action is fields split on . : first the thief letter and the action
 // kind run together ("end" has no thief), then any of a<x>-<y> (at),
-// p<dirs> (path) and i<id> (id).
+// p<dirs> (path), i<id> (id) and f<n> (fumbles before winning the
+// action's mini-game, 3.11). Replays without f decode as before.
 
 import { thiefByLetter, thiefDef } from './registry.ts';
 import type { Action, Dir, ThiefKind } from './types.ts';
@@ -52,6 +53,7 @@ function encodeAction(a: Action): string {
     if (!SAFE.test(a.id)) throw new Error(`action id ${a.id} must use only letters, digits and -`);
     fields.push(`i${a.id}`);
   }
+  if (a.fumbles !== undefined) fields.push(`f${a.fumbles}`);
   return fields.join('.');
 }
 
@@ -72,6 +74,9 @@ function decodeAction(text: string): Action {
       action.path = [...value] as Dir[];
     } else if (f[0] === 'i') {
       action.id = value;
+    } else if (f[0] === 'f') {
+      if (!/^\d+$/.test(value)) throw new Error(`bad fumbles in ${text}`);
+      action.fumbles = Number(value);
     } else throw new Error(`bad field ${f} in ${text}`);
   }
   return action;

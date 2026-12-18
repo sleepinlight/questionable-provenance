@@ -5,6 +5,7 @@ import { register } from '../registry.ts';
 import { ACTION_AP, MOVE, PICK_AP } from '../tuning.ts';
 import { fixtureOf } from '../world.ts';
 import { closedCaseNextTo, closedCaseOptions } from './display-case.ts';
+import { challengeOn } from './wiring.ts';
 import { lockedDoorNextTo, lockedDoorOptions } from './door.ts';
 
 register({
@@ -25,6 +26,7 @@ register({
         ctx.emit({ type: 'doorPicked', thief: thief.kind, at: { ...action.at! } });
       },
       options: (state, thief) => lockedDoorOptions({ kind: 'pick' }, state, thief),
+      challenge: (state, action) => challengeOn(state, 'pins', fixtureOf(state, action.at!, 'door')!),
     },
     {
       kind: 'crack',
@@ -40,6 +42,7 @@ register({
         ctx.emit({ type: 'caseOpened', thief: thief.kind, at: { ...action.at! } });
       },
       options: (state, thief) => closedCaseOptions('crack', state, thief),
+      challenge: (state, action) => challengeOn(state, 'dial', fixtureOf(state, action.at!, 'case')!),
     },
   ],
 });

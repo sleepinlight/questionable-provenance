@@ -8,7 +8,8 @@ import { moveOptions } from '../preview.ts';
 import { register, thiefDef } from '../registry.ts';
 import { ACTION_AP, HAND_AP, NOISE } from '../tuning.ts';
 import type { Point, ThiefKind } from '../types.ts';
-import { canEnter, inVan, moveRange, targetNextTo, tileTaken } from '../world.ts';
+import { canEnter, fixtureOf, inVan, moveRange, targetNextTo, tileTaken } from '../world.ts';
+import { challengeOn } from './wiring.ts';
 
 declare module '../types.ts' {
   interface EventKinds {
@@ -82,6 +83,11 @@ register({
         ctx.emit({ type: 'targetTaken', thief: thief.kind, at: { ...at } });
       },
       options: (_state, thief) => [{ kind: 'take', thief: thief.kind }],
+      // Lifting the piece from its case; wired when the case is (3.11).
+      challenge(state) {
+        const c = fixtureOf(state, state.target.at!, 'case');
+        return c ? challengeOn(state, 'lift', c) : null;
+      },
     },
     {
       // Hand the target to the thief at `at`, next to the holder (3.8). Not a

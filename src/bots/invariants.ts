@@ -3,7 +3,7 @@
 // INVARIANTS is the text the fuzz prints, and checkStep returns the id and a
 // short detail for every rule a step breaks.
 
-import { actionDef, allWatches, chebyshev, check, evidenceAt, hashValue, inVan, passable, same, sees, terrainAt, tuning } from '../sim/index.ts';
+import { actionDef, allWatches, challengeFor, chebyshev, check, evidenceAt, hashValue, inVan, passable, same, sees, terrainAt, tuning } from '../sim/index.ts';
 import type { Action, Point, SimEvent, State } from '../sim/index.ts';
 
 export const INVARIANTS: Record<string, string> = {
@@ -21,6 +21,7 @@ export const INVARIANTS: Record<string, string> = {
   arrest: 'A thief leaves the crew only with an arrested event: never before the alarm, never from a van tile, and by a hunting guard next to them or the police.',
   permanent: 'Subdued guards stay down, forced doors stay forced, doors standing open stay open until a thief closes them, opened or smashed cases stay open, unlocked doors stay unlocked, a guard that gave the benefit of the doubt never gives it again, arrested thieves stay arrested.',
   skills: 'A thief carrying the target uses no skill.',
+  fumbles: 'Fumbles never change the AP an action costs; only an action fumbled past what a wired fixture forgives trips it, and then the alarm is on.',
   ends: 'Every heist ends: won, or lost by the time the night clock and the police countdown have both run out.',
   determinism: 'Replaying the heist from its replay string gives the same final state hash.',
 };
@@ -107,6 +108,17 @@ export function checkStep(
 ): Violation[] {
   const out = checkState(after, fullAP);
   if (JSON.stringify(before) !== beforeText) out.push({ rule: 'pure', detail: `step changed its input on ${action.kind}` });
+
+  // Mini-games (3.11).
+  const c = challengeFor(before, action);
+  const tripped = events.some((e) => e.type === 'alarm' && e.cause === 'wired fixture');
+  const def = actionDef(action.kind);
+  const actor = action.thief && before.crew.find((t) => t.kind === action.thief);
+  const actorAfter = action.thief && after.crew.find((t) => t.kind === action.thief);
+  if (action.fumbles && def && actor && actorAfter && actorAfter.ap !== actor.ap - def.cost) out.push({ rule: 'fumbles', detail: `${action.kind} with ${action.fumbles} fumbles spent ${actor.ap - actorAfter.ap} AP, not ${def.cost}` });
+  const trips = !!c?.wired && (action.fumbles ?? 0) > c.forgiven;
+  if (trips && !after.alarm) out.push({ rule: 'fumbles', detail: `${action.kind} fumbled ${action.fumbles} times on wired ${c!.fixture} and the alarm is off` });
+  if (tripped && !trips) out.push({ rule: 'fumbles', detail: `${action.kind} tripped a wired fixture with ${action.fumbles ?? 0} fumbles` });
 
   // The clocks.
   if (before.alarm && !after.alarm) out.push({ rule: 'alarm', detail: 'the alarm stopped' });

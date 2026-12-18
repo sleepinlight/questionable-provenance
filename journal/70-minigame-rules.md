@@ -1,0 +1,7 @@
+# 70: Mini-game rules: fumbles, challenges and wired fixtures
+
+- Built: `Action.fumbles` (missed attempts before the win, never time) and an optional `challenge` hook on `ActionDef`. A new `wiring.ts` mechanic owns the wired rule (`alarmWired`: terminals always, the target's case while `TARGET_WIRED`, locks never), builds every challenge with `challengeOn`, and adds the `wired fixture` alarm cause with an `alarmTrigger`. `step()` marks a wired fixture `tripped` when an action carries more fumbles than `FUMBLES_FORGIVEN` (2). Pick (`pins`), crack (`dial`), take (`lift`) and swap (`fake`) have challenges; `actionChoices` returns them per instance with the card line. Replays write fumbles as `f<n>` and stay `qp1`.
+- Bots: the random bot fumbles half of challenged actions, up to one past what is forgiven; a new `fumbles` invariant checks AP and trips. The fun report gains "Clumsy hands" (the bot's wins replayed with every wired mini-game tripped) and a playtest row that stays not measurable until playtest replays are checked in.
+- Proved: unit tests in `wiring.test.ts`; every existing test passes unchanged; 5,000-heist fuzz and the fun report (see the PR).
+- Surprised: the target always sits in its case, so the "frame" is the case fixture; take and swap play on it. Difficulty does not exist in the sim yet, so wiring reads `TARGET_WIRED` and level reads `MINIGAME_LEVEL` until #75.
+- Not finished: the Hacker's terminal hook (#73), the screens (#71 onward), presets (#75).

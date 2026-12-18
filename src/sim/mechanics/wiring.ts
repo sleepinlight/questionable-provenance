@@ -1,0 +1,57 @@
+// Mini-games and wired fixtures (SPEC.md 3.11). Quiet skills open a short,
+// skill-only mini-game; the heist screen plays it and sends the action with
+// the number of fumbles before the win, so the rules never measure time.
+//
+// Some fixtures are wired to the alarm: Hacker terminals always, the
+// target's display case on normal and hard. Wiring is worked out from the
+// fixture, never stored. A wired fixture forgives FUMBLES_FORGIVEN fumbles in
+// one attempt; one more trips it (step.ts marks it tripped), and this
+// mechanic's alarmTrigger starts the alarm through the usual flow.
+//
+// Mechanic hooks build their challenge with challengeOn, so the level, the
+// puzzle seed, the wiring and the card's wording are written once, here.
+
+import { same } from '../grid.ts';
+import { register, type Challenge } from '../registry.ts';
+import { hashValue } from '../rng.ts';
+import { FUMBLES_FORGIVEN, MINIGAME_LEVEL, TARGET_WIRED } from '../tuning.ts';
+import type { Fixture, State } from '../types.ts';
+
+declare module '../types.ts' {
+  interface AlarmCauses {
+    'wired fixture': true;
+  }
+}
+
+/** True if this fixture is wired to the alarm (3.11): terminals always, the target's case on normal and hard, mechanical locks never. */
+export function alarmWired(state: State, f: Fixture): boolean {
+  if (f.kind === 'terminal') return true;
+  if (f.kind === 'case') return TARGET_WIRED && same(f.pos, state.map.targetAt);
+  return false;
+}
+
+const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth'];
+
+/** The challenge of mini-game `game` played on fixture f, for a mechanic's challenge hook. */
+export function challengeOn(state: State, game: string, f: Fixture): Challenge {
+  const wired = alarmWired(state, f);
+  return {
+    game,
+    level: MINIGAME_LEVEL,
+    fixture: f.id,
+    seed: hashValue([state.seed, f.id]),
+    wired,
+    forgiven: FUMBLES_FORGIVEN,
+    note: wired
+      ? `Wired: ${ORDINAL[FUMBLES_FORGIVEN] ?? `number ${FUMBLES_FORGIVEN + 1}`} fumble trips the alarm.`
+      : 'Mini-game: a fumble costs only time.',
+  };
+}
+
+register({
+  id: 'wiring',
+  alarmTrigger(state) {
+    const f = state.fixtures.find((x) => x.tripped);
+    return f ? { cause: 'wired fixture', by: null, at: { ...f.pos } } : null;
+  },
+});

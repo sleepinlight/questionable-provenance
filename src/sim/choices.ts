@@ -8,8 +8,8 @@
 // fixture the crew does not know about is left out, so the interface never
 // reveals what has not been seen.
 
-import { allActions, type ActionDef } from './registry.ts';
-import { check } from './step.ts';
+import { allActions, type ActionDef, type Challenge } from './registry.ts';
+import { challengeFor, check } from './step.ts';
 import type { Action, State, ThiefKind } from './types.ts';
 import { playerView } from './view.ts';
 import { same } from './grid.ts';
@@ -29,6 +29,8 @@ export interface ActionChoice {
   skill: boolean;
   /** Legal instances the crew can know about now. Empty with no state. */
   actions: Action[];
+  /** The mini-game each instance opens (3.11), in the same order as actions, or null for none. Its note is the card's wiring line. */
+  challenges: (Challenge | null)[];
   /** Why there is none now, or null when there is one or there is no heist. */
   why: string | null;
 }
@@ -63,6 +65,7 @@ export function actionChoices(state: State | null, kind: ThiefKind): ActionChoic
         own: def.thieves !== undefined,
         skill: def.skill,
         actions,
+        challenges: state ? actions.map((a) => challengeFor(state, a)) : [],
         why: state && thief && actions.length === 0 ? why(state, thief.ap, kind, def) : null,
       };
     });

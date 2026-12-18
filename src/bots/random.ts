@@ -1,7 +1,7 @@
 // The random bot and the fuzz (SPEC.md section 10): random legal play with
 // every invariant in invariants.ts checked after every step.
 
-import { DIRS, add, decodeReplay, encodeReplay, inBounds, legalActions, newState, nightClock, passable, policeCountdown, same, step, walk } from '../sim/index.ts';
+import { DIRS, add, challengeFor, decodeReplay, encodeReplay, inBounds, legalActions, newState, nightClock, passable, policeCountdown, same, step, walk } from '../sim/index.ts';
 import type { Action, Museum, Point, State, ThiefKind } from '../sim/index.ts';
 import { checkOffered, checkStep, stateHash, type Violation } from './invariants.ts';
 import { replayState } from './replay.ts';
@@ -106,6 +106,19 @@ export interface FuzzReport {
 }
 
 /** One random heist with every invariant checked after every step. */
+/** Chance the random bot fumbles an action's mini-game (3.11) at least once. */
+const FUMBLE_CHANCE = 0.5;
+
+/**
+ * Random hands for a mini-game (3.11): half the time no fumble, otherwise
+ * 1 to one past what the fixture forgives, so wired trips come up too.
+ */
+export function fumble(state: State, action: Action, random: () => number): Action {
+  const c = challengeFor(state, action);
+  if (!c || random() >= FUMBLE_CHANCE) return action;
+  return { ...action, fumbles: 1 + Math.floor(random() * (c.forgiven + 1)) };
+}
+
 export function fuzzHeist(museum: Museum, crew: ThiefKind[], seed: number, maxTurns: number) {
   const random = makeRandom(seed);
   const id = museum.map.id;
@@ -114,7 +127,7 @@ export function fuzzHeist(museum: Museum, crew: ThiefKind[], seed: number, maxTu
   const actions: Action[] = [];
   const replay = () => encodeReplay({ seed: id, crew, actions });
   while (state.status === 'playing' && state.turn <= maxTurns) {
-    const action = pickRandom(state, legalActions(state), random);
+    const action = fumble(state, pickRandom(state, legalActions(state), random), random);
     actions.push(action);
     const offered = checkOffered(state, action);
     if (offered.length > 0) return { state, actions, violations: offered, replay: replay() };
