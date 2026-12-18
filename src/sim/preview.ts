@@ -77,8 +77,8 @@ export function moveOptions(state: State, kind: ThiefKind): MoveOption[] {
  */
 export function reachOptions(state: State, kind: ThiefKind): ReachOption[] {
   const thief = crewMember(state, kind);
-  const cost = actionDef('move')?.cost ?? 1;
-  if (!thief || cost <= 0) return [];
+  if (!thief) return [];
+  const cost = actionDef('move')!.cost;
   const watched = watchedNow(state);
   const best = new Map<number, ReachOption>();
   let starts: ReachOption[] = [{ to: thief.pos, moves: 0, exposed: 0 }];
