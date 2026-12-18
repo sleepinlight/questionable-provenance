@@ -182,7 +182,7 @@ describe('the security room monitors (3.10)', () => {
 
 describe('the museum format', () => {
   it('wires a terminal only to cameras and electronic doors, and sets camera facings', () => {
-    expect(() => ROOM(['wire 1,2 9,6'])).toThrow(/no camera or electronic door at 9,6/);
+    expect(() => ROOM(['wire 1,2 9,6'])).toThrow(/no device at 9,6/);
     expect(() => ROOM(['wire 2,2 4,2'])).toThrow(/no terminal at 2,2/);
     expect(() => ROOM(['camera 4,3 S'])).toThrow(/no camera at 4,3/);
     expect(() => ROOM(['camera 4,2 S X'])).toThrow(/one or two facings/);

@@ -108,7 +108,7 @@ register({
       if (to.length === 0) throw new Error(`wire ${from}: name at least one device`);
       for (const text of to) {
         const p = parsePoint(text);
-        if (!draft.fixtures.some((f) => same(f.pos, p) && isDevice(f))) throw new Error(`wire ${from}: no camera or electronic door at ${text}`);
+        if (!draft.fixtures.some((f) => same(f.pos, p) && isDevice(f))) throw new Error(`wire ${from}: no device at ${text}`);
         terminal.wired.push(p);
       }
     },
