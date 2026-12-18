@@ -124,6 +124,13 @@
   border: 2px dashed rgba(var(--ink-rgb), 0.95);
 }
 
+/* The closed eye both views draw on a tile only cover hides (3.3). */
+.swatch.cover {
+  background: rgba(var(--ink-rgb), 0.9);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M2.5 5.5 Q8 11 13.5 5.5 M8 8.3 V11.5 M5 7.6 L3.8 10.2 M11 7.6 L12.2 10.2'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M2.5 5.5 Q8 11 13.5 5.5 M8 8.3 V11.5 M5 7.6 L3.8 10.2 M11 7.6 L12.2 10.2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
 .heist-buttons {
   display: flex;
   flex-direction: column;

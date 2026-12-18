@@ -109,7 +109,7 @@ export interface Win {
 
 export interface MuseumFun {
   museum: string;
-  /** Per crew: fastest win found and fastest win with the guards removed, in turns. */
+  /** Per crew: fastest win found and fastest win with the guards and night staff removed, in turns. */
   crews: { crew: ThiefKind[]; fastest: number | null; noGuards: number | null }[];
   /** The fastest win found for each distinct route. */
   wins: Win[];
@@ -212,7 +212,8 @@ export async function measureMuseum(museum: Museum, crews: ThiefKind[][], option
   // Crew order decides who starts on which van tile, and seating is the
   // player's choice. Try the listed seating first and the others only when it
   // finds no win, so a crew wins if any seating does (Chaya, #99).
-  const noGuardsBoard = { ...museum, guards: [] };
+  // Waiting for night staff to pass is waiting too (#51), so staff go as well.
+  const noGuardsBoard = { ...museum, guards: [], npcs: [] };
   // With workers, every seating is sent at once, but each crew's first
   // seating plays before any crew's second, and a crew's later seatings are
   // dropped once one wins, so few searches play that one at a time would not.
@@ -388,7 +389,7 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
   rows.push(
     row(
       'Waiting',
-      waiting === null ? 'no win to compare' : `${waiting} turn${waiting === 1 ? '' : 's'} (fastest ${m.fastest}, ${m.noGuards} with no guards)`,
+      waiting === null ? 'no win to compare' : `${waiting} turn${waiting === 1 ? '' : 's'} (fastest ${m.fastest}, ${m.noGuards} with no guards or staff)`,
       '2 to 6 turns',
       waiting !== null && waiting >= 2 && waiting <= 6,
     ),

@@ -190,6 +190,22 @@ describe('room features', () => {
       expect(crewSeesGuard(5)).toEqual(['g1']);
     });
 
+    it('lists each tile only cover hides from a guard the crew can see, with the bench, the guard and the note (#130)', () => {
+      // The safecracker at 4,9 sees the guard at 4,7, which looks east over the bench at 7,7.
+      const seenBy = (header: string[], ch = 'B') => playerView(put(room(ch, header), 'safecracker', 4, 9)).covered;
+      const bench = room('B', []).fixtures.find((f) => f.kind === 'low')!.id;
+      expect(seenBy(['guard g1 E 4,7'])).toEqual([{ at: { x: 8, y: 7 }, by: 'g1', fixture: bench, note: 'hidden behind the bench: too far to see over' }]);
+      expect(seenBy(['guard g1 E 4,7'], 'Q').map((c) => c.note)).toEqual(['hidden behind the display island: too far to see over']);
+      // Within 3 tiles the guard sees over it: nothing is covered.
+      expect(seenBy(['guard g1 E 5,7'])).toEqual([]);
+      // A second guard close by on the far side sees the tile, so it is not safe and not listed.
+      expect(seenBy(['guard g1 E 4,7', 'guard g2 W 10,7'])).toEqual([]);
+      // A bench the crew does not know of yet says nothing.
+      expect(seenBy(['guard g1 E 4,7', 'offplan 7,7'])).toEqual([]);
+      // A guard the crew cannot see says nothing: the crew waits in the van.
+      expect(playerView(room('B', ['guard g1 E 4,7'])).covered).toEqual([]);
+    });
+
     it('agrees with the tint and the next-turn forecast the crew sees', () => {
       // The crew sees the guard from beside it; the guard's tint skips the covered tile.
       const s = put(room('B', ['guard g1 E 4,7']), 'safecracker', 4, 9);

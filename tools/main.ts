@@ -272,7 +272,7 @@ async function funReport(museums: Museum[], options: FunOptions, run: BotRunner,
     out('| --- | --- | --- | --- |');
     for (const r of rows) out(`| ${r.metric} | ${r.value} | ${r.range} | ${r.verdict === 'out of range' ? '**out of range**' : r.verdict} |`);
     out('');
-    out('| Crew | Fastest win | With no guards |');
+    out('| Crew | Fastest win | With no guards or staff |');
     out('| --- | --- | --- |');
     for (const c of m.crews) out(`| ${letters(c.crew)} | ${c.fastest ?? 'none found'} | ${c.noGuards ?? 'none found'} |`);
     out('');

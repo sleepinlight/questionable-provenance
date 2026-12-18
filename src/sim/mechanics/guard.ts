@@ -8,11 +8,11 @@
 // held facing <facing>; more are walked in a loop.
 
 import { dist2, manhattan, parsePoint, same, turn } from '../grid.ts';
-import { register, type Ctx } from '../registry.ts';
+import { allMechanics, register, type Ctx } from '../registry.ts';
 import { sweepGoals } from '../alarm.ts';
 import { GUARD_HUNT_MOVE, GUARD_INVESTIGATE_MOVE, GUARD_PATROL_MOVE, GUARD_SIGHT } from '../tuning.ts';
 import type { Dir, Guard, Point, State } from '../types.ts';
-import { allWatches, inVan, passable, pathTo, pathWhere, routeSteps, sees, visibleCone } from '../world.ts';
+import { allWatches, coneWatch, inVan, passable, pathTo, pathWhere, routeSteps, sees } from '../world.ts';
 
 const FACINGS = new Set<string>(['N', 'E', 'S', 'W']);
 
@@ -50,7 +50,7 @@ register({
   watches(state) {
     return state.guards
       .filter((g) => !g.subdued)
-      .map((g) => ({ by: g.id, tiles: visibleCone(state, g.pos, g.facing, GUARD_SIGHT) }));
+      .map((g) => coneWatch(state, g.id, g.pos, g.facing, GUARD_SIGHT));
   },
 
   // An unconscious guard is evidence (3.5). A body in the van is never seen, since nobody sees into the van.
@@ -73,6 +73,7 @@ register({
     for (const g of ctx.state.guards) {
       if (ctx.over()) return;
       if (g.subdued) continue;
+      if (heldInPlace(ctx, g)) continue;
       if (g.mode === 'patrol') patrol(ctx, g);
       else if (g.mode === 'investigate') investigate(ctx, g);
       else if (g.mode === 'hunt') hunt(ctx, g);
@@ -80,6 +81,22 @@ register({
     }
   },
 });
+
+/** True if a mechanic holds this guard in place this phase (registry holds hook): it faces the held way and does nothing else. */
+function heldInPlace(ctx: Ctx, g: Guard): boolean {
+  let facing: Dir | null = null;
+  for (const m of allMechanics()) {
+    facing = m.holds?.(ctx.state, g) ?? null;
+    if (facing) break;
+  }
+  if (!facing) return false;
+  if (g.facing !== facing) {
+    g.facing = facing;
+    ctx.emit({ type: 'guardTurned', guard: g.id, facing });
+    ctx.sweep();
+  }
+  return true;
+}
 
 function patrol(ctx: Ctx, g: Guard): void {
   const { state } = ctx;
