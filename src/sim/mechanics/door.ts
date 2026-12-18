@@ -97,6 +97,9 @@ register({
       // the doorway; sight.ts looks from there until the turn ends. It never
       // exposes the thief.
       kind: 'peek',
+      label: 'Peek',
+      note: 'Look through a closed door without opening it. Never exposes you.',
+      needs: 'stand next to a closed door.',
       cost: PEEK_AP,
       skill: false,
       check(state, action, thief) {
