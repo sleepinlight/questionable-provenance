@@ -7,8 +7,13 @@
   letter-spacing: 0.04em;
   --panel: rgba(10, 20, 42, 0.86);
   --line: rgba(var(--ink-rgb), 0.22);
-  /* Height of the crew bar and info card along the bottom. */
-  --dock: 226px;
+  /* Height of the crew bar and info card along the bottom (PANELS.bottom in src/look). */
+  --dock: 128px;
+}
+
+/* Card hidden (C): the crew bar is one row and the board shows above it. */
+.heist[data-card='closed'] {
+  --dock: 44px;
 }
 
 .heist-board {
@@ -182,6 +187,61 @@ kbd {
 
 .heist-dock .info-card {
   flex: 1;
+}
+
+.heist[data-card='closed'] .crew-bar {
+  flex-direction: row;
+}
+
+.heist[data-card='closed'] .info-card {
+  display: none;
+}
+
+/* Hides or shows the card: a slim paper tab beside it, or after the crew bar when hidden. */
+.heist-card-toggle {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  flex: none;
+  width: 26px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: var(--paper-dim);
+  color: var(--paper-ink);
+  border: 1px solid rgba(var(--paper-ink-rgb), 0.4);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.heist-card-toggle:hover {
+  border-color: var(--paper-ink);
+}
+
+.heist-card-toggle:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.heist-card-toggle span {
+  writing-mode: vertical-rl;
+}
+
+.heist-card-toggle kbd {
+  opacity: 0.5;
+}
+
+.heist[data-card='closed'] .heist-card-toggle {
+  width: auto;
+  flex-direction: row;
+  padding: 0 12px;
+}
+
+.heist[data-card='closed'] .heist-card-toggle span {
+  writing-mode: horizontal-tb;
 }
 
 .heist-message {

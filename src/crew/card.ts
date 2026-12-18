@@ -106,7 +106,7 @@ export function infoCard(kind: ThiefKind, state: State | null, act: string | nul
     `<div class="card-who">` +
     `<div class="card-bust">${portrait(kind, 'bust')}</div>` +
     `<div class="card-id">` +
-    `<div class="card-name">${who.name}</div>` +
+    `<div class="card-name">${who.name}<span class="card-watch" title="${who.watch}" aria-label="${who.watch}">${WARN}</span></div>` +
     `<div class="card-role"><span class="card-chip" style="background:${thiefColour(kind)}"></span>${who.role}</div>` +
     `<div class="card-tag">${who.tagline}</div>` +
     `<dl class="card-stats">` +
@@ -119,8 +119,7 @@ export function infoCard(kind: ThiefKind, state: State | null, act: string | nul
     `<div class="card-detail"><div class="card-head"><b>${shown.label}</b>` +
     `<span class="card-c${shown.noise ? ' loud' : ''}">${costText(shown)}${shown.noise ? `, loud (noise ${shown.noise})` : ''}</span>` +
     (shown.why ? `<span class="card-why">Not now: ${shown.why}</span>` : '') +
-    `</div><span>${shown.note}</span></div>` +
-    `<div class="card-watch">${WARN}<span>${who.watch}</span></div>` +
+    `</div><span class="card-note" title="${shown.note}">${shown.note}</span></div>` +
     `</div>`
   );
 }

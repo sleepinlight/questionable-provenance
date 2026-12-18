@@ -115,7 +115,7 @@ function load(params: URLSearchParams): { history: Entry[]; note: string } | { e
 
 class Heist {
   private readonly view: BoardView;
-  private readonly el: Record<'top' | 'crew' | 'info' | 'click' | 'log' | 'banner' | 'forecast' | 'undo' | 'end' | 'message', HTMLElement>;
+  private readonly el: Record<'top' | 'crew' | 'info' | 'click' | 'log' | 'banner' | 'forecast' | 'undo' | 'end' | 'message' | 'cardToggle', HTMLElement>;
   private selected: ThiefKind | null;
   private hover: Point | null = null;
   private forecast = false;
@@ -142,7 +142,9 @@ class Heist {
     const crew = el('div', 'crew-bar');
     const info = el('section', 'info-card');
     info.setAttribute('aria-label', 'Selected thief');
-    dock.append(crew, info);
+    const cardToggle = el('button', 'heist-card-toggle');
+    cardToggle.type = 'button';
+    dock.append(crew, info, cardToggle);
     const click = el('div', 'heist-click');
     const log = el('ol', 'heist-log');
     const message = el('div', 'heist-message');
@@ -163,7 +165,7 @@ class Heist {
     side.querySelector('.heist-buttons')!.append(forecast, undo, end);
     screen.append(board, top, side, dock, message);
     root.append(screen);
-    this.el = { top, crew, info, click, log, banner, forecast, undo, end, message };
+    this.el = { top, crew, info, click, log, banner, forecast, undo, end, message, cardToggle };
     screen.dataset.busy = 'false';
     message.hidden = true;
 
@@ -175,6 +177,7 @@ class Heist {
     forecast.addEventListener('click', () => this.toggleForecast());
     undo.addEventListener('click', () => this.undo());
     end.addEventListener('click', () => void this.act({ kind: 'end' }));
+    cardToggle.addEventListener('click', () => this.toggleCard());
     crew.addEventListener('click', (e) => {
       const kind = (e.target as Element).closest<HTMLElement>('[data-thief]')?.dataset.thief;
       if (kind && !this.busy) this.select(kind);
@@ -296,6 +299,7 @@ class Heist {
       if (t) this.select(t.kind);
     } else if (k === 'n' || k === 'N') this.toggleForecast();
     else if (k === 'z' || k === 'Z') this.undo();
+    else if (k === 'c' || k === 'C') this.toggleCard();
     else if (k === 'Enter' || k === 'e' || k === 'E') void this.act({ kind: 'end' });
     else if (k === 'Escape') {
       this.selected = null;
@@ -308,6 +312,12 @@ class Heist {
     this.selected = kind;
     const t = this.state.crew.find((x) => x.kind === kind);
     if (t) this.view.focus(t.pos);
+    this.refresh();
+  }
+
+  /** Hide or show the info card. The choice is kept for the next heist. */
+  private toggleCard(): void {
+    localStorage.setItem(CARD_KEY, cardOpen() ? 'closed' : 'open');
     this.refresh();
   }
 
@@ -499,6 +509,10 @@ class Heist {
     this.view.setOverlay(this.overlay());
     const screen = this.el.top.closest<HTMLElement>('.heist')!;
     screen.dataset.status = state.status;
+    const open = cardOpen();
+    screen.dataset.card = open ? 'open' : 'closed';
+    this.el.cardToggle.setAttribute('aria-label', `${open ? 'Hide' : 'Show'} the card (C)`);
+    this.el.cardToggle.replaceChildren(el('span', '', open ? 'Hide' : 'Show card'), el('kbd', '', 'C'));
     screen.dataset.turn = String(state.turn);
 
     const view = playerView(state);
@@ -642,6 +656,13 @@ function describe(e: SimEvent): string | null {
       return `${name(fields.thief)}: ${what}${fields.guard ? ` ${fields.guard}` : ''}.`;
     }
   }
+}
+
+/** Where the heist screen keeps whether the info card is hidden, across heists. */
+const CARD_KEY = 'qp.card';
+
+function cardOpen(): boolean {
+  return localStorage.getItem(CARD_KEY) !== 'closed';
 }
 
 const TRAVEL_STOP: Record<ReturnType<typeof travel>['stop'], string> = {
