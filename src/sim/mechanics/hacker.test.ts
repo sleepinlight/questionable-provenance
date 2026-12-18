@@ -1,0 +1,237 @@
+// The Hacker, cameras, terminals and electronic doors (#7, SPEC.md 3.3,
+// 3.10, sections 4 and 5), and the test museum where looping the camera is
+// the only clean way into the gallery.
+
+import { describe, expect, it } from 'vitest';
+import { actionChoices } from '../choices.ts';
+import { newState, parseMuseum } from '../museum.ts';
+import { decodeReplay } from '../replay.ts';
+import { check, legalActions, step } from '../step.ts';
+import { end, move, put, run, setup } from '../test-helpers.ts';
+import HACKER from '../test-museums/hacker.txt?raw';
+import type { Action, Point, State } from '../types.ts';
+import { playerView } from '../view.ts';
+import { allWatches, canEnter, passable } from '../world.ts';
+
+const watched = (s: State, p: Point) => allWatches(s).some((w) => w.tiles.some((t) => t.x === p.x && t.y === p.y));
+const camera = (s: State) => s.fixtures.find((f) => f.kind === 'camera')!;
+const edoor = (s: State) => s.fixtures.find((f) => f.kind === 'edoor')!;
+const loop: Action = { kind: 'loop', thief: 'hacker', at: { x: 4, y: 2 } };
+
+/** A room with a camera at 4,2 sweeping S and E, and a terminal at 1,2 wired to it. */
+const ROOM = (header: string[] = ['camera 4,2 S E', 'wire 1,2 4,2']) =>
+  setup(header, ['=VVV=======', '###########', '#Y..C.....#', '#.........#', '#.........#', '#.........#', '#........T#', '###########'], [
+    'hacker',
+    'safecracker',
+    'muscle',
+  ]);
+
+describe('cameras (3.3)', () => {
+  it('see a cone 6 tiles long and sweep between their two facings every security phase', () => {
+    let s = ROOM();
+    expect(watched(s, { x: 4, y: 6 })).toBe(true);
+    expect(watched(s, { x: 9, y: 2 })).toBe(false);
+    const r = step(s, end);
+    s = r.state;
+    expect(r.events).toContainEqual({ type: 'cameraTurned', camera: camera(s).id, facing: 'E' });
+    expect(watched(s, { x: 9, y: 2 })).toBe(true);
+    expect(watched(s, { x: 4, y: 6 })).toBe(false);
+    s = step(s, end).state;
+    expect(camera(s)).toMatchObject({ facing: 'S' });
+  });
+
+  it('stand on a post nobody walks onto, and send the nearest guard when they see a thief', () => {
+    let s = ROOM(['camera 4,2 S E', 'wire 1,2 4,2', 'guard g1 E 8,6']);
+    expect(passable(s, { x: 4, y: 2 }, { type: 'thief', kind: 'muscle' })).toBe(false);
+    s = put(s, 'muscle', 7, 3);
+    const r = step(s, move('muscle', 'WWW'));
+    expect(r.events.some((e) => e.type === 'seen' && e.by === camera(s).id)).toBe(true);
+    expect(r.state.guards[0]).toMatchObject({ mode: 'investigate', doubted: true });
+    expect(r.state.alarm).toBeNull();
+  });
+});
+
+describe('the Hacker at a terminal (section 4)', () => {
+  it('loops a wired camera from next to the terminal, for 1 AP every turn', () => {
+    let s = put(ROOM(), 'hacker', 3, 3);
+    expect(check(s, loop)).toMatch(/not at a terminal wired to it/);
+    s = put(s, 'hacker', 2, 2);
+    expect(legalActions(s)).toContainEqual(loop);
+    const choice = actionChoices(s, 'hacker').find((c) => c.kind === 'loop')!;
+    expect(choice).toMatchObject({ cost: 1, perTurn: true, own: true, actions: [loop] });
+    expect(check(s, { ...loop, thief: 'safecracker' })).toMatch(/Safecracker cannot loop/);
+    s = step(s, loop).state;
+    expect(watched(s, { x: 4, y: 6 })).toBe(false);
+    expect(check(s, loop)).toMatch(/already held this turn/);
+  });
+
+  it('refuses a camera wired to no terminal next to her', () => {
+    const s = put(ROOM(['camera 4,2 S E']), 'hacker', 2, 2);
+    expect(check(s, loop)).toMatch(/not at a terminal wired to it/);
+    expect(actionChoices(s, 'hacker').find((c) => c.kind === 'loop')).toMatchObject({ actions: [], why: 'sit at a terminal wired to a camera.' });
+  });
+
+  it('holds through the security phase and the next turn, then lets go unless she pays again', () => {
+    let s = step(put(ROOM(), 'hacker', 2, 2), loop).state;
+    s = step(s, end).state;
+    // Turn 2: the camera swept east, still looped, though she has not paid yet.
+    expect(camera(s)).toMatchObject({ facing: 'E', hacked: 1 });
+    expect(watched(s, { x: 9, y: 2 })).toBe(false);
+    // Paid again: holds through the next security phase.
+    const kept = step(step(s, loop).state, end).state;
+    expect(camera(kept)).toMatchObject({ facing: 'S', hacked: 2 });
+    expect(watched(kept, { x: 4, y: 6 })).toBe(false);
+    // Not paid: lets go before the guards walk.
+    const r = step(s, end);
+    expect(camera(r.state)).toMatchObject({ facing: 'S', hacked: 0 });
+    expect(watched(r.state, { x: 4, y: 6 })).toBe(true);
+  });
+
+  it('lets go the moment she moves, so a thief in view is seen at once', () => {
+    let s = put(put(ROOM(['camera 4,2 S E', 'wire 1,2 4,2', 'guard g1 E 8,6']), 'hacker', 2, 2), 'muscle', 4, 5);
+    s = step(s, loop).state;
+    expect(watched(s, { x: 4, y: 5 })).toBe(false);
+    const r = step(s, move('hacker', 'S'));
+    expect(camera(r.state).hacked).toBe(0);
+    expect(r.events.some((e) => e.type === 'seen' && e.thief === 'muscle')).toBe(true);
+  });
+
+  it('holds one effect at a time: overriding a door ends the loop', () => {
+    let s = put(TWO_ROOMS('E'), 'hacker', 1, 3);
+    s = step(s, { kind: 'loop', thief: 'hacker', at: { x: 2, y: 4 } }).state;
+    s = step(s, override).state;
+    expect(camera(s).hacked).toBe(0);
+    expect(edoor(s).hacked).toBe(1);
+  });
+});
+
+/** Two rooms joined by an electronic door at 5,3; a terminal at 1,2 wired to it and to a camera at 2,4 facing east. */
+const TWO_ROOMS = (door: 'E' | 'U', header: string[] = []) =>
+  setup(
+    ['camera 2,4 E', 'wire 1,2 2,4 5,3', ...header],
+    ['=VVV========', '############', '#Y...#.....#', `#....${door}.....#`, '#.C..#....T#', '############'],
+    ['hacker', 'safecracker', 'muscle'],
+  );
+const override: Action = { kind: 'override', thief: 'hacker', at: { x: 5, y: 3 } };
+const DOOR = { x: 5, y: 3 };
+
+describe('electronic doors (3.1, section 5)', () => {
+  it('when locked, block everyone, and no pick or force opens them', () => {
+    const s = put(put(TWO_ROOMS('E', ['guard g1 S 8,4']), 'safecracker', 4, 3), 'muscle', 6, 3);
+    expect(canEnter(s, DOOR, { type: 'thief', kind: 'safecracker' })).toBe(false);
+    expect(passable(s, DOOR, { type: 'guard', id: 'g1' })).toBe(false);
+    expect(legalActions(s).filter((a) => a.kind === 'pick' || a.kind === 'force')).toEqual([]);
+  });
+
+  it('open while the Hacker holds them, close behind whoever passes, and lock again when she lets go', () => {
+    let s = put(put(TWO_ROOMS('E'), 'hacker', 1, 3), 'safecracker', 4, 3);
+    s = step(s, override).state;
+    expect(canEnter(s, DOOR, { type: 'thief', kind: 'safecracker' })).toBe(true);
+    s = step(s, move('safecracker', 'E')).state;
+    // A thief in the doorway holds it open for sight, and it never locks on her.
+    expect(playerView(s).fixtures.find((f) => f.kind === 'edoor')).toMatchObject({ resting: true, locked: false, hacked: 1 });
+    s = step(step(s, end).state, end).state;
+    expect(edoor(s).hacked).toBe(0);
+    expect(passable(s, DOOR, { type: 'thief', kind: 'safecracker' })).toBe(true);
+    expect(passable(s, DOOR, { type: 'thief', kind: 'muscle' })).toBe(false);
+    s = step(s, move('safecracker', 'E')).state;
+    expect(canEnter(s, DOOR, { type: 'thief', kind: 'safecracker' })).toBe(false);
+  });
+
+  it('lock an unlocked door against a patrolling guard while held', () => {
+    let s = put(TWO_ROOMS('U', ['guard g1 W 8,3 2,3']), 'hacker', 1, 3);
+    expect(passable(s, DOOR, { type: 'guard', id: 'g1' })).toBe(true);
+    s = step(s, { ...override }).state;
+    expect(passable(s, DOOR, { type: 'guard', id: 'g1' })).toBe(false);
+    s = run(s, [end, override, end]).state;
+    expect(s.guards[0]!.pos).toEqual({ x: 8, y: 3 });
+    // Not paid in turn 3: the door unlocks before the guards walk, so the guard walks on in that same phase.
+    s = step(s, end).state;
+    expect(s.guards[0]!.pos).toEqual({ x: 6, y: 3 });
+  });
+});
+
+describe('the security room monitors (3.10)', () => {
+  const ROOMS = () =>
+    setup(
+      ['guard g1 W 9,3', 'guard g2 N 9,6'],
+      ['=VVV========', '############', '#S...#.....#', '#....#.....#', '#....#.....#', '#....#.....#', '#....#....T#', '############'],
+      ['hacker', 'safecracker', 'muscle'],
+    );
+
+  it('show every guard while she pays, through the security phase, and none the turn after until she pays again', () => {
+    let s = put(ROOMS(), 'hacker', 2, 2);
+    expect(playerView(s).guards).toEqual([]);
+    s = step(s, { kind: 'monitors', thief: 'hacker' }).state;
+    expect(playerView(s).guards.map((g) => g.id)).toEqual(['g1', 'g2']);
+    expect(check(s, { kind: 'monitors', thief: 'hacker' })).toMatch(/already watching/);
+    s = step(s, end).state;
+    expect(playerView(s).guards).toEqual([]);
+    expect(playerView(s).lastSeen.map((l) => l.guard)).toEqual(['g1', 'g2']);
+    expect(s.footsteps).toEqual([]);
+  });
+
+  it('work only from the security room terminal, and stop when she moves', () => {
+    let s = put(ROOMS(), 'hacker', 3, 3);
+    expect(check(s, { kind: 'monitors', thief: 'hacker' })).toMatch(/not at the security room terminal/);
+    s = step(put(s, 'hacker', 1, 3), { kind: 'monitors', thief: 'hacker' }).state;
+    s = step(s, move('hacker', 'S')).state;
+    expect(playerView(s).guards).toEqual([]);
+  });
+});
+
+describe('the museum format', () => {
+  it('wires a terminal only to cameras and electronic doors, and sets camera facings', () => {
+    expect(() => ROOM(['wire 1,2 9,6'])).toThrow(/no camera or electronic door at 9,6/);
+    expect(() => ROOM(['wire 2,2 4,2'])).toThrow(/no terminal at 2,2/);
+    expect(() => ROOM(['camera 4,3 S'])).toThrow(/no camera at 4,3/);
+    expect(() => ROOM(['camera 4,2 S X'])).toThrow(/one or two facings/);
+    expect(ROOM().fixtures.find((f) => f.kind === 'terminal')).toMatchObject({ security: false, wired: [{ x: 4, y: 2 }] });
+  });
+});
+
+/**
+ * The test museum's clean win: the Hacker sits at the lobby terminal and
+ * loops the camera each turn while the Safecracker walks through the gallery
+ * door, opens the case, takes the piece and walks back out.
+ */
+export const HACKER_WIN =
+  'qp1~hacker~HSM~Hmove.pSESS_Hloop.a5-5_Smove.pSSSS_Smove.pSEEE_end_' +
+  'Hloop.a5-5_Smove.pSSWW_Smove.pSW_end_' +
+  'Hloop.a5-5_Scrack.a4-10_Stake_end_' +
+  'Hloop.a5-5_Smove.pNEEE_Smove.pNNWW_end_' +
+  'Hloop.a5-5_Smove.pWNNN_Smove.pNN';
+
+describe('the Hacker test museum', () => {
+  const museum = parseMuseum('hacker', HACKER);
+  const play = (actions: Action[]) => run(newState(museum, ['hacker', 'safecracker', 'muscle'], 'hacker'), actions);
+
+  it('watches the gallery door in both facings of the camera', () => {
+    let s = newState(museum, ['hacker', 'safecracker', 'muscle'], 'hacker');
+    expect(watched(s, { x: 7, y: 7 })).toBe(true);
+    s = step(s, end).state;
+    expect(camera(s)).toMatchObject({ facing: 'E' });
+    expect(watched(s, { x: 7, y: 7 })).toBe(true);
+  });
+
+  it('is won as a ghost when the Hacker loops the camera', () => {
+    const { state, events } = play(decodeReplay(HACKER_WIN).actions);
+    expect(state.status).toBe('won');
+    expect(state.alarm).toBeNull();
+    expect(events.filter((e) => e.type === 'seen')).toEqual([]);
+  });
+
+  it('starts the alarm on the same route without the loop', () => {
+    const actions = decodeReplay(HACKER_WIN).actions.filter((a) => a.kind !== 'loop');
+    let s = newState(museum, ['hacker', 'safecracker', 'muscle'], 'hacker');
+    const seen: string[] = [];
+    for (const a of actions) {
+      if (s.status !== 'playing' || check(s, a) !== null) break;
+      const r = step(s, a);
+      s = r.state;
+      for (const e of r.events) if (e.type === 'seen') seen.push(e.by);
+    }
+    expect(seen[0]).toBe(camera(s).id);
+    expect(s.alarm).toMatchObject({ cause: 'camera' });
+  });
+});

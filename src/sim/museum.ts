@@ -193,6 +193,7 @@ export function newState(museum: Museum, crew: readonly ThiefKind[], seed: strin
     lastSeen: [],
     footsteps: [],
     peeks: [],
+    monitors: 0,
   };
   observe(state);
   return state;

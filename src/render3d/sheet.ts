@@ -161,7 +161,7 @@ export function drawSheet(canvas: HTMLCanvasElement, input: SheetInput): void {
 
   // Fixtures' floor-plan symbols, such as door swings, from fixtures/. A
   // kind with no look there is a plain square, so it is never missing.
-  const pen = { X, Z, P, ink, layout };
+  const pen = { X, Z, P, ink, layout, fixtures };
   for (const f of fixtures) {
     const look = lookOf(f.kind);
     g.save();

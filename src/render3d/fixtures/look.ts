@@ -32,6 +32,8 @@ export interface SheetPen {
   /** The sheet's linework colour at this opacity. */
   ink(alpha: number): string;
   layout: Layout;
+  /** Every fixture the crew knows, for symbols that join fixtures, such as a terminal's wiring. */
+  fixtures: readonly Fixture[];
 }
 
 export interface FixtureLook<K extends FixtureKind = FixtureKind> {

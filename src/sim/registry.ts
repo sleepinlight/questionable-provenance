@@ -86,6 +86,8 @@ export interface ActionDef {
   needs?: string;
   /** AP spent. */
   cost: number;
+  /** Paid again every turn to keep its effect going, such as the Hacker's camera loop. */
+  perTurn?: boolean;
   /** Skills cannot be used while carrying loot (3.8). */
   skill: boolean;
   /** Thieves who may use it. Absent means every thief. */

@@ -1,0 +1,35 @@
+// Test museum for the Hacker (#7): a terminal, a camera, an electronic door
+// and the security room terminal, for the unit tests, the fuzz and the text
+// rendering. Not a tutorial, and not shipped: run it with
+// `node tools/qp.mjs fuzz --museum src/sim/test-museums/hacker.txt`.
+// The only way into the gallery is the door at 7,7. It sits on the diagonal
+// of the camera at 5,5, the one line both of its facings (S and E) watch, so
+// the sweep cannot be timed: anyone who walks through is seen. One sighting
+// sends the gallery guard to look; a second, on the way out, starts the
+// alarm. The Hacker at the lobby terminal (3,4) loops the camera, which is
+// the only clean way through. The same terminal works the unlocked
+// electronic door to the security room, where the security terminal shows
+// every guard.
+name Hacker Test Wing
+target light Static Between Stations | Marguerite Oyelaran-Hess | 1994 | Silkscreen on aluminium. A test card that never quite resolves.
+room l Lobby
+room s Security
+room g Gallery
+camera 5,5 S E
+wire 3,4 5,5 12,5
+guard g1 E 10,10
+---
+====================
+===VVV==============
+,,,,,,,,,,,,,,,,,,,,
+,,##+#############,,
+,,#Yllllllll#sssS#,,
+,,#llCllllllUssss#,,
+,,#lllllllll#ssss#,,
+,,#####+##########,,
+,,#gggggggggggggg#,,
+,,#gggggggggggggg#,,
+,,#gTgggggggggggg#,,
+,,#gggggggggggggg#,,
+,,################,,
+,,,,,,,,,,,,,,,,,,,,

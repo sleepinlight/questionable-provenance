@@ -1,0 +1,52 @@
+// Electronic doors (3.1, section 5): powered doors that slide shut behind
+// whoever passes, guards included, and block sight unless someone stands in
+// them. A locked one blocks everyone. No pick or force opens it: the Hacker
+// opens it from a terminal it is wired to, or locks an unlocked one, and it
+// goes back as it was when she lets go (hacker.ts). A door never locks on
+// whoever stands in it: they can always step out.
+//
+// Map characters: E locked electronic door, U unlocked electronic door.
+
+import { register, fixture, type Mover } from '../registry.ts';
+import type { Point, State } from '../types.ts';
+import { guardAt, thiefAt } from '../world.ts';
+import { doorOpen } from './door.ts';
+import { lapse, type Held } from './hacker.ts';
+
+declare module '../types.ts' {
+  interface FixtureKinds {
+    edoor: Held & {
+      /** Locked as it rests, when nobody holds it. */
+      resting: boolean;
+      /** Locked now: the resting lock, the other way round while the Hacker holds the door. */
+      locked: boolean;
+    };
+  }
+}
+
+/** True if this mover is the one standing in the doorway at p. */
+function standsIn(state: State, p: Point, mover: Mover): boolean {
+  if (mover.type === 'thief') return thiefAt(state, p)?.kind === mover.kind;
+  if (mover.type === 'guard') return guardAt(state, p)?.id === mover.id;
+  return false;
+}
+
+register({
+  id: 'electronic-door',
+  fixtures: [
+    fixture({
+      kind: 'edoor',
+      glyphs: {
+        E: () => ({ resting: true, locked: true, hacked: 0 }),
+        U: () => ({ resting: false, locked: false, hacked: 0 }),
+      },
+      glyph: (f) => (f.locked ? 'E' : 'e'),
+      blocksMove: (state, f, mover) => f.locked && !standsIn(state, f.pos, mover),
+      blocksSight: (state, f) => !doorOpen(state, f.pos),
+    }),
+  ],
+  // Runs before the guards walk (mechanic id order).
+  securityPhase(ctx) {
+    for (const f of ctx.state.fixtures) if (f.kind === 'edoor') lapse(ctx.state, f);
+  },
+});
