@@ -17,7 +17,7 @@ import {
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Dir } from '../sim/index.ts';
-import { COLOURS, DEFAULT_THIEF, GUARDS, LIGHT, SIZE, THIEVES, type FaceLook, type FigureLook } from './theme.ts';
+import { COLOURS, DEFAULT_STAFF, DEFAULT_THIEF, GUARDS, LIGHT, SIZE, STAFF, THIEVES, type FaceLook, type FigureLook } from './theme.ts';
 
 export interface Figure {
   /** Add this to the scene and move it; it stands on its origin and faces +z when turned 0. */
@@ -152,6 +152,19 @@ function props(look: FigureLook): BufferGeometry[] {
         part(cyl(0.165, 0.165, 0.08, 12), dark, [0, top + 0.01, 0]),
         part(box(0.2, 0.025, 0.12), dark, [0, top - 0.025, 0.16]),
         part(cyl(look.hips / 2 + 0.01, look.hips / 2 + 0.01, 0.05, 8), dark, [0, f.hip + 0.03, 0], [0, 0, 0], [1, 1, 0.6]),
+      ];
+    case 'mop':
+      // A mop held upright in front, taller than she is, so it reads from every facing; its head on the floor ahead.
+      return [
+        part(cyl(0.022, 0.022, 1.3, 6), COLOURS.mopHandle, [-0.1, 0.62, 0.24], [0.12, 0, 0]),
+        part(cyl(0.09, 0.15, 0.1, 8), pale, [-0.1, 0.05, 0.32]),
+      ];
+    case 'toolbox':
+      // A tool belt and a toolbox in the left hand.
+      return [
+        part(cyl(look.hips / 2 + 0.01, look.hips / 2 + 0.01, 0.05, 8), dark, [0, f.hip + 0.03, 0], [0, 0, 0], [1, 1, 0.6]),
+        part(box(0.24, 0.12, 0.11), COLOURS.toolbox, [look.shoulders / 2 + 0.08, f.hip - 0.24, 0.02]),
+        part(box(0.12, 0.03, 0.02), dark, [look.shoulders / 2 + 0.08, f.hip - 0.165, 0.02]),
       ];
     case 'none':
       return [];
@@ -437,6 +450,11 @@ function build(kit: Kit): Figure {
 
 export function thiefFigure(kind: string): Figure {
   return build(kitFor(`thief:${kind}`, THIEVES[kind] ?? DEFAULT_THIEF));
+}
+
+/** Night staff look by their kind (cleaner, maintenance), never like a guard or a thief. */
+export function staffFigure(kind: string): Figure {
+  return build(kitFor(`staff:${kind}`, STAFF[kind] ?? DEFAULT_STAFF));
 }
 
 /** Each guard keeps one look, picked from its id. */
