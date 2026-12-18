@@ -31,8 +31,8 @@ export function climbTo(state: State, from: Point): Point | null {
 register({
   id: 'skylight',
   fixtures: [
-    fixture({ kind: 'climb', glyphs: {}, glyph: () => '&' }),
-    fixture({ kind: 'skylight', glyphs: {}, glyph: () => '0' }),
+    fixture({ kind: 'climb', glyphs: {}, glyph: () => '&', name: () => 'climb point' }),
+    fixture({ kind: 'skylight', glyphs: {}, glyph: () => '0', name: () => 'skylight' }),
   ],
   parse: {
     skylight(args, draft) {

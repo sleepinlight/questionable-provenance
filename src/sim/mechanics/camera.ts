@@ -15,7 +15,7 @@ import { parsePoint, same } from '../grid.ts';
 import { fixture, register } from '../registry.ts';
 import { CAMERA_SIGHT } from '../tuning.ts';
 import type { Dir } from '../types.ts';
-import { visibleCone } from '../world.ts';
+import { coneWatch } from '../world.ts';
 import { held, lapse, type Held } from './terminal.ts';
 
 declare module '../types.ts' {
@@ -41,6 +41,7 @@ register({
       kind: 'camera',
       glyphs: { C: () => ({ sweep: ['S'] as Dir[], facing: 'S' as Dir, hacked: 0 }) },
       glyph: (f) => (held(f) ? 'o' : 'c'),
+      name: () => 'camera',
       blocksMove: () => true,
     }),
   ],
@@ -59,7 +60,7 @@ register({
   },
   watches: (state) =>
     state.fixtures.flatMap((f) =>
-      f.kind === 'camera' && !held(f) ? [{ by: f.id, tiles: visibleCone(state, f.pos, f.facing, CAMERA_SIGHT) }] : [],
+      f.kind === 'camera' && !held(f) ? [coneWatch(state, f.id, f.pos, f.facing, CAMERA_SIGHT)] : [],
     ),
   // Runs before the guards walk: hooks run in mechanic id order and "camera"
   // sorts before "guard", so renaming either changes this. A loop nobody paid
