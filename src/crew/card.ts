@@ -20,6 +20,16 @@ const { AP_PER_TURN, MOVE } = tuning;
 /** The longest move range on the crew: the length of the move scale. */
 const MOST_MOVE = Math.max(...Object.values(MOVE));
 
+/** A thief's move range with no heist behind it, from the tuning file. */
+export function baseMove(kind: ThiefKind): number {
+  return MOVE[kind as keyof typeof MOVE] ?? 0;
+}
+
+/** The move scale: one dot per tile, out of the longest move on the crew. */
+export function moveScale(move: number): string {
+  return bars(move, MOST_MOVE, 'bars dots');
+}
+
 interface Tile {
   /** Which tile this is: the action kind, or a planned skill's kind or label. */
   key: string;
@@ -89,7 +99,7 @@ export function infoCard(kind: ThiefKind, state: State | null, act: string | nul
   const shown = all.find((t) => t.key === act) ?? all[0]!;
   const thief = state?.crew.find((t) => t.kind === kind);
   const ap = thief ? thief.ap : AP_PER_TURN;
-  const move = state && thief ? moveRange(state, thief) : (MOVE[kind as keyof typeof MOVE] ?? 0);
+  const move = state && thief ? moveRange(state, thief) : baseMove(kind);
   const group = (title: string, list: Tile[]) =>
     `<div class="card-group"><h4>${title}</h4><div class="card-tiles">${list.map((t) => tileButton(t, t === shown)).join('')}</div></div>`;
   return (
@@ -101,7 +111,7 @@ export function infoCard(kind: ThiefKind, state: State | null, act: string | nul
     `<div class="card-tag">${who.tagline}</div>` +
     `<dl class="card-stats">` +
     `<dt>AP</dt><dd>${bars(ap, AP_PER_TURN)}${thief ? `${ap} of ${AP_PER_TURN} left` : `${AP_PER_TURN} a turn`}</dd>` +
-    `<dt>Move</dt><dd>${bars(move, MOST_MOVE, 'bars dots')}${move} tiles</dd>` +
+    `<dt>Move</dt><dd>${moveScale(move)}${move} tiles</dd>` +
     `</dl></div></div>` +
     `<div class="card-acts">` +
     group(who.role, skills) +
