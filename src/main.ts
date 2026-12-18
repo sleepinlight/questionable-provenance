@@ -30,14 +30,12 @@ if (params.has('collection')) {
   document.querySelector('h1')?.remove();
   void import('./crew/sheet.ts').then(({ showCrewSheet }) => showCrewSheet(document.body.appendChild(document.createElement('div'))));
 } else if (params.has('seed') || params.has('crew') || params.has('replay')) {
-  // The heist screen. The flat view is the default until the three.js view
-  // plays a heist as clearly (SPEC.md 2); ?view=3d opens the three.js view,
-  // loaded only then. ?view=2d will keep forcing the flat one after the switch.
+  // The heist screen plays in the three.js view, loaded on its own chunk;
+  // ?view=2d forces the flat one (SPEC.md 9).
   document.querySelector('h1')?.remove();
   const root = document.body.appendChild(document.createElement('div'));
-  if (params.get('view') === '3d') {
-    void import('./render3d/index.ts').then(({ boardViewFor }) => startHeist(root, { params, createView: boardViewFor(params) }));
-  } else startHeist(root, { params, createView: createFlatView });
+  if (params.get('view') === '2d') startHeist(root, { params, createView: createFlatView });
+  else void import('./render3d/index.ts').then(({ boardViewFor }) => startHeist(root, { params, createView: boardViewFor(params) }));
 } else {
   // Until the title screen (#11) exists, link the one playable museum.
   const play = document.createElement('a');

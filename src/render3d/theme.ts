@@ -35,6 +35,8 @@ export const COLOURS = {
   ...SHARED,
   /** The paper model: walls, doors and stone, in the ink's off-white. */
   wall: SHARED.ink,
+  /** An unlocked door's leaf: darker card than the walls, so a closed door reads as a door. Locked doors use prop. */
+  door: '#a3927a',
   /** Props and furniture. */
   prop: '#34507f',
   /** Dark details: frames, wheels, hair, caps. */
@@ -182,6 +184,8 @@ export const SIZE = {
   wallTall: 1.05,
   /** Cutaway stubs: walls facing the camera from outside, and faces next to a walkable tile. */
   wallStub: 0.2,
+  /** The half of a back wall next to a doorway, the most the cutaway rule allows there. */
+  wallCut: 0.55,
   /** Thickness of a wall face. */
   wallFace: 0.12,
   hedge: 0.22,
@@ -210,6 +214,8 @@ export const PROPS = {
 
 /** Fixtures and the van, in tiles. */
 export const FIXTURE = {
+  /** A doorway: jambs this wide either side, the leaf set back this much, the lintel strip above it. */
+  door: { jamb: 0.09, inset: 0.05, lintel: 0.1, handle: 0.05 },
   /** The display case: plinth, glass and the rope barrier at the tile's corners. */
   case: { w: 0.44, plinth: 0.28, glass: 0.24, post: 0.3 },
   /** The van is drawn cut away: low rails and wheels just outside its tiles, so the crew in it shows. */
@@ -222,8 +228,16 @@ export const LIGHT = {
   key: { colour: '#fff4e2', intensity: 1.9, shadowMap: 2048 },
   /** The sheet glows a little so the navy stays readable under the key light. */
   sheetGlow: 0.5,
-  /** A guard's torch: a warm pool on the floor this far ahead of the guard, in tiles. */
-  torch: { colour: '#ffb347', intensity: 2.2, distance: 3, height: 0.35, ahead: 1.3 },
+  /**
+   * A guard's torch, in tiles and radians: a soft-edged spotlight from the
+   * hand aimed at the floor `ahead`, and a faint glow on the floor that fans
+   * out `reach` from the hand over `spread` either side. Lighting only; the
+   * amber watched tiles stay the rule.
+   */
+  torch: {
+    colour: '#ffc46b', intensity: 6, distance: 3.6, decay: 1.2, angle: 0.55, penumbra: 0.85,
+    height: 0.55, hand: 0.3, ahead: 1.6, reach: 2.4, spread: 0.42, beam: 0.32,
+  },
   target: { colour: '#fff0cf', intensity: 14, distance: 4 },
 } as const;
 
@@ -239,8 +253,14 @@ export const OVERLAY = {
 
 /** Camera: a fixed three-quarter angle with no perspective (SPEC.md 8). */
 export const CAMERA = {
-  /** Tiles of board visible vertically at the starting zoom. */
-  startHeight: 18,
+  /**
+   * CSS pixels the heist screen's panels cover along each edge: the top bar,
+   * the side panel and the crew bar with the info card (as in the flat view).
+   * The camera frames the board in the rest.
+   */
+  panels: { top: 56, right: 310, bottom: 254, left: 0 },
+  /** The heist opens with the whole map in the uncovered area, this much larger than a tight fit. */
+  fitMargin: 1.04,
   minHeight: 6,
   maxHeight: 44,
   /** Zoom factor per wheel notch. */

@@ -143,6 +143,23 @@ function eastFace(map: MuseumMap, x: number, y: number): number {
   return SIZE.wallTall;
 }
 
+/**
+ * A back wall cut down only because one walkable tile beside it (usually a
+ * doorway) would be hidden: only the half next to that tile needs to stay
+ * low, so the face is drawn as a half at SIZE.wallCut and a half at full
+ * height. A single stub between two tall faces read as a window sill. Returns
+ * null when the plain rule applies.
+ */
+function splitSouth(map: MuseumMap, x: number, y: number): [number, number] | null {
+  if (!inside(map, x, y + 1) || !walkable(map, x - 1, y) || walkable(map, x - 1, y - 1)) return null;
+  return [SIZE.wallCut, SIZE.wallTall];
+}
+
+function splitEast(map: MuseumMap, x: number, y: number): [number, number] | null {
+  if (!inside(map, x + 1, y) || !walkable(map, x, y - 1) || walkable(map, x - 1, y - 1)) return null;
+  return [SIZE.wallCut, SIZE.wallTall];
+}
+
 /** A door's leaf: on the edge a wall face would use, as tall as the faces beside it allow. */
 export function doorLeaf(map: MuseumMap, at: Point): WallPiece & { axis: 'x' | 'z' } {
   const { x, y } = at;
@@ -199,11 +216,21 @@ export function buildLayout(map: MuseumMap): Layout {
       const nearby = [...near].sort((a, b) => a - b);
       if (!isWall(map, x, y + 1)) {
         const owners = roomsAround(map, x, y + 1);
-        walls.push({ kind: 'face', x0: x, x1: x + 1, z0: y + 1 - t, z1: y + 1, h: southFace(map, x, y), owners: owners.length ? owners : nearby });
+        const o = owners.length ? owners : nearby;
+        const split = splitSouth(map, x, y);
+        if (split) {
+          walls.push({ kind: 'face', x0: x, x1: x + 0.5, z0: y + 1 - t, z1: y + 1, h: split[0], owners: o });
+          walls.push({ kind: 'face', x0: x + 0.5, x1: x + 1, z0: y + 1 - t, z1: y + 1, h: split[1], owners: o });
+        } else walls.push({ kind: 'face', x0: x, x1: x + 1, z0: y + 1 - t, z1: y + 1, h: southFace(map, x, y), owners: o });
       }
       if (!isWall(map, x + 1, y)) {
         const owners = roomsAround(map, x + 1, y);
-        walls.push({ kind: 'face', x0: x + 1 - t, x1: x + 1, z0: y, z1: y + 1, h: eastFace(map, x, y), owners: owners.length ? owners : nearby });
+        const o = owners.length ? owners : nearby;
+        const split = splitEast(map, x, y);
+        if (split) {
+          walls.push({ kind: 'face', x0: x + 1 - t, x1: x + 1, z0: y, z1: y + 0.5, h: split[0], owners: o });
+          walls.push({ kind: 'face', x0: x + 1 - t, x1: x + 1, z0: y + 0.5, z1: y + 1, h: split[1], owners: o });
+        } else walls.push({ kind: 'face', x0: x + 1 - t, x1: x + 1, z0: y, z1: y + 1, h: eastFace(map, x, y), owners: o });
       }
     }
   }

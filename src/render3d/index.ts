@@ -73,7 +73,7 @@ class Board3D implements BoardView3D {
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   private readonly target = new Vector3();
-  private viewHeight: number = CAMERA.startHeight;
+  private viewHeight: number = CAMERA.maxHeight;
   private readonly key: DirectionalLight;
   private readonly raycaster = new Raycaster();
   private readonly ground = new Plane(new Vector3(0, 1, 0), 0);
@@ -417,9 +417,18 @@ class Board3D implements BoardView3D {
     Object.assign(this.key.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: reach * 3 });
     this.key.shadow.camera.updateProjectionMatrix();
 
-    // Start on the building.
-    const { x0, y0, x1, y1 } = layout.building;
-    this.target.set((x0 + x1 + 1) / 2, 0, (y0 + y1 + 1) / 2);
+    // Start on the whole map, street and van included, as large as fits the
+    // uncovered area: measure the map's corners from the camera, then zoom.
+    this.target.set(cx, 0, cz);
+    this.place();
+    const { width: mw, height: mh } = view.map;
+    const corners = [[0, 0], [mw, 0], [0, mh], [mw, mh]].map(([x, z]) =>
+      new Vector3(x, 0, z).applyMatrix4(this.camera.matrixWorldInverse),
+    );
+    const span = (k: 'x' | 'y') => Math.max(...corners.map((c) => c[k])) - Math.min(...corners.map((c) => c[k]));
+    const { w, h } = this.clear();
+    const fit = Math.max(span('y'), (span('x') * h) / w) * CAMERA.fitMargin;
+    this.viewHeight = Math.min(CAMERA.maxHeight, Math.max(CAMERA.minHeight, fit));
     this.place();
   }
 
@@ -575,14 +584,27 @@ class Board3D implements BoardView3D {
       this.target.x = Math.min(b.x0 + b.w, Math.max(b.x0, this.target.x));
       this.target.z = Math.min(b.z0 + b.d, Math.max(b.z0, this.target.z));
     }
-    const aspect = (this.element.clientWidth || 1) / (this.element.clientHeight || 1);
-    const h = this.viewHeight;
-    Object.assign(this.camera, { left: (-h * aspect) / 2, right: (h * aspect) / 2, top: h / 2, bottom: -h / 2 });
+    // The target sits at the centre of the part of the window the panels
+    // leave uncovered, and viewHeight tiles fill that part's height.
+    const w = this.element.clientWidth || 1, h = this.element.clientHeight || 1;
+    const clear = this.clear();
+    const s = this.viewHeight / clear.h;
+    const cx = CAMERA.panels.left + clear.w / 2, cy = CAMERA.panels.top + clear.h / 2;
+    Object.assign(this.camera, { left: -cx * s, right: (w - cx) * s, top: cy * s, bottom: (cy - h) * s });
     this.camera.position.copy(this.target).add(DIAGONAL);
     this.camera.lookAt(this.target);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
     this.markDirty();
+  }
+
+  /** The size of the part of the board the heist screen's panels leave uncovered, in CSS pixels. */
+  private clear(): { w: number; h: number } {
+    const p = CAMERA.panels;
+    return {
+      w: Math.max(1, (this.element.clientWidth || 1) - p.left - p.right),
+      h: Math.max(1, (this.element.clientHeight || 1) - p.top - p.bottom),
+    };
   }
 
   private ndc(e: { clientX: number; clientY: number }): Vector2 {

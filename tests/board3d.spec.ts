@@ -10,7 +10,7 @@ const MUSEUM_1_WIN =
 const CARD: Record<string, string> = { M: 'muscle', S: 'safecracker' };
 const DELTA: Record<string, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
 const START: Record<string, { x: number; y: number }> = { M: { x: 3, y: 1 }, S: { x: 4, y: 1 } };
-const URL = '/?seed=museum-1&crew=MS&view=3d';
+const URL = '/?seed=museum-1&crew=MS';
 
 async function settled(page: Page): Promise<void> {
   await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
@@ -121,7 +121,7 @@ test('the winning replay of museum 1 plays through the 3D view and ends on won',
 test('rooms rise from the sheet the first time they are seen', async ({ page }) => {
   // ?survey=walk stands in for fog of war until #6: a room is surveyed once a
   // thief stands in it or beside it, so at the van every room is a drawing.
-  await page.goto('/?seed=museum-1&crew=MS&view=3d&survey=walk');
+  await page.goto('/?seed=museum-1&crew=MS&survey=walk');
   await expect(page.locator('.heist[data-turn="1"]')).toHaveCount(1);
   await page.waitForFunction(() => !!window.board3d);
   await page.screenshot({ path: 'screenshots/board3d-rise-1-unsurveyed.png' });
@@ -137,7 +137,7 @@ test('rooms rise from the sheet the first time they are seen', async ({ page }) 
 });
 
 test('a replay in the URL loads in the 3D view', async ({ page }) => {
-  await page.goto(`/?replay=${MUSEUM_1_WIN}&view=3d`);
+  await page.goto(`/?replay=${MUSEUM_1_WIN}`);
   await expect(page.locator('.board3d canvas')).toBeVisible();
   await expect(page.locator('.heist')).toHaveAttribute('data-status', 'won');
 });
