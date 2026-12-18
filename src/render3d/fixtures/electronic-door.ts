@@ -4,6 +4,7 @@
 // across the opening, the plan symbol for a sliding door.
 
 import { Group } from 'three';
+import { doorLocked } from '../../sim/index.ts';
 import { doorLeaf } from '../layout.ts';
 import { boxMesh, lambert } from '../mesh.ts';
 import { COLOURS, FIXTURE } from '../theme.ts';
@@ -28,8 +29,8 @@ look({
       owners: box.owners,
       update(f, occupied) {
         leaf.visible = !occupied;
-        leaf.material = lambert(f.locked ? COLOURS.prop : COLOURS.door);
-        keypad.material = lambert(f.locked ? COLOURS.note : COLOURS.screen);
+        leaf.material = lambert(doorLocked(f) ? COLOURS.prop : COLOURS.door);
+        keypad.material = lambert(doorLocked(f) ? COLOURS.note : COLOURS.screen);
       },
     };
   },
@@ -38,7 +39,7 @@ look({
     const wall = (x: number, y: number) => map.terrain[y * map.width + x] === 'wall';
     const { x, y } = f.pos;
     const horizontal = wall(x - 1, y) && wall(x + 1, y);
-    g.strokeStyle = ink(f.locked ? 0.95 : 0.7);
+    g.strokeStyle = ink(doorLocked(f) ? 0.95 : 0.7);
     g.lineWidth = 2;
     g.beginPath();
     for (const o of [-0.08, 0.08]) {
@@ -51,7 +52,7 @@ look({
       }
     }
     g.stroke();
-    if (f.locked) {
+    if (doorLocked(f)) {
       g.fillStyle = ink(0.95);
       g.fillRect(X(x + 0.5) - P * 0.08, Z(y + 0.5) - P * 0.08, P * 0.16, P * 0.16);
     }
