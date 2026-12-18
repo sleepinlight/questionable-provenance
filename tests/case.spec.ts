@@ -31,9 +31,12 @@ test('the plan marks who answers each obstacle; a full crew starts the heist', a
   await expect(page.locator('.case-ob.dim')).toHaveCount(1);
   await page.screenshot({ path: 'screenshots/case-focus-forger.png' });
 
-  // Thieves the simulation has not registered cannot be picked.
-  await page.locator('[data-thief="hacker"]').click({ force: true });
-  await expect(page.locator('[data-thief="hacker"]')).toHaveAttribute('aria-pressed', 'false');
+  // Thieves the simulation has not registered cannot be picked. Which ones those are changes as thieves land.
+  const locked = page.locator('.case-card.locked').first();
+  if (await locked.count()) {
+    await locked.click({ force: true });
+    await expect(locked).toHaveAttribute('aria-pressed', 'false');
+  }
 
   const go = page.locator('.case-go');
   for (const k of ['muscle', 'safecracker']) await page.locator(`[data-thief="${k}"]`).click();
