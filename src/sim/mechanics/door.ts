@@ -14,7 +14,7 @@ import { adjacent, same } from '../grid.ts';
 import { fixture, register, type ActionDef } from '../registry.ts';
 import { CLOSE_DOOR_AP, PEEK_AP } from '../tuning.ts';
 import type { Point, State } from '../types.ts';
-import { fixtureOf, guardAt, thiefAt } from '../world.ts';
+import { fixtureOf, guardAt, npcAt, thiefAt } from '../world.ts';
 
 declare module '../types.ts' {
   interface FixtureKinds {
@@ -42,14 +42,19 @@ declare module '../types.ts' {
   }
 }
 
-/** True while the door stands open, or a thief or a guard who is up stands in the doorway. */
+/** True while the door stands open, or someone stands in the doorway. */
 export function doorOpen(state: State, at: Point): boolean {
   return fixtureOf(state, at, 'door')?.open === true || occupied(state, at);
 }
 
-/** True while a thief or a guard who is up stands in the doorway. */
+/**
+ * True while a thief, a guard who is up, or night staff stand in the doorway.
+ * Staff leave doors as they found them (Chaya, #51): they hold a closed door
+ * open only while they stand in it and never change `open`, so it closes
+ * behind them and an open door stays open.
+ */
 function occupied(state: State, at: Point): boolean {
-  return thiefAt(state, at) !== undefined || guardAt(state, at) !== undefined;
+  return thiefAt(state, at) !== undefined || guardAt(state, at) !== undefined || npcAt(state, at) !== undefined;
 }
 
 /** Check shared by picking and forcing: a locked door next to the thief. */
@@ -102,7 +107,7 @@ register({
     if (flung) ctx.sweep();
   },
   // A guard who walks into a closed door leaves it standing open behind it.
-  // Thieves still close doors behind them (3.1).
+  // Thieves still close doors behind them (3.1), and night staff leave doors as they found them.
   onEnter(ctx, mover, at) {
     if (mover.type !== 'guard') return;
     const door = fixtureOf(ctx.state, at, 'door');

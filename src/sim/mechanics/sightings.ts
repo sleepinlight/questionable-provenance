@@ -41,12 +41,15 @@ register({
   id: 'sightings',
   onSighting(ctx, { by, thief, fresh }) {
     const { state, emit } = ctx;
+    // Only guards and cameras (watching fixtures) are security. Any other
+    // watcher, such as night staff once they see (#52), handles its own sightings.
+    const guard = state.guards.find((g) => g.id === by && !g.subdued);
+    if (!guard && !state.fixtures.some((f) => f.id === by)) return;
     const at = { ...thief.pos };
     if (state.alarm) {
       for (const g of state.guards) if (g.mode === 'hunt' && !g.subdued) g.investigate = { ...at };
       return;
     }
-    const guard = state.guards.find((g) => g.id === by && !g.subdued);
     if (guard) {
       if (chebyshev(guard.pos, thief.pos) <= CLOSE_LOOK) raiseAlarm(state, emit, 'close look', by, at);
       else if (!fresh) return;
@@ -57,7 +60,7 @@ register({
       }
       return;
     }
-    // Not a guard: a camera, which cannot walk over.
+    // A camera, which cannot walk over.
     if (!fresh) return;
     const sent = nearestGuard(state, at);
     if (!sent) return;

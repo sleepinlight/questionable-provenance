@@ -94,7 +94,7 @@ describe('chat', () => {
 
   it('shows the held guard standing still, facing him, in the next-turn forecast', () => {
     const before = nextTurn(patrol());
-    expect(before.guardPaths).toEqual([{ guard: 'g1', path: [at(7, 4), at(8, 4)] }]);
+    expect(before.guardPaths).toEqual([{ guard: 'g1', from: at(6, 4), path: [at(7, 4), at(8, 4)] }]);
     const held = nextTurn(step(patrol(), chat(6, 4)).state);
     expect(held.guardPaths).toEqual([]);
     expect(held.watched).toContainEqual(at(6, 3));
