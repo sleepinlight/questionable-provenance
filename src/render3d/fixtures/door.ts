@@ -26,6 +26,9 @@ function shieldPath(
   p.lineTo(-x, top);
 }
 
+/** A gallery door guards have yet to fling open: it wears the shield on its leaf and on the sheet. */
+const marked = (f: { gallery: boolean; flung: boolean; forced: boolean }) => f.gallery && !f.flung && !f.forced;
+
 const SHIELD = (() => {
   const { w, h } = FIXTURE.door.shield;
   const outer = new Shape();
@@ -93,7 +96,7 @@ look({
       owners: box.owners,
       update(f, occupied) {
         leaf.visible = !occupied && !f.open;
-        shield.visible = leaf.visible && f.gallery && !f.flung && !f.forced;
+        shield.visible = leaf.visible && marked(f);
         leaf.material = lambert(f.locked ? COLOURS.prop : COLOURS.door);
         // A forced door lies broken across its frame.
         leaf.rotation.set(0, 0, 0);
@@ -113,7 +116,7 @@ look({
     if (horizontal) { g.moveTo(X(x), Z(y + 1)); g.arc(X(x), Z(y + 1), P, -Math.PI / 2, 0); }
     else { g.moveTo(X(x + 1), Z(y)); g.arc(X(x + 1), Z(y), P, Math.PI / 2, Math.PI); }
     g.closePath(); g.stroke();
-    if (f.gallery && !f.flung) {
+    if (marked(f)) {
       // The same shield at the middle of the doorway, so the plan shows which doors fling open.
       const s = P * 0.34;
       g.save();
