@@ -32,6 +32,7 @@ Stretch, only if layer 4 is in good shape, in this order: tonight's complication
 - Square grid. A generated museum is roughly 40 by 28 tiles with 12 to 16 rooms, two to three screens across. Tutorial museums are much smaller. The camera pans and zooms. Movement is 4-directional.
 - Tile types: floor, wall, door, vent opening, terminal, display case, laser line, and outside: ground, street, hedge, climb point, van.
 - The map is the whole site: the building, the grounds around it and a strip of street. The crew starts at the van on the street and the van is the only way out.
+- **The van is a safe space**, the start and the end of the heist. Thieves may share van tiles, so the whole crew fits. A thief in the van is never seen and never arrested. The van blocks sight like a wall for guards and cameras, so nobody sees into it or through it. Guards never step onto van tiles; they walk round the van, and nobody drags a body into it. The van has no lock or other action.
 - Doors are **mechanical** or **electronic**, and open, closed or locked. Doors close behind whoever passes. Closed doors block vision.
 - What the player can see is covered in 3.10.
 
@@ -76,7 +77,8 @@ A picked lock, a looped camera and a forged swap leave no evidence.
 - Before the alarm, being seen never causes an arrest. It leads to a glimpse or to the alarm (3.3).
 
 ### 3.7 Winning and losing
-- **Win:** the thief holding the target reaches the van. The heist ends at that moment. If the alarm is running, thieves not in the van count as arrested for score; if it is not, they are assumed to walk back.
+- **Win:** the thief holding the target reaches the van, even a van tile another thief already stands on. The heist ends at that moment. If the alarm is running, thieves not in the van count as arrested for score; if it is not, they are assumed to walk back.
+- **The van is safe (3.1).** Thieves in the van are never seen or arrested, by guards, by hunting guards under the alarm, or when the police arrive.
 - **Lose:** every thief is arrested before the target is taken, or the thief holding the target is arrested before reaching the van.
 - The police arriving needs no separate rule: it arrests everyone not in the van, which triggers one of the two conditions above.
 - An arrested thief who is not holding the target does not end the heist. They cost score.

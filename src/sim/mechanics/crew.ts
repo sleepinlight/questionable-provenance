@@ -6,7 +6,7 @@ import { add, manhattan, same } from '../grid.ts';
 import { moveOptions } from '../preview.ts';
 import { fixtureDef, register, thiefDef } from '../registry.ts';
 import { ACTION_AP, NOISE } from '../tuning.ts';
-import { canEnter, fixturesAt, moveRange } from '../world.ts';
+import { canEnter, fixturesAt, moveRange, sharesTile } from '../world.ts';
 
 register({
   id: 'crew',
@@ -26,7 +26,7 @@ register({
           if (!canEnter(state, p, { type: 'thief', kind: thief.kind })) return `cannot enter ${p.x},${p.y}`;
         }
         if (same(p, thief.pos)) return 'a move must end on another tile';
-        if (state.crew.some((t) => t !== thief && same(t.pos, p))) return 'a move cannot end on another thief';
+        if (!sharesTile(state, p) && state.crew.some((t) => t !== thief && same(t.pos, p))) return 'a move cannot end on another thief';
         return null;
       },
       apply(ctx, action, thief) {

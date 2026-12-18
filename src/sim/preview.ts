@@ -5,7 +5,7 @@
 import { add, DIRS, same } from './grid.ts';
 import type { Dir, Point, State, ThiefKind } from './types.ts';
 import { visibleWatched } from './view.ts';
-import { canEnter, crewMember, moveRange, tileIndex } from './world.ts';
+import { canEnter, crewMember, moveRange, sharesTile, tileIndex } from './world.ts';
 
 export interface MoveOption {
   to: Point;
@@ -45,6 +45,6 @@ export function moveOptions(state: State, kind: ThiefKind): MoveOption[] {
     }
   }
   return [...best.values()].filter(
-    (o) => !same(o.to, thief.pos) && !state.crew.some((t) => t !== thief && same(t.pos, o.to)),
+    (o) => !same(o.to, thief.pos) && (sharesTile(state, o.to) || !state.crew.some((t) => t !== thief && same(t.pos, o.to))),
   );
 }
