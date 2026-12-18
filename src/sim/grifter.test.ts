@@ -3,8 +3,8 @@
 // Crews are three (CREW_SIZE); the third thief waits in the van.
 
 import { describe, expect, it } from 'vitest';
-import { newState } from './museum.ts';
-import { handMadeMuseum } from './museums/index.ts';
+import roomText from './grifter-test.txt?raw';
+import { newState, parseMuseum } from './museum.ts';
 import { decodeReplay } from './replay.ts';
 import { check, step } from './step.ts';
 import { end, move, put, run, setup } from './test-helpers.ts';
@@ -142,7 +142,7 @@ export const GRIFTER_TEST_GHOST =
 describe('the Grifter test room', () => {
   const play = (text: string) => {
     const r = decodeReplay(text);
-    let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
+    let s = newState(parseMuseum('grifter-test', roomText), r.crew, r.seed);
     const events: SimEvent[] = [];
     for (const a of r.actions) {
       if (check(s, a)) break; // the rest of the plan no longer applies
