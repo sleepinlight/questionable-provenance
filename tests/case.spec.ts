@@ -96,8 +96,10 @@ test('a heist won here ends on the debrief: score, other crews, the share line, 
   await expect(debrief.locator('.debrief-score .total')).toContainText('1340');
   await expect(debrief.locator('.debrief-best')).toHaveText('First win for this crew here.');
   // How many crews can win depends on how many thieves are built, so check the line's form, not its count.
+  // A worker counts them (#113): the line says it is counting, then fills in.
   await expect(debrief.locator('.debrief-others')).toHaveText(
     /^(Yours is the only crew there is to pick for now\.|None of the other \d+ crews could pull this off\.|\d+ other crews? can pull this off\.)$/,
+    { timeout: 20_000 },
   );
   await expect(debrief.locator('.debrief-share code')).toHaveText('Questionable Provenance museum-1 · Muscle / Safecracker / Forger · 8 turns · ghost');
   await page.screenshot({ path: 'screenshots/debrief.png' });
@@ -148,4 +150,45 @@ test('the debrief still shows when storage refuses the write', async ({ page }) 
   await playLastMove(page);
   await expect(page.locator('.debrief-best')).toHaveText(/Could not save this win/);
   await expect(page.locator('.debrief-share code')).toContainText('8 turns · ghost');
+});
+
+test('the crew checks come from the crews worker, never the page itself (#113)', async ({ page }) => {
+  // A worker that never answers: neither screen may work the answer out on the main thread instead.
+  await page.addInitScript(() => {
+    window.Worker = class {
+      onmessage: unknown = null;
+      postMessage(): void {}
+      terminate(): void {}
+    } as unknown as typeof Worker;
+  });
+  await page.goto('/?seed=museum-1&view=2d');
+  for (const k of ['muscle', 'safecracker', 'forger']) await page.locator(`[data-thief="${k}"]`).click();
+  await expect(page.locator('.case-go')).toHaveText('Checking the crew…');
+  await expect(page.locator('.case-go')).toBeDisabled();
+  await page.screenshot({ path: 'screenshots/case-checking.png' });
+
+  await playLastMove(page);
+  await expect(page.locator('.debrief')).toBeVisible();
+  await expect(page.locator('.debrief-others')).toHaveText('Counting the other crews…');
+});
+
+test('a crews worker that fails leaves neither screen waiting (#113)', async ({ page }) => {
+  // A worker that fails to load: the crew may start, and the debrief drops the line.
+  await page.addInitScript(() => {
+    window.Worker = class {
+      onmessage: unknown = null;
+      onerror: ((e: unknown) => void) | null = null;
+      postMessage(): void {
+        setTimeout(() => this.onerror?.(new Event('error')), 0);
+      }
+      terminate(): void {}
+    } as unknown as typeof Worker;
+  });
+  await page.goto('/?seed=museum-1&view=2d');
+  for (const k of ['muscle', 'safecracker', 'forger']) await page.locator(`[data-thief="${k}"]`).click();
+  await expect(page.locator('.case-go')).toHaveText('Start the heist');
+
+  await playLastMove(page);
+  await expect(page.locator('.debrief')).toBeVisible();
+  await expect(page.locator('.debrief-others')).toHaveText('');
 });
