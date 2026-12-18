@@ -1,6 +1,6 @@
 Built: the 24 Playwright tests now run in CI. One reusable workflow, `.github/workflows/browser-tests.yml`,
-installs the Chromium headless shell, runs `npx playwright test`, and uploads `screenshots/`, `test-results/`
-and `playwright-report/` when a test fails. The pull request checks call it as a `browser` job beside `check`,
+installs the Chromium headless shell, runs `npx playwright test`, and uploads `screenshots/` and `test-results/`
+when a test fails. The pull request checks call it as a `browser` job beside `check`,
 so it adds no wait to the slower fun step. The deploy calls it beside `build`, and the deploy job waits on both:
 a failing browser test now stops a broken main from being published (Chaya chose this over a run that only reports).
 The 3D camera test (`board3d.spec.ts:43`) now has a 60 s limit, because on orbs it took 24 to over 30 s against the
