@@ -10,6 +10,7 @@
 
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
 import {
+  actionDef,
   allThieves,
   check,
   decodeReplay,
@@ -47,28 +48,22 @@ declare global {
   }
 }
 
-/** Quiet answers first: a left click does the first, a right click the second. */
-const ORDER = ['take', 'crack', 'pick', 'subdue', 'force', 'smash', 'knock'];
-const VERB: Record<string, string> = {
-  take: 'take the piece',
-  crack: 'crack the case, silent',
-  pick: 'pick the lock, 2 AP, silent',
-  subdue: 'subdue the guard',
-  force: 'force the door, loud',
-  smash: 'smash the case, loud',
-  knock: 'knock, loud: draws guards',
-};
-
 interface Entry {
   state: State;
   action: Action | null;
   events: SimEvent[];
 }
 
+/** An action a click on a tile can do, with its margin-note label. */
+interface TileAction {
+  action: Action;
+  label: string;
+}
+
 interface TileChoice {
   tile: Point;
-  left: Action | null;
-  right: Action | null;
+  left: TileAction | null;
+  right: TileAction | null;
 }
 
 export function startHeist(root: HTMLElement, options: HeistOptions): void {
@@ -121,6 +116,7 @@ class Heist {
   private cardAct: IconName | null = null;
   /** Markup last written to the crew bar and card, so a hover elsewhere does not rebuild them. */
   private drawn = { crew: '', info: '' };
+  private choiceCache: { state: State; thief: ThiefKind; choices: TileChoice[] } | null = null;
 
   constructor(
     root: HTMLElement,
@@ -220,18 +216,12 @@ class Heist {
     const state = this.state;
     const choice = this.choices().find((c) => same(c.tile, tile));
     const pick = choice && (button === 'left' ? choice.left : choice.right);
-    if (pick) return { kind: 'act', action: pick, text: VERB[pick.kind] ?? pick.kind };
-    const thief = state.crew.find((t) => same(t.pos, tile));
-    if (thief && button === 'left') {
-      return thief.kind === this.selected
-        ? { kind: 'none', why: `${name(thief.kind)} is selected.` }
-        : { kind: 'select', thief: thief.kind };
-    }
+    if (pick) return { kind: 'act', action: pick.action, text: pick.label };
+    // A move wins over selecting whoever stands there: thieves share van
+    // tiles, and the carrier must be able to walk into an occupied one.
     const sel = this.selectedThief();
-    if (!sel) return { kind: 'none', why: 'Select a thief first: click one, or press 1 to 3.' };
-    if (sel.ap < 1) return { kind: 'none', why: `${name(sel.kind)} has no AP left. End the turn or pick another thief.` };
-    const option = this.moves().find((o) => same(o.to, tile));
-    if (option && button === 'left') {
+    const option = button === 'left' && sel && sel.ap >= 1 ? this.moves().find((o) => same(o.to, tile)) : undefined;
+    if (sel && option) {
       return {
         kind: 'act',
         action: { kind: 'move', thief: sel.kind, path: option.path },
@@ -240,6 +230,15 @@ class Heist {
           : `move ${option.path.length}, 1 AP`,
       };
     }
+    // Several thieves can share a van tile: each click selects the next one there.
+    const here = state.crew.filter((t) => same(t.pos, tile));
+    if (here.length > 0 && button === 'left') {
+      const i = here.findIndex((t) => t.kind === this.selected);
+      if (i >= 0 && here.length === 1) return { kind: 'none', why: `${name(here[0]!.kind)} is selected.` };
+      return { kind: 'select', thief: here[(i + 1) % here.length]!.kind };
+    }
+    if (!sel) return { kind: 'none', why: 'Select a thief first: click one, or press 1 to 3.' };
+    if (sel.ap < 1) return { kind: 'none', why: `${name(sel.kind)} has no AP left. End the turn or pick another thief.` };
     return { kind: 'none', why: `Out of ${name(sel.kind)}'s reach this move (${thiefDef(sel.kind).move} tiles).` };
   }
 
@@ -341,27 +340,63 @@ class Heist {
     return sel && sel.ap >= 1 ? moveOptions(this.state, sel.kind) : [];
   }
 
-  /** Tiles where a click does something other than move, for the selected thief. */
+  /**
+   * Tiles where a click does something other than move, for the selected
+   * thief: every legal action of any registered mechanic. An action that
+   * walks a path other than a move, such as the Muscle's drag, is a right
+   * click on the tile where the thief ends, by its shortest path, since a left
+   * click there is the move. Cached per state and selection, since hovering
+   * asks for it several times per refresh.
+   */
   private choices(): TileChoice[] {
     const state = this.state;
     const sel = this.selectedThief();
     if (!sel || state.status !== 'playing') return [];
-    const byTile = new Map<string, { tile: Point; actions: Action[] }>();
-    for (const a of legalActions(state)) {
-      if (a.thief !== sel.kind || !ORDER.includes(a.kind)) continue;
-      const tile = a.at ?? (a.kind === 'take' ? state.target.at : sel.pos);
-      if (!tile) continue;
+    if (this.choiceCache?.state === state && this.choiceCache.thief === sel.kind) return this.choiceCache.choices;
+    type Found = { action: Action; loud: boolean; what: string };
+    const label = ({ action, loud, what }: Found): TileAction => {
+      const def = actionDef(action.kind);
+      const parts = [what ? `${action.kind} ${what}` : action.kind];
+      if (def && def.cost !== 1) parts.push(`${def.cost} AP`);
+      // A skill is a thief's quiet answer; say so, as loud answers say they are loud.
+      if (loud) parts.push('loud');
+      else if (def?.skill) parts.push('silent');
+      return { action, label: parts.join(', ') };
+    };
+    const byTile = new Map<string, { tile: Point; actions: Found[]; walked: Found | null }>();
+    const entry = (tile: Point) => {
       const key = `${tile.x},${tile.y}`;
-      const entry = byTile.get(key) ?? { tile, actions: [] };
-      entry.actions.push(a);
-      byTile.set(key, entry);
+      const e = byTile.get(key) ?? { tile, actions: [], walked: null };
+      byTile.set(key, e);
+      return e;
+    };
+    for (const action of legalActions(state)) {
+      if (action.thief !== sel.kind || action.kind === 'move') continue;
+      // A dry run says where it acts, what on, and whether it is loud. step() is pure.
+      const { events } = step(state, action);
+      const loud = events.some((e) => e.type === 'noise');
+      if (action.path) {
+        const tile = walk(sel.pos, action.path).at(-1) ?? sel.pos;
+        const e = entry(tile);
+        const what = action.at ? actedOn(state, action.at, sel.pos, events) : '';
+        if (!e.walked || action.path.length < (e.walked.action.path?.length ?? 0)) e.walked = { action, loud, what: `${what} here`.trim() };
+        continue;
+      }
+      const tile = action.at ?? events.map((e) => ('at' in e ? e.at : null)).find((p) => p) ?? sel.pos;
+      entry(tile).actions.push({ action, loud, what: actedOn(state, tile, sel.pos, events) });
     }
-    return [...byTile.values()].map(({ tile, actions }) => {
-      actions.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
-      // Left-clicking yourself keeps you selected; knocking is a right click.
+    const choices = [...byTile.values()].map(({ tile, actions, walked }) => {
+      // Quiet answers first: a left click does the first, a right click the second.
+      actions.sort((a, b) => Number(a.loud) - Number(b.loud));
+      const labelled = actions.map(label);
+      // Left-clicking yourself keeps you selected; acting where you stand is a right click.
       const own = same(tile, sel.pos);
-      return { tile, left: own ? null : (actions[0] ?? null), right: own ? (actions[0] ?? null) : (actions[1] ?? null) };
+      const left = own ? null : (labelled[0] ?? null);
+      const right = (own ? labelled[0] : labelled[1]) ?? (walked ? label(walked) : null);
+      return { tile, left, right };
     });
+    this.choiceCache = { state, thief: sel.kind, choices };
+    return choices;
   }
 
   private overlay(): BoardOverlay {
@@ -372,7 +407,8 @@ class Heist {
     const sel = this.selectedThief();
     const options = this.moves();
     const hovered = this.hover && options.find((o) => same(o.to, this.hover!));
-    const onAction = this.hover && this.choices().some((c) => same(c.tile, this.hover!));
+    // A left click on a tile action replaces the move, so its path is not drawn.
+    const onAction = this.hover && this.choices().some((c) => c.left && same(c.tile, this.hover!));
     return {
       selected: this.selected,
       reachable: options.map((o) => ({ tile: o.to, exposed: o.exposed })),
@@ -382,7 +418,7 @@ class Heist {
           : null,
       actions: this.choices().map((c) => ({
         tile: c.tile,
-        label: [c.left && `click: ${VERB[c.left.kind]}`, c.right && `right-click: ${VERB[c.right.kind]}`].filter(Boolean).join('\n'),
+        label: [c.left && `click: ${c.left.label}`, c.right && `right-click: ${c.right.label}`].filter(Boolean).join('\n'),
       })),
       nextTurn: forecast,
       hover: this.hover,
@@ -497,19 +533,27 @@ function describe(e: SimEvent): string | null {
       return `${name(e.thief)} has the piece.`;
     case 'won':
       return 'The piece is in the van.';
-    case 'doorPicked':
-      return `${name(e.thief)} picked the lock.`;
-    case 'doorForced':
-      return `${name(e.thief)} forced the door. Loud.`;
-    case 'caseOpened':
-      return `${name(e.thief)} opened the case.`;
-    case 'caseSmashed':
-      return `${name(e.thief)} smashed the case. Loud.`;
-    case 'subdued':
-      return `${name(e.thief)} subdued ${e.guard}.`;
-    default:
+    case 'knocked':
+      // The noise line says it.
       return null;
+    default: {
+      // A mechanic's event, such as doorPicked or subdued: who, what, and on which guard.
+      const fields = e as { type: string; thief?: ThiefKind; guard?: string };
+      if (!fields.thief) return null;
+      const what = fields.type.replace(/[A-Z]/g, (c) => ` ${c.toLowerCase()}`);
+      return `${name(fields.thief)}: ${what}${fields.guard ? ` ${fields.guard}` : ''}.`;
+    }
   }
+}
+
+/** What an action on this tile acts on, for its label: "the piece", "the door", "the guard", or nothing where the thief stands. */
+function actedOn(state: State, tile: Point, own: Point, events: readonly SimEvent[]): string {
+  if (events.some((e) => e.type === 'targetTaken')) return 'the piece';
+  // A guard standing (or lying) in a doorway is what is acted on, not the door.
+  if (state.guards.some((g) => same(g.pos, tile))) return 'the guard';
+  const fixture = state.fixtures.find((f) => same(f.pos, tile));
+  if (fixture) return `the ${fixture.kind}`;
+  return same(tile, own) ? '' : 'there';
 }
 
 function name(kind: ThiefKind): string {

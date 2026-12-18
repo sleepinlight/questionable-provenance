@@ -71,3 +71,26 @@ export function walkProgress(ms: number, tiles: number): number {
   const k = Math.min(1, (ms - steady) / (MOTION.settle * MOTION.stepMs));
   return tiles - 1 + 1 - (1 - k) ** MOTION.settle;
 }
+
+/**
+ * Where a piece stands when several share a tile, such as thieves in the van:
+ * an offset from the tile's centre in tiles, small enough that the piece is
+ * still over its own tile. index is its place among the count sharing it.
+ */
+export function crowdOffset(index: number, count: number): { dx: number; dy: number } {
+  if (count <= 1) return { dx: 0, dy: 0 };
+  if (count === 2) return { dx: index === 0 ? -0.22 : 0.22, dy: 0 };
+  if (count === 3) return [{ dx: -0.24, dy: -0.14 }, { dx: 0.24, dy: -0.14 }, { dx: 0, dy: 0.2 }][index]!;
+  const a = (index / count) * Math.PI * 2;
+  return { dx: Math.cos(a) * 0.28, dy: Math.sin(a) * 0.28 };
+}
+
+/** Each thief's crowd offset, for a crew whose members may share tiles. */
+export function crowdOffsets(crew: readonly { kind: string; pos: { x: number; y: number } }[]): Map<string, { dx: number; dy: number }> {
+  const out = new Map<string, { dx: number; dy: number }>();
+  for (const t of crew) {
+    const here = crew.filter((o) => o.pos.x === t.pos.x && o.pos.y === t.pos.y);
+    out.set(t.kind, crowdOffset(here.indexOf(t), here.length));
+  }
+  return out;
+}
