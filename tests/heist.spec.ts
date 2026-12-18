@@ -118,7 +118,7 @@ test('a left click never runs a loud action: the Muscle smashes a case only by r
   await page.keyboard.press('1');
   const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 8, y: 14 }));
   await page.mouse.move(c.x, c.y);
-  await expect(page.locator('.heist-click')).toContainText('Click: nothing. Loud actions take a right-click. Right-click: smash the case, loud.');
+  await expect(page.locator('.heist-click')).toContainText('Click: nothing. Right-click: smash the case, loud.');
   await page.screenshot({ path: 'screenshots/heist-loud-right-click.png' });
   await page.mouse.click(c.x, c.y);
   await settled(page);

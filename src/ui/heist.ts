@@ -60,6 +60,7 @@ interface Entry {
 interface TileAction {
   action: Action;
   label: string;
+  loud: boolean;
 }
 
 interface TileChoice {
@@ -269,7 +270,7 @@ class Heist {
     }
     if (!sel) return { kind: 'none', why: 'Select a thief first: click one, or press 1 to 3.' };
     // Only a loud action is here, and a left click never runs one.
-    if (button === 'left' && choice?.right) return { kind: 'none', why: 'Click: nothing. Loud actions take a right-click.' };
+    if (button === 'left' && !choice?.left && choice?.right?.loud) return { kind: 'none', why: 'Click: nothing.' };
     // A distant tile: a travel order (SPEC.md 3.2), by a route that avoids watched tiles and closed doors.
     if (button === 'left' && travelRoute(state, sel.kind, tile)) {
       return { kind: 'travel', thief: sel.kind, text: `travel there over several turns; the rest wait. Stops when anything new shows` };
@@ -424,7 +425,7 @@ class Heist {
       // A skill is a thief's quiet answer; say so, as loud answers say they are loud.
       if (loud) parts.push('loud');
       else if (skill) parts.push('silent');
-      return { action, label: parts.join(', ') };
+      return { action, label: parts.join(', '), loud };
     };
     const byTile = new Map<string, { tile: Point; actions: Found[]; walked: Found | null }>();
     const entry = (tile: Point) => {
