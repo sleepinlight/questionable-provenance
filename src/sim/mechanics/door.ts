@@ -4,14 +4,14 @@
 // guards included, until the Safecracker picks the lock (safecracker.ts) or
 // the Muscle forces it (muscle.ts). Electronic doors are a separate mechanic.
 // A forced door is evidence (3.5). Any thief next to a closed door can peek
-// through it (3.10). Gallery doors are flung open in the first security phase
+// through it, and through an electronic door too (Chaya, #98) (3.10). Gallery doors are flung open in the first security phase
 // after the alarm starts, whatever started it (3.6). A door a guard walks
 // through, or that is flung open, stays open until a thief closes it.
 //
 // Map characters: + closed door, G closed gallery door, L locked door.
 
 import { adjacent, same } from '../grid.ts';
-import { fixture, register, type ActionDef } from '../registry.ts';
+import { fixture, fixtureDef, register, type ActionDef } from '../registry.ts';
 import { CLOSE_DOOR_AP, PEEK_AP } from '../tuning.ts';
 import type { Point, State } from '../types.ts';
 import { fixtureOf, guardAt, npcAt, thiefAt } from '../world.ts';
@@ -40,6 +40,11 @@ declare module '../types.ts' {
     /** A thief looked through a closed door: the crew sees from the doorway until the turn ends. */
     peeked: { thief: ThiefKind; at: Point };
   }
+}
+
+/** The fixture a thief can peek through on p, if any: a door of either kind (fixtureDef peekable). */
+function peekableAt(state: State, p: Point) {
+  return state.fixtures.find((f) => same(f.pos, p) && fixtureDef(f.kind).peekable === true);
 }
 
 /** True while the door stands open, or someone stands in the doorway. */
@@ -87,6 +92,7 @@ register({
       glyph: (f) => (f.locked ? 'L' : f.forced ? 'F' : f.open ? '/' : f.gallery ? 'G' : '+'),
       blocksMove: (_state, f) => f.locked,
       blocksSight: (state, f) => !doorOpen(state, f.pos),
+      peekable: true,
     }),
   ],
   evidence: (state) => state.fixtures.filter((f) => f.kind === 'door' && f.forced).map((f) => ({ ...f.pos })),
@@ -154,7 +160,7 @@ register({
       cost: PEEK_AP,
       skill: false,
       check(state, action, thief) {
-        const door = action.at && fixtureOf(state, action.at, 'door');
+        const door = action.at && peekableAt(state, action.at);
         if (!door) return 'no door there';
         if (!adjacent(door.pos, thief.pos)) return 'not next to the door';
         if (doorOpen(state, door.pos)) return 'the door is open';
@@ -167,7 +173,7 @@ register({
       },
       options: (state, thief) =>
         state.fixtures
-          .filter((f) => f.kind === 'door' && adjacent(f.pos, thief.pos))
+          .filter((f) => fixtureDef(f.kind).peekable === true && adjacent(f.pos, thief.pos))
           .map((f) => ({ kind: 'peek', thief: thief.kind, at: { ...f.pos } })),
     },
   ],
