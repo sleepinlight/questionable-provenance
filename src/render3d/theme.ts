@@ -6,7 +6,7 @@
 // alarm red, guard slate and each thief's colour) come from src/ui/palette.ts
 // and are not repeated here.
 
-import { MOTION, PALETTE, thiefColour } from '../ui/palette.ts';
+import { MOTION, PALETTE, PANELS, thiefColour } from '../ui/palette.ts';
 
 export { thiefColour };
 export { crowdOffsets, MOTION, walkMs, walkProgress } from '../ui/palette.ts';
@@ -253,12 +253,8 @@ export const OVERLAY = {
 
 /** Camera: a fixed three-quarter angle with no perspective (SPEC.md 8). */
 export const CAMERA = {
-  /**
-   * CSS pixels the heist screen's panels cover along each edge: the top bar,
-   * the side panel and the crew bar with the info card (as in the flat view).
-   * The camera frames the board in the rest.
-   */
-  panels: { top: 56, right: 310, bottom: 254, left: 0 },
+  /** The heist screen's panels (src/ui/palette.ts); the camera frames the board in the rest. */
+  panels: PANELS,
   /** The heist opens with the whole map in the uncovered area, this much larger than a tight fit. */
   fitMargin: 1.04,
   minHeight: 6,

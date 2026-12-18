@@ -201,12 +201,6 @@ class Board3D implements BoardView3D {
           t = this.walk(tl, piece, e.from, e.path, t, true, crowdBefore.get(e.thief), crowdAfter.get(e.thief)) + TIMING.gap;
           break;
         }
-        case 'dragged': {
-          const piece = this.pieces.get(`g:${e.guard}`);
-          const start = moveStart.get(e.thief) ?? t;
-          if (piece) t = Math.max(t, this.walk(tl, piece, e.from, e.path, start, false) + TIMING.gap);
-          break;
-        }
         case 'guardMoved': {
           const piece = this.pieces.get(`g:${e.guard}`);
           if (!piece) break;
@@ -246,12 +240,24 @@ class Board3D implements BoardView3D {
           }
           break;
         }
-        default:
-          // Fixture changes (doors picked or forced, cases opened, the target
-          // taken) show when they happen; unknown events are skipped.
+        default: {
+          // Mechanics' events, read by their fields rather than their names.
+          const m = e as { type: string; thief?: string; guard?: string; at?: Point; from?: Point; path?: Point[] };
+          if (m.guard && m.from && m.path) {
+            // A guard moved by a thief, such as a body dragged by the Muscle,
+            // alongside that thief's walk and without turning.
+            const piece = this.pieces.get(`g:${m.guard}`);
+            const start = (m.thief ? moveStart.get(m.thief) : undefined) ?? t;
+            if (piece) t = Math.max(t, this.walk(tl, piece, m.from, m.path, start, false) + TIMING.gap);
+            break;
+          }
+          // Fixture changes (a door picked or forced, a case opened, the
+          // target taken) show when they happen; a thief acting at a tile
+          // takes a beat.
           refreshFixtures(t);
-          if (e.type === 'targetTaken' || e.type === 'caseSmashed' || e.type === 'doorForced' || e.type === 'doorPicked' || e.type === 'caseOpened') t += TIMING.step;
+          if (m.thief && m.at) t += TIMING.step;
           break;
+        }
       }
     }
     if (security !== null) t = Math.max(t, ...guardCursor.values());
@@ -378,10 +384,9 @@ class Board3D implements BoardView3D {
   private updateSheet(view: PlayerView): Promise<void> {
     if (!this.sheet || !this.layout) return Promise.resolve();
     const target = view.target.at;
-    const fixtures = view.fixtures.filter((f) => f.kind === 'door');
-    const drawn = JSON.stringify([view.surveyed, fixtures.map((f) => [f.pos, f.kind === 'door' && f.locked]), target]);
+    const drawn = JSON.stringify([view.surveyed, view.fixtures, target]);
     if (drawn === this.sheet.drawn) return Promise.resolve();
-    drawSheet(this.sheet.canvas, { layout: this.layout, surveyed: new Set(view.surveyed), fixtures, target });
+    drawSheet(this.sheet.canvas, { layout: this.layout, surveyed: new Set(view.surveyed), fixtures: view.fixtures, target });
     this.sheet.texture.needsUpdate = true;
     this.sheet.drawn = drawn;
     this.markDirty();

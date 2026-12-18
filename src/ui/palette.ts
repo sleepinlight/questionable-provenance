@@ -38,6 +38,14 @@ export function thiefColour(kind: ThiefKind): string {
   return THIEF_COLOURS[kind] ?? '#e9e4d8';
 }
 
+/**
+ * CSS pixels the heist screen's panels cover along each edge of the board:
+ * the top bar, the side panel on the right, and the crew bar with the info
+ * card along the bottom (--dock in src/ui/heist.css, plus margins). Both
+ * views frame the board in the rest; change these with heist.css.
+ */
+export const PANELS = { top: 56, right: 310, bottom: 254, left: 0 } as const;
+
 /** rgba() string for the ink colour at this opacity. */
 export function ink(alpha: number): string {
   return `rgba(${PALETTE.ink},${alpha})`;
