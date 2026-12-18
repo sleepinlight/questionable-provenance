@@ -2,9 +2,19 @@
 // local storage, each with the facts its provenance line needs. The debrief
 // screen calls addToCollection when a heist is won.
 
+/** The stolen target's own label, as the museum names it. */
+export interface PieceLabel {
+  readonly title: string;
+  readonly artist: string;
+  readonly year: string;
+  readonly note: string;
+}
+
 export interface Acquisition {
   /** The artwork seed; makeArtwork(seed) redraws the piece. */
   readonly seed: string;
+  /** The wall shows this label. Pieces saved before #131 have none and show the generated one. */
+  readonly label?: PieceLabel;
   readonly museum: string;
   readonly crew: readonly string[];
   readonly turns: number;
@@ -19,7 +29,10 @@ export const COLLECTION_KEY = 'questionable-provenance.collection.v1';
 function isAcquisition(x: unknown): x is Acquisition {
   if (typeof x !== 'object' || x === null) return false;
   const a = x as Record<string, unknown>;
+  const l = a.label as Record<string, unknown> | undefined;
   return (
+    (l === undefined ||
+      (typeof l === 'object' && l !== null && ['title', 'artist', 'year', 'note'].every((k) => typeof l[k] === 'string'))) &&
     typeof a.seed === 'string' &&
     typeof a.museum === 'string' &&
     Array.isArray(a.crew) &&

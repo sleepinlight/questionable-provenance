@@ -3,28 +3,25 @@
 //
 //   replay <replay> [--every]                 play a replay; print the final state, or every turn
 //   text <museum | replay>                    print a museum's start, or a replay's end, as text
-//   fuzz [--heists N] [--turns N] [--museum id] [--crews MS,M] [--seed N]
+//   fuzz [--heists N] [--turns N] [--museum id] [--crews MSF,FSM] [--seed N]
 //                                             random heists with every invariant checked every step
 //   search <museum> <crew> [--beam N] [--turn-beam N] [--moves N] [--turns N]
 //                                             the search bot plays one heist and prints its replay
-//   tournament [--museums a,b] [--crews MS,SM] [--turns N]
+//   tournament [--museums a,b] [--crews MSF,SMF] [--turns N]
 //                                             the search bot over every museum and crew, as a table
 //   fun [--museums a,b] [--searches N] [--heists N] [--turns N]
 //                                             fun metrics per museum against their healthy ranges, as Markdown;
 //                                             exits 1 if a museum cannot be won
 //
 // A museum is a hand-made id such as museum-1 or a path to a museum .txt file.
-// A crew is thief letters, such as MS.
+// A crew is thief letters, such as MSF.
 
 import { basename } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { funMetrics, measureMuseum } from '../src/bots/fun.ts';
-import { INVARIANTS } from '../src/bots/invariants.ts';
-import { fuzz } from '../src/bots/random.ts';
-import { replaySteps } from '../src/bots/replay.ts';
-import { searchHeist } from '../src/bots/search.ts';
+import { funMetrics, fuzz, INVARIANTS, measureMuseum, replaySteps, searchHeist } from '../src/bots/index.ts';
 import {
   allThieves,
+  crewSize,
   decodeReplay,
   encodeReplay,
   handMadeIds,
@@ -73,13 +70,12 @@ export function parseCrew(letters: string): ThiefKind[] {
   });
 }
 
-/** Every ordered-by-letter crew of up to `size` thieves, such as M, S, MS. */
+/** Every ordered-by-letter crew of exactly `size` thieves, such as MSF. */
 function allCrews(size: number): ThiefKind[][] {
   const kinds = allThieves().map((t) => t.kind);
   const out: ThiefKind[][] = [];
   const pick = (from: number, crew: ThiefKind[]) => {
-    if (crew.length > 0) out.push(crew);
-    if (crew.length === size) return;
+    if (crew.length === size) return void out.push(crew);
     for (let i = from; i < kinds.length; i++) pick(i + 1, [...crew, kinds[i]!]);
   };
   pick(0, []);
@@ -114,7 +110,7 @@ function cmdFuzz(args: Args, out: (s: string) => void): number {
   const museum = loadMuseum(args.flags.get('museum') ?? 'museum-1');
   const crews = args.flags.has('crews')
     ? args.flags.get('crews')!.split(',').map(parseCrew)
-    : allCrews(Math.min(3, museum.start.length));
+    : allCrews(crewSize(museum));
   const heists = num(args, 'heists', 5000);
   const maxTurns = num(args, 'turns', 60);
   const r = fuzz({ museum, crews, heists, maxTurns, seed: num(args, 'seed', 1) });
@@ -161,7 +157,7 @@ function median(xs: number[]): number | null {
 
 function cmdTournament(args: Args, out: (s: string) => void): number {
   const museums = (args.flags.get('museums')?.split(',') ?? [...handMadeIds]).map(loadMuseum);
-  const size = Math.min(3, ...museums.map((m) => m.start.length));
+  const size = Math.min(...museums.map(crewSize));
   const crews = args.flags.has('crews') ? args.flags.get('crews')!.split(',').map(parseCrew) : allCrews(size);
   const maxTurns = num(args, 'turns', 40);
   out(`${museums.length} museums: ${museums.map((m) => m.map.id).join(', ')}`);
@@ -171,7 +167,7 @@ function cmdTournament(args: Args, out: (s: string) => void): number {
     let played = 0;
     let ms = 0;
     for (const museum of museums) {
-      if (crew.length > museum.start.length) continue;
+      if (crew.length !== crewSize(museum)) continue;
       const r = searchHeist(newState(museum, crew, museum.map.id), { maxTurns });
       played += 1;
       ms += r.msPerTurn;
@@ -196,7 +192,7 @@ function cmdFun(args: Args, out: (s: string) => void): number {
   out('A museum no crew can win fails the check; other metrics out of range are flagged for a person to read.');
   let unwinnable = 0;
   for (const museum of museums) {
-    const crews = allCrews(Math.min(3, museum.start.length));
+    const crews = allCrews(crewSize(museum));
     const m = measureMuseum(museum, crews, options);
     const rows = funMetrics(m);
     if (rows.find((r) => r.metric === 'Winnable')!.verdict !== 'healthy') unwinnable += 1;

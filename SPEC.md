@@ -49,6 +49,7 @@ Stretch, only if layer 4 is in good shape, in this order: tonight's complication
 ### 3.3 Vision and detection
 - Guards see a 90 degree cone, 5 tiles long, blocked by walls and closed doors.
 - Cameras see a cone 6 tiles long and sweep between two fixed angles on a fixed cycle.
+- **Cover.** Tall room features (3.1) hide what is behind them at any range. **Low cover:** the tile directly behind a bench or display island, along a viewer's line of sight, is hidden from a viewer more than 3 tiles away; a viewer within 3 tiles sees over it. A thief hides behind a bench, never on it: standing on one never hides them. There is no crouch action. Cover applies to every viewer, guards, cameras and the crew alike, so a covered tile is simply not tinted, and the forecast and move previews agree.
 - Detection is checked on every tile a thief steps through and on every tile a guard steps through. No end-of-turn-only checks.
 - A thief in a watched tile is **seen**. What happens depends on distance:
   - **Close look** (a guard within 2 tiles): the alarm starts (3.6).
