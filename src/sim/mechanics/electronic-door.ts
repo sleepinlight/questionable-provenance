@@ -7,21 +7,24 @@
 //
 // Map characters: E locked electronic door, U unlocked electronic door.
 
-import { register, fixture, type Mover } from '../registry.ts';
+import { register, fixture, type FixtureOf, type Mover } from '../registry.ts';
 import type { Point, State } from '../types.ts';
 import { guardAt, npcAt, thiefAt } from '../world.ts';
 import { doorOpen } from './door.ts';
-import { lapse, type Held } from './terminal.ts';
+import { held, lapse, type Held } from './terminal.ts';
 
 declare module '../types.ts' {
   interface FixtureKinds {
     edoor: Held & {
       /** Locked as it rests, when nobody holds it. */
       resting: boolean;
-      /** Locked now: the resting lock, the other way round while the Hacker holds the door. */
-      locked: boolean;
     };
   }
+}
+
+/** True while this electronic door is locked: as it rests, the other way round while the Hacker holds it. */
+export function doorLocked(f: FixtureOf<'edoor'>): boolean {
+  return f.resting !== held(f);
 }
 
 /** True if this mover is the one standing in the doorway at p. */
@@ -37,11 +40,11 @@ register({
     fixture({
       kind: 'edoor',
       glyphs: {
-        E: () => ({ resting: true, locked: true, hacked: 0 }),
-        U: () => ({ resting: false, locked: false, hacked: 0 }),
+        E: () => ({ resting: true, hacked: 0 }),
+        U: () => ({ resting: false, hacked: 0 }),
       },
-      glyph: (f) => (f.locked ? 'E' : 'e'),
-      blocksMove: (state, f, mover) => f.locked && !standsIn(state, f.pos, mover),
+      glyph: (f) => (doorLocked(f) ? 'E' : 'e'),
+      blocksMove: (state, f, mover) => doorLocked(f) && !standsIn(state, f.pos, mover),
       blocksSight: (state, f) => !doorOpen(state, f.pos),
       peekable: true,
     }),

@@ -76,6 +76,11 @@ function bars(on: number, of: number, className = 'bars'): string {
   return `<span class="${className}">${Array.from({ length: of }, (_, i) => `<i${i < on ? '' : ' class="off"'}></i>`).join('')}</span>`;
 }
 
+/** Text made safe inside a double-quoted HTML attribute. */
+function attr(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+}
+
 function tileButton(t: Tile, pressed: boolean): string {
   const label = `${t.label}, ${costText(t)}${t.noise ? ', loud' : ''}${t.why ? ', not possible now' : ''}`;
   return (
@@ -106,7 +111,7 @@ export function infoCard(kind: ThiefKind, state: State | null, act: string | nul
     `<div class="card-who">` +
     `<div class="card-bust">${portrait(kind, 'bust')}</div>` +
     `<div class="card-id">` +
-    `<div class="card-name">${who.name}</div>` +
+    `<div class="card-name">${who.name}<span class="card-watch" title="${attr(who.watch)}" aria-label="${attr(who.watch)}">${WARN}</span></div>` +
     `<div class="card-role"><span class="card-chip" style="background:${thiefColour(kind)}"></span>${who.role}</div>` +
     `<div class="card-tag">${who.tagline}</div>` +
     `<dl class="card-stats">` +
@@ -119,8 +124,7 @@ export function infoCard(kind: ThiefKind, state: State | null, act: string | nul
     `<div class="card-detail"><div class="card-head"><b>${shown.label}</b>` +
     `<span class="card-c${shown.noise ? ' loud' : ''}">${costText(shown)}${shown.noise ? `, loud (noise ${shown.noise})` : ''}</span>` +
     (shown.why ? `<span class="card-why">Not now: ${shown.why}</span>` : '') +
-    `</div><span>${shown.note}</span></div>` +
-    `<div class="card-watch">${WARN}<span>${who.watch}</span></div>` +
+    `</div><span class="card-note" title="${attr(shown.note)}">${shown.note}</span></div>` +
     `</div>`
   );
 }
