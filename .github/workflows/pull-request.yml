@@ -1,0 +1,35 @@
+name: Pull request checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      # The unit tests include the checked-in replays (src/sim/heist.test.ts).
+      - name: Tests and checked-in replays
+        run: npm test
+      - name: Type check and build
+        run: npm run build
+      - name: Short fuzz
+        run: node tools/qp.mjs fuzz --heists 500
+      # Fails only when a hand-made museum cannot be won; other metrics out of
+      # range are marked in the job summary for a person to read.
+      - name: Fun metrics
+        # Naming bash turns on pipefail, so tee does not hide the exit code.
+        shell: bash
+        run: node tools/qp.mjs fun | tee -a "$GITHUB_STEP_SUMMARY"

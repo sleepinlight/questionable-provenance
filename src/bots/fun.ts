@@ -1,0 +1,311 @@
+// Fun metrics (issue #27): numbers the bots can measure that stand in for "is
+// it fun", per museum, with the healthy ranges from the team's Fun metrics
+// artifact. They are proxies; only playtests say whether a museum is fun.
+//
+// The search bot finds one win per search, so routes are found by searching
+// again with one way in left open, or with a skill the last win used
+// forbidden. Every win is replayed on the real museum and read from there.
+
+import { allThieves, encodeReplay, newState, same, step } from '../sim/index.ts';
+import type { Action, Museum, Point, ThiefKind } from '../sim/index.ts';
+import { fuzz } from './random.ts';
+import { searchHeist } from './search.ts';
+
+/** A guard move that passes within this many tiles of a thief is a close call. */
+export const CLOSE_CALL_TILES = 2;
+/** A route counts toward route spread when it wins within this many turns of the fastest win. */
+export const ROUTE_WINDOW = 3;
+/** Turn cap for the first search with each crew, the search bot's own default. */
+const SEARCH_TURNS = 40;
+/** Thieves SPEC section 4 plans; crew spread and dominance need them all. */
+const FULL_CREW = 6;
+/** Museum 1 is the tutorial and may have one way in (Fun metrics artifact). */
+const ONE_WAY_IN_OK = new Set(['museum-1']);
+
+/** What one heist did, read by replaying it on the real museum. */
+export interface HeistReading {
+  won: boolean;
+  turns: number;
+  /** Way in, how the case was opened and how each guard was handled, such as "door 7,5 by pick; case by crack; g1 avoided, g2 subdued". */
+  route: string;
+  /** The way in alone, such as "door 7,5". */
+  wayIn: string;
+  /** Guard moves that passed within CLOSE_CALL_TILES of a thief. */
+  closeCalls: number;
+  /** Closest any guard who was up came to any thief, in tiles (Manhattan), or null if none ever shared the board. */
+  tightest: number | null;
+}
+
+const key = (p: Point) => `${p.x},${p.y}`;
+const gap = (from: Point[], to: Point[]) => Math.min(Infinity, ...from.flatMap((a) => to.map((b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y))));
+
+/** Floor tiles next to the grounds: doors in the outer wall, later windows and the like. */
+export function entrances(museum: Museum): Point[] {
+  const { map } = museum;
+  const out: Point[] = [];
+  const outdoors = (x: number, y: number) =>
+    x >= 0 && y >= 0 && x < map.width && y < map.height && ['ground', 'street', 'van'].includes(map.terrain[y * map.width + x]!);
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      if (map.terrain[y * map.width + x] !== 'floor') continue;
+      if (outdoors(x + 1, y) || outdoors(x - 1, y) || outdoors(x, y + 1) || outdoors(x, y - 1)) out.push({ x, y });
+    }
+  }
+  return out;
+}
+
+/** Replay a heist on the museum and read its route and close calls. Throws if an action is illegal. */
+export function readHeist(museum: Museum, crew: ThiefKind[], actions: Action[]): HeistReading {
+  const doors = entrances(museum);
+  let state = newState(museum, crew, museum.map.id);
+  let wayIn: Point | null = null;
+  let closeCalls = 0;
+  let tightest = Infinity;
+  const heard = new Set<string>();
+  /** The first action that changed the fixture on each tile: a pick, a force, a crack, a smash. */
+  const changedBy = new Map<string, string>();
+  for (const a of actions) {
+    const before = new Map(state.fixtures.map((f) => [f.id, JSON.stringify(f)]));
+    const r = step(state, a);
+    state = r.state;
+    if (a.kind !== 'end') {
+      for (const f of state.fixtures) if (before.get(f.id) !== JSON.stringify(f) && !changedBy.has(key(f.pos))) changedBy.set(key(f.pos), a.kind);
+    }
+    const thieves = state.crew.map((t) => t.pos);
+    const up = state.guards.filter((g) => !g.subdued).map((g) => g.pos);
+    for (const e of r.events) {
+      if (e.type === 'moved') {
+        wayIn ??= e.path.find((p) => doors.some((d) => same(d, p))) ?? null;
+        tightest = Math.min(tightest, gap(e.path, up));
+      } else if (e.type === 'guardMoved') {
+        const d = gap(e.path, thieves);
+        if (d <= CLOSE_CALL_TILES) closeCalls += 1;
+        tightest = Math.min(tightest, d);
+      } else if (e.type === 'noise') {
+        for (const g of e.guards) heard.add(g);
+      }
+    }
+    tightest = Math.min(tightest, gap(thieves, up));
+  }
+  const fixtureAt = (p: Point) => museum.fixtures.find((f) => same(f.pos, p))?.kind ?? 'gap';
+  const by = (p: Point) => (changedBy.has(key(p)) ? ` by ${changedBy.get(key(p))}` : '');
+  const wayInText = wayIn ? `${fixtureAt(wayIn)} ${key(wayIn)}` : 'never inside';
+  const guards = state.guards.map((g) => `${g.id} ${g.subdued ? 'subdued' : heard.has(g.id) ? 'lured' : 'avoided'}`);
+  return {
+    won: state.status === 'won',
+    turns: state.turn,
+    route: [`${wayInText}${wayIn ? by(wayIn) : ''}`, `${fixtureAt(museum.targetAt)}${by(museum.targetAt)}`, ...guards].join('; '),
+    wayIn: wayInText,
+    closeCalls,
+    tightest: Number.isFinite(tightest) ? tightest : null,
+  };
+}
+
+/** The museum with every entrance but one walled up, so the search bot has to use that one. */
+function onlyEntrance(museum: Museum, keep: Point): Museum {
+  const shut = entrances(museum).filter((p) => !same(p, keep));
+  const terrain = [...museum.map.terrain];
+  for (const p of shut) terrain[p.y * museum.map.width + p.x] = 'wall';
+  return { ...museum, map: { ...museum.map, terrain }, fixtures: museum.fixtures.filter((f) => !shut.some((p) => same(p, f.pos))) };
+}
+
+export interface Win {
+  crew: ThiefKind[];
+  actions: Action[];
+  replay: string;
+  reading: HeistReading;
+}
+
+export interface MuseumFun {
+  museum: string;
+  /** Per crew: fastest win found and fastest win with the guards removed, in turns. */
+  crews: { crew: ThiefKind[]; fastest: number | null; noGuards: number | null }[];
+  /** The fastest win found for each distinct route. */
+  wins: Win[];
+  fastest: number | null;
+  noGuards: number | null;
+  searches: number;
+  luck: { heists: number; won: number };
+}
+
+export interface FunOptions {
+  /** Searches allowed when looking for more routes. */
+  maxSearches?: number;
+  /** Random bot heists for luck, rotating through the crews. */
+  randomHeists?: number;
+  /** Turn cap for the random bot, standing in for the night clock (#6). */
+  randomTurns?: number;
+}
+
+/** Play the search bot and the random bot on one museum with every crew given. */
+export function measureMuseum(museum: Museum, crews: ThiefKind[][], options: FunOptions = {}): MuseumFun {
+  const o = { maxSearches: 60, randomHeists: 600, randomTurns: 30, ...options };
+  const id = museum.map.id;
+  const routes = new Map<string, Win>();
+  const fastest = new Map<ThiefKind[], number>();
+  let searches = 0;
+
+  const search = (crew: ThiefKind[], board: Museum, exclude: string[], maxTurns: number): Win | null => {
+    searches += 1;
+    const r = searchHeist(newState(board, crew, id), { exclude, maxTurns });
+    if (!r.won) return null;
+    let reading: HeistReading;
+    try {
+      reading = readHeist(museum, crew, r.actions);
+    } catch {
+      return null; // a win with an entrance walled up can be illegal on the real museum
+    }
+    if (!reading.won) return null;
+    const win = { crew, actions: r.actions, replay: encodeReplay({ seed: id, crew, actions: r.actions }), reading };
+    const have = routes.get(reading.route);
+    if (!have || have.reading.turns > reading.turns) routes.set(reading.route, win);
+    fastest.set(crew, Math.min(fastest.get(crew) ?? Infinity, reading.turns));
+    return win;
+  };
+
+  const noGuards = new Map<ThiefKind[], number | null>();
+  const first = crews.map((crew) => {
+    const r = searchHeist(newState({ ...museum, guards: [] }, crew, id));
+    searches += 1;
+    noGuards.set(crew, r.won ? r.state.turn : null);
+    return { crew, win: search(crew, museum, [], SEARCH_TURNS) };
+  });
+
+  const best = Math.min(...fastest.values());
+  if (Number.isFinite(best)) {
+    // More routes: each way in alone, then the same search with each skill a win used forbidden.
+    const doors = entrances(museum);
+    const boards = [museum, ...(doors.length > 1 ? doors.map((d) => onlyEntrance(museum, d)) : [])];
+    type Job = { crew: ThiefKind[]; board: number; exclude: string[] };
+    const queue: Job[] = [];
+    const seen = new Set<string>();
+    const push = (job: Job) => {
+      const k = `${job.crew}|${job.board}|${[...job.exclude].sort()}`;
+      if (!seen.has(k)) {
+        seen.add(k);
+        queue.push(job);
+      }
+    };
+    const skills = (win: Win) => [...new Set(win.actions.map((a) => a.kind))].filter((k) => !['move', 'end', 'take'].includes(k));
+    for (const { crew, win } of first) {
+      seen.add(`${crew}|0|`); // searched above
+      if (!win) continue;
+      for (const k of skills(win)) push({ crew, board: 0, exclude: [k] });
+      for (let b = 1; b < boards.length; b++) push({ crew, board: b, exclude: [] });
+    }
+    for (let job = queue.shift(); job && searches < o.maxSearches; job = queue.shift()) {
+      const win = search(job.crew, boards[job.board]!, job.exclude, best + ROUTE_WINDOW);
+      if (win) for (const k of skills(win)) push({ ...job, exclude: [...job.exclude, k] });
+    }
+  }
+
+  const r = fuzz({ museum, crews, heists: o.randomHeists, maxTurns: o.randomTurns });
+  const minOf = (xs: (number | null)[]) => {
+    const n = xs.filter((x): x is number => x !== null);
+    return n.length ? Math.min(...n) : null;
+  };
+  const crewRows = crews.map((crew) => ({ crew, fastest: fastest.get(crew) ?? null, noGuards: noGuards.get(crew) ?? null }));
+  return {
+    museum: id,
+    crews: crewRows,
+    wins: [...routes.values()].sort((a, b) => a.reading.turns - b.reading.turns || a.reading.route.localeCompare(b.reading.route)),
+    fastest: minOf(crewRows.map((c) => c.fastest)),
+    noGuards: minOf(crewRows.map((c) => c.noGuards)),
+    searches,
+    luck: { heists: r.heists, won: r.outcomes.won },
+  };
+}
+
+export type Verdict = 'healthy' | 'out of range' | 'not yet measurable';
+
+export interface MetricRow {
+  metric: string;
+  value: string;
+  range: string;
+  verdict: Verdict;
+}
+
+function median(xs: number[]): number {
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
+}
+
+const pct = (n: number, of: number) => `${of ? ((n / of) * 100).toFixed(1) : '0'}%`;
+
+/** The eight metrics for one museum, each checked against its healthy range. */
+export function funMetrics(m: MuseumFun): MetricRow[] {
+  const row = (metric: string, value: string, range: string, ok: boolean | null): MetricRow => ({
+    metric,
+    value,
+    range,
+    verdict: ok === null ? 'not yet measurable' : ok ? 'healthy' : 'out of range',
+  });
+  const thieves = allThieves();
+  const rows: MetricRow[] = [];
+  const letters = (crew: ThiefKind[]) => crew.map((k) => thieves.find((t) => t.kind === k)!.letter).join('');
+  const won = m.crews.filter((c) => c.fastest !== null);
+
+  rows.push(
+    row(
+      'Winnable',
+      won.length ? `yes, ${won.length} of ${m.crews.length} crews: ${won.map((c) => `${letters(c.crew)} in ${c.fastest}`).join(', ')}` : 'no crew won',
+      'every hand-made museum',
+      won.length > 0,
+    ),
+  );
+
+  const trios = m.crews.filter((c) => c.crew.length === 3);
+  if (thieves.length < FULL_CREW) {
+    rows.push(row('Crew spread', `needs all six thieves (#6 to #9); ${thieves.length} exist`, '6 to 14 trios win, every thief in at least two', null));
+  } else {
+    const wonTrios = trios.filter((c) => c.fastest !== null);
+    const inTwo = thieves.every((t) => wonTrios.filter((c) => c.crew.includes(t.kind)).length >= 2);
+    rows.push(row('Crew spread', `${wonTrios.length} of ${trios.length} trios win; every thief in two: ${inTwo ? 'yes' : 'no'}`, '6 to 14 trios win, every thief in at least two', wonTrios.length >= 6 && wonTrios.length <= 14 && inTwo));
+  }
+
+  const near = m.fastest === null ? [] : m.wins.filter((w) => w.reading.turns <= m.fastest! + ROUTE_WINDOW);
+  const ways = new Set(near.map((w) => w.reading.wayIn)).size;
+  const minWays = ONE_WAY_IN_OK.has(m.museum) ? 1 : 2;
+  rows.push(
+    row(
+      'Route spread',
+      `${near.length} routes within ${ROUTE_WINDOW} turns of the fastest, ${ways} way${ways === 1 ? '' : 's'} in`,
+      `at least 3 routes, at least ${minWays} way${minWays === 1 ? '' : 's'} in`,
+      near.length >= 3 && ways >= minWays,
+    ),
+  );
+
+  rows.push(row('Dominance', 'needs trios (#6 to #9) and generated museums (#10)', 'no trio above 80% or below 10%; every thief in a top-five trio', null));
+
+  if (m.wins.length === 0) {
+    rows.push(row('Close calls', 'no wins to read', 'median 1 to 4 per win; half of wins within 2 tiles', false));
+  } else {
+    const calls = median(m.wins.map((w) => w.reading.closeCalls));
+    const tight = m.wins.filter((w) => w.reading.tightest !== null && w.reading.tightest <= CLOSE_CALL_TILES).length;
+    rows.push(
+      row(
+        'Close calls',
+        `median ${calls} per win over ${m.wins.length} wins; ${tight} of ${m.wins.length} get within ${CLOSE_CALL_TILES} tiles`,
+        `median 1 to 4 per win; half of wins within ${CLOSE_CALL_TILES} tiles`,
+        calls >= 1 && calls <= 4 && tight * 2 >= m.wins.length,
+      ),
+    );
+  }
+
+  rows.push(row('Ghost rate', 'needs the alarm (#6): until then being seen loses, so every win is a ghost', '30% to 70% of wins are ghosts; ghost possible in 80% of museums', null));
+
+  const waiting = m.fastest !== null && m.noGuards !== null ? m.fastest - m.noGuards : null;
+  rows.push(
+    row(
+      'Waiting',
+      waiting === null ? 'no win to compare' : `${waiting} turn${waiting === 1 ? '' : 's'} (fastest ${m.fastest}, ${m.noGuards} with no guards)`,
+      '2 to 6 turns',
+      waiting !== null && waiting >= 2 && waiting <= 6,
+    ),
+  );
+  rows.push(row('Waiting: night clock', 'needs the night clock (#6)', '5 to 10 turns to spare; median heist 18 to 25 turns', null));
+
+  rows.push(row('Luck', `${m.luck.won} of ${m.luck.heists} random heists won (${pct(m.luck.won, m.luck.heists)})`, 'under 2%', m.luck.won / Math.max(1, m.luck.heists) < 0.02));
+  return rows;
+}

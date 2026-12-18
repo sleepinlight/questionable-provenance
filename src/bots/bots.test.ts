@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decodeReplay, encodeReplay, handMadeMuseum, newState, step } from '../sim/index.ts';
+import { funMetrics, readHeist } from './fun.ts';
 import { checkStep } from './invariants.ts';
 import { fuzz } from './random.ts';
 import { replayState } from './replay.ts';
@@ -17,6 +18,41 @@ describe('search bot', () => {
     expect(played.status).toBe('won');
     expect(played.turn).toBe(r.state.turn);
   }, 30_000);
+});
+
+describe('fun metrics', () => {
+  it('reads the hand-written museum 1 win: service door picked, case cracked, one close call, gap of 1 tile', () => {
+    const replay = decodeReplay(
+      'qp1~museum-1~MS~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN',
+    );
+    // On turn 6 the gallery guard walks to 8,12, two tiles from the Safecracker at 7,14,
+    // then she walks past it through 7,12, one tile away.
+    expect(readHeist(museum, replay.crew, replay.actions)).toEqual({
+      won: true,
+      turns: 8,
+      route: 'door 7,5 by pick; case by crack; g1 avoided; g2 avoided',
+      wayIn: 'door 7,5',
+      closeCalls: 1,
+      tightest: 1,
+    });
+  });
+
+  it('fails a museum no crew wins and leaves metrics that need later issues unmeasured', () => {
+    const rows = funMetrics({
+      museum: 'museum-x',
+      crews: [{ crew: ['muscle'], fastest: null, noGuards: 6 }],
+      wins: [],
+      fastest: null,
+      noGuards: 6,
+      searches: 2,
+      luck: { heists: 100, won: 0 },
+    });
+    const verdict = (metric: string) => rows.find((r) => r.metric === metric)!.verdict;
+    expect(verdict('Winnable')).toBe('out of range');
+    expect(verdict('Ghost rate')).toBe('not yet measurable');
+    expect(verdict('Crew spread')).toBe('not yet measurable');
+    expect(verdict('Luck')).toBe('healthy');
+  });
 });
 
 describe('fuzz', () => {
