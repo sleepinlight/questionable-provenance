@@ -9,8 +9,8 @@
 import type { Action, AlarmCause, Dir, Fixture, FixtureKind, Point, SimEvent, State, Thief, ThiefKind } from './types.ts';
 import type { MuseumDraft } from './museum.ts';
 
-/** Something that moves on the board: fixtures use this to decide what blocks whom. */
-export type Mover = { type: 'thief'; kind: ThiefKind } | { type: 'guard'; id: string };
+/** Something that moves on the board: fixtures use this to decide what blocks whom. npc is night staff and the like (State.npcs). */
+export type Mover = { type: 'thief'; kind: ThiefKind } | { type: 'guard'; id: string } | { type: 'npc'; id: string };
 
 /** Tiles one guard, camera or other watcher sees right now. */
 export interface Watch {
@@ -42,11 +42,11 @@ export interface Ctx {
   /** Make a noise: emits the event and tells every mechanic's onNoise. */
   noise(noise: Noise): void;
   /**
-   * Walk a thief or guard along path, one tile at a time. After each tile a
-   * walking guard faces the way it stepped, onStep runs, the heist is won if
+   * Walk a thief, guard or npc along path, one tile at a time. After each tile a
+   * walking guard or npc faces the way it stepped, onStep runs, the heist is won if
    * the target's holder is on the van, and every thief is checked against
    * everything watched (3.3). Stops early when the heist ends or the next
-   * tile cannot be entered. Emits moved or guardMoved for the tiles walked,
+   * tile cannot be entered. Emits moved, guardMoved or npcMoved for the tiles walked,
    * then any seen, lost or won. Returns the tiles walked.
    */
   walk(mover: Mover, path: readonly Dir[], onStep?: (from: Point) => void): Point[];

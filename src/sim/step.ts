@@ -8,7 +8,7 @@ import { actionDef, allActions, allMechanics, thiefDef, type Ctx, type Mover, ty
 import { nextRandom } from './rng.ts';
 import { footsteps, observe } from './sight.ts';
 import { AP_PER_TURN } from './tuning.ts';
-import type { Action, Point, SimEvent, State, StepResult } from './types.ts';
+import type { Action, Dir, Point, SimEvent, State, StepResult } from './types.ts';
 import { allWatches, canEnter, crewMember, sees, terrainAt, tileIndex } from './world.ts';
 
 /** Why this action is illegal now, or null if step() will accept it. */
@@ -85,9 +85,13 @@ export function forecast(state: State): WatcherForecast[] {
   for (const m of allMechanics()) m.securityPhase?.(ctx);
   const paths = new Map<string, Point[]>();
   for (const e of events) {
-    if (e.type === 'guardMoved') paths.set(e.guard, [...(paths.get(e.guard) ?? []), ...e.path]);
+    if (e.type !== 'guardMoved' && e.type !== 'npcMoved') continue;
+    const by = e.type === 'guardMoved' ? e.guard : e.npc;
+    paths.set(by, [...(paths.get(by) ?? []), ...e.path]);
   }
-  return [...watched].map(([by, tiles]) => ({ by, path: paths.get(by) ?? [], tiles: [...tiles.values()] }));
+  // Night staff watch nothing yet, so they appear only by the paths they walk.
+  const ids = new Set([...watched.keys(), ...paths.keys()]);
+  return [...ids].map((by) => ({ by, path: paths.get(by) ?? [], tiles: [...(watched.get(by)?.values() ?? [])] }));
 }
 
 /** State is plain data, so a JSON round trip copies it, and faster than structuredClone. */
@@ -102,7 +106,7 @@ function endTurn(ctx: Ctx): void {
   // Footsteps fade, and peeks close, at the end of the player phase (3.10).
   state.footsteps = [];
   state.peeks = [];
-  const before = new Map(state.guards.map((g) => [g.id, { ...g.pos }]));
+  const before = new Map([...state.guards, ...state.npcs].map((g) => [g.id, { ...g.pos }]));
   // An alarm that starts during this security phase counts from the next turn.
   const alarmed = state.alarm !== null;
   for (const m of allMechanics()) {
@@ -196,11 +200,11 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
 
   const over = (): boolean => state.status !== 'playing';
 
-  const posOf = (mover: Mover): { pos: Point } => {
+  const bodyOf = (mover: Mover): { pos: Point; facing?: Dir } => {
     const m =
       mover.type === 'thief'
         ? state.crew.find((t) => t.kind === mover.kind)
-        : state.guards.find((g) => g.id === mover.id);
+        : (mover.type === 'guard' ? state.guards : state.npcs).find((g) => g.id === mover.id);
     if (!m) throw new Error(`no ${mover.type} ${mover.type === 'thief' ? mover.kind : mover.id}`);
     return m;
   };
@@ -234,7 +238,7 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
       }
     },
     walk(mover, path, onStep) {
-      const body = posOf(mover);
+      const body = bodyOf(mover);
       const from = { ...body.pos };
       const walked: Point[] = [];
       const outer = buffer;
@@ -245,7 +249,7 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
         const to = add(prev, d);
         if (!canEnter(state, to, mover)) break;
         body.pos = to;
-        if (mover.type === 'guard') state.guards.find((g) => g.id === mover.id)!.facing = d;
+        if (mover.type !== 'thief') body.facing = d;
         walked.push(to);
         onStep?.(prev);
         if (over()) break;
@@ -260,10 +264,8 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
       buffer = outer;
       if (walked.length > 0) {
         if (mover.type === 'thief') emit({ type: 'moved', thief: mover.kind, from, path: walked });
-        else {
-          const g = state.guards.find((x) => x.id === mover.id)!;
-          emit({ type: 'guardMoved', guard: mover.id, from, path: walked, facing: g.facing });
-        }
+        else if (mover.type === 'guard') emit({ type: 'guardMoved', guard: mover.id, from, path: walked, facing: body.facing! });
+        else emit({ type: 'npcMoved', npc: mover.id, from, path: walked, facing: body.facing! });
       }
       for (const e of after) emit(e);
       return walked;

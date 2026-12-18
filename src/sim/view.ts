@@ -1,15 +1,23 @@
 // The player's view of a state (SPEC.md 3.10). Every renderer, preview and
 // interface reads this instead of the full state: rooms the crew has seen
-// into, fixtures on the plan or seen, guards only while a thief can see them,
+// into, fixtures on the plan or seen, guards and night staff only while a thief can see them,
 // a marker where each guard was last seen, and footstep ripples.
 
 import { crewSees, eyes, guardInView } from './sight.ts';
 import { forecast } from './step.ts';
-import type { Alarm, Fixture, Guard, MuseumMap, Point, State, Thief, ThiefKind } from './types.ts';
+import type { Alarm, Dir, Fixture, Guard, MuseumMap, NpcKind, Point, State, Thief, ThiefKind } from './types.ts';
 import { allWatches, evidenceAt, sightMap, tileIndex } from './world.ts';
 
 /** A guard as the crew sees it: where it is and what it does, never its route. */
 export type GuardSighting = Pick<Guard, 'id' | 'pos' | 'facing' | 'mode' | 'investigate' | 'subdued' | 'doubted'>;
+
+/** Night staff as the crew sees them: who, where and which way they face. */
+export interface NpcSighting {
+  id: string;
+  kind: NpcKind;
+  pos: Point;
+  facing: Dir;
+}
 
 export interface PlayerView {
   map: MuseumMap;
@@ -24,6 +32,8 @@ export interface PlayerView {
   surveyed: number[];
   /** Guards the crew can see now, up or subdued. investigate is where one is heading off its route. */
   guards: GuardSighting[];
+  /** Night staff the crew can see now, shown like guards (3.10) and never with their route. */
+  npcs: NpcSighting[];
   /** Where guards that left sight were last seen. */
   lastSeen: { guard: string; pos: Point }[];
   /** Footstep ripples from guards the crew heard but cannot see. */
@@ -65,6 +75,9 @@ export function playerView(state: State): PlayerView {
     fixtures: structuredClone(state.fixtures.filter((f) => known.has(f.id))),
     surveyed: [...state.surveyed],
     guards,
+    npcs: state.npcs
+      .filter((n) => guardInView(state, grid, n, from))
+      .map(({ id, kind, pos, facing }) => ({ id, kind, pos: { ...pos }, facing })),
     lastSeen: state.lastSeen.filter((l) => !shown.has(l.guard)).map((l) => ({ guard: l.guard, pos: { ...l.pos } })),
     footsteps: state.footsteps.map((p) => ({ ...p })),
     watched: visibleWatched(state),
@@ -95,15 +108,22 @@ export interface NextTurn {
   watched: Point[];
   /** The tiles each visible guard will walk, start excluded, in order. */
   guardPaths: { guard: string; path: Point[] }[];
+  /** The tiles each visible night staff member will walk, start excluded, in order. */
+  npcPaths: { npc: string; path: Point[] }[];
 }
 
-/** What the next security phase will do if the turn ends now, for watchers the crew can see. */
+/** What the next security phase will do if the turn ends now, for watchers and staff the crew can see. */
 export function nextTurn(state: State): NextTurn {
   const visible = visibleWatchers(state);
-  const f = forecast(state).filter((w) => visible.has(w.by));
+  const grid = sightMap(state);
+  const from = eyes(state);
+  const staff = new Set(state.npcs.filter((n) => guardInView(state, grid, n, from)).map((n) => n.id));
+  const all = forecast(state);
+  const f = all.filter((w) => visible.has(w.by));
   return {
     watched: unique(state, f.flatMap((w) => w.tiles)),
     guardPaths: f.filter((w) => w.path.length > 0).map((w) => ({ guard: w.by, path: w.path })),
+    npcPaths: all.filter((w) => staff.has(w.by) && w.path.length > 0).map((w) => ({ npc: w.by, path: w.path })),
   };
 }
 

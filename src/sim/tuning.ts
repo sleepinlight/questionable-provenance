@@ -38,6 +38,8 @@ export const GUARD_PATROL_MOVE = 2;
 export const GUARD_INVESTIGATE_MOVE = 2;
 /** Tiles a hunting guard moves per turn (3.6). */
 export const GUARD_HUNT_MOVE = 4;
+/** Tiles night staff walk per security phase along their route (section 5). Chosen: a cleaner's pace, under a patrolling guard's. */
+export const STAFF_MOVE = 1;
 
 /** Noise radius in tiles by cause (3.4). */
 export const NOISE = {

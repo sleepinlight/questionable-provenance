@@ -4,7 +4,7 @@
 import { add, cone, DIRS, same } from './grid.ts';
 import { allMechanics, fixtureDef, thiefDef, type FixtureOf, type Mover, type Watch } from './registry.ts';
 import { HEAVY_CARRY_MOVE } from './tuning.ts';
-import type { Dir, Fixture, FixtureKind, Guard, MuseumMap, Point, State, Terrain, Thief, ThiefKind } from './types.ts';
+import type { Dir, Fixture, FixtureKind, Guard, MuseumMap, Npc, Point, State, Terrain, Thief, ThiefKind } from './types.ts';
 
 const WALKABLE: Record<Terrain, boolean> = {
   floor: true,
@@ -59,31 +59,38 @@ export function guardAt(state: State, p: Point): Guard | undefined {
   return state.guards.find((g) => !g.subdued && same(g.pos, p));
 }
 
+/** Night staff (or another npc) on this tile. */
+export function npcAt(state: State, p: Point): Npc | undefined {
+  return state.npcs.find((n) => same(n.pos, p));
+}
+
 export function crewMember(state: State, kind: ThiefKind): Thief | undefined {
   return state.crew.find((t) => t.kind === kind);
 }
 
 /**
  * Can this mover ever stand on p, ignoring who is standing where? Terrain and
- * fixtures decide. Guards never walk onto the van (3.1).
+ * fixtures decide. Only thieves walk onto the van (3.1).
  */
 export function passable(state: State, p: Point, mover: Mover): boolean {
   const terrain = terrainAt(state.map, p);
-  if (!WALKABLE[terrain] || (terrain === 'van' && mover.type === 'guard')) return false;
+  if (!WALKABLE[terrain] || (terrain === 'van' && mover.type !== 'thief')) return false;
   return !fixturesAt(state, p).some((f) => fixtureDef(f.kind).blocksMove?.(state, f, mover) ?? false);
 }
 
 /**
- * Can this mover step onto p now? Nobody walks into a guard who is up, and
- * guards do not walk into thieves. Thieves may pass each other (a move may
- * not end on another thief outside the van; see sharesTile). Subdued guards
- * lie on the floor and block nobody.
+ * Can this mover step onto p now? Nobody walks into a guard who is up or
+ * into night staff, and guards and staff do not walk into thieves. Thieves
+ * may pass each other (a move may not end on another thief outside the van;
+ * see sharesTile). Subdued guards lie on the floor and block nobody.
  */
 export function canEnter(state: State, p: Point, mover: Mover): boolean {
   if (!passable(state, p, mover)) return false;
   const guard = guardAt(state, p);
   if (guard && !(mover.type === 'guard' && mover.id === guard.id)) return false;
-  if (mover.type === 'guard' && thiefAt(state, p)) return false;
+  const npc = npcAt(state, p);
+  if (npc && !(mover.type === 'npc' && mover.id === npc.id)) return false;
+  if (mover.type !== 'thief' && thiefAt(state, p)) return false;
   return true;
 }
 
@@ -97,12 +104,17 @@ export function pathTo(state: State, mover: Mover, a: Point, b: Point): Dir[] | 
   return pathWhere(state, mover, a, (p) => same(p, b));
 }
 
-/** Shortest path from a to the nearest tile where goal holds, by static passability. */
+/**
+ * Shortest path from a to the nearest tile where goal holds, by static
+ * passability, going round night staff where they stand now (a goal tile
+ * under staff stays reachable, so the walk stops next to them).
+ */
 export function pathWhere(state: State, mover: Mover, a: Point, goal: (p: Point) => boolean): Dir[] | null {
   const { map } = state;
   const prev = new Map<number, { from: number; dir: Dir }>();
   const start = tileIndex(map, a);
   const seen = new Set([start]);
+  for (const n of state.npcs) if (!(mover.type === 'npc' && mover.id === n.id) && !goal(n.pos)) seen.add(tileIndex(map, n.pos));
   let frontier = [a];
   while (frontier.length > 0) {
     const nextFrontier: Point[] = [];
@@ -129,6 +141,29 @@ export function pathWhere(state: State, mover: Mover, a: Point, goal: (p: Point)
     frontier = nextFrontier;
   }
   return null;
+}
+
+/**
+ * Plan up to max steps round a loop of waypoints, as guards patrol and night
+ * staff walk: from pos toward route[index], on to the next waypoint on each
+ * arrival. heading[i] is the waypoint step i heads for, so a walker that is
+ * stopped short keeps the index of the last tile it reached.
+ */
+export function routeSteps(state: State, mover: Mover, pos: Point, route: readonly Point[], index: number, max: number): { steps: Dir[]; heading: number[] } {
+  const steps: Dir[] = [];
+  const heading: number[] = [];
+  let p = pos;
+  while (steps.length < max) {
+    if (same(p, route[index] as Point)) index = (index + 1) % route.length;
+    const path = pathTo(state, mover, p, route[index] as Point);
+    if (!path || path.length === 0) break;
+    for (const d of path.slice(0, max - steps.length)) {
+      steps.push(d);
+      heading.push(index);
+      p = add(p, d);
+    }
+  }
+  return { steps, heading };
 }
 
 /** Tiles this thief may move to in one move action now, after the hold-the-heavy-target rule (3.8). */

@@ -3,6 +3,7 @@
 //
 //   thief       its crew letter (M Muscle, S Safecracker), lowercase while holding the target
 //   guard       ^ > v < by facing, ? while investigating or looking, z when subdued
+//   staff       & night staff and other npcs
 //   fixture     its mechanic's glyph: + door, L locked, F forced, C case, O opened, X smashed
 //   watched     * on a tile a guard or camera sees now
 //   terrain     # wall, . floor, , ground, = street, % hedge, V van
@@ -46,8 +47,12 @@ export function renderText(state: State, options: TextOptions = {}): string {
       if (thief) {
         const letter = thiefDef(thief.kind).letter;
         ch = state.target.holder === thief.kind ? letter.toLowerCase() : letter;
+      } else if (guard && !guard.subdued) {
+        ch = guard.mode === 'patrol' ? FACING[guard.facing] : '?';
+      } else if (state.npcs.some((n) => same(n.pos, p))) {
+        ch = '&';
       } else if (guard) {
-        ch = guard.subdued ? 'z' : guard.mode === 'patrol' ? FACING[guard.facing] : '?';
+        ch = 'z';
       } else if (fixture) {
         const glyph = fixtureDef(fixture.kind).glyph(fixture);
         const sealed = fixtureDef(fixture.kind).sealsTarget?.(state, fixture) ?? false;
