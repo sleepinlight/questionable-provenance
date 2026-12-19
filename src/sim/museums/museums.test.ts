@@ -6,7 +6,7 @@ import { add, DIRS, same } from '../grid.ts';
 import { decodeReplay } from '../replay.ts';
 import { step } from '../step.ts';
 import { newState } from '../museum.ts';
-import type { Mover } from '../registry.ts';
+import { fixtureDef, type Mover } from '../registry.ts';
 import type { Point, State } from '../types.ts';
 import { passable, terrainAt } from '../world.ts';
 import { handMadeIds, handMadeMuseum } from './index.ts';
@@ -25,9 +25,6 @@ function play(text: string): State {
   for (const a of r.actions) s = step(s, a).state;
   return s;
 }
-
-const FEATURES = new Set(['tall', 'low', 'rope']);
-const DOORS = new Set(['door', 'edoor']);
 
 /** The museum's start with every door unlocked, so only walls and fixtures that never move stand in the way. */
 function unlocked(id: string): State {
@@ -58,8 +55,8 @@ function reach(s: State, mover: Mover, from: Point): Set<string> {
 describe('every hand-made museum keeps the Room features fairness rules', () => {
   it.each(handMadeIds)('%s has no room feature next to a door', (id) => {
     const s = unlocked(id);
-    const doors = s.fixtures.filter((f) => DOORS.has(f.kind));
-    const crowding = s.fixtures.filter((f) => FEATURES.has(f.kind) && doors.some((d) => DIRS.some((dir) => same(add(d.pos, dir), f.pos))));
+    const doors = s.fixtures.filter((f) => fixtureDef(f.kind).peekable);
+    const crowding = s.fixtures.filter((f) => fixtureDef(f.kind).terrain && doors.some((d) => DIRS.some((dir) => same(add(d.pos, dir), f.pos))));
     expect(crowding.map((f) => f.id)).toEqual([]);
   });
 
