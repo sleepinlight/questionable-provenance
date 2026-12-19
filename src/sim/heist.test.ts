@@ -2,7 +2,8 @@
 // play run with invariants checked every step.
 
 import { describe, expect, it } from 'vitest';
-import { crewSize, newState } from './museum.ts';
+import { crewSize, newState, parseMuseum } from './museum.ts';
+import MUSEUM_1_TEXT from './museums/museum-1.txt?raw';
 import { handMadeIds, handMadeMuseum } from './museums/index.ts';
 import { decodeReplay, encodeReplay } from './replay.ts';
 import { hashValue, nextRandom } from './rng.ts';
@@ -138,23 +139,31 @@ describe('determinism (section 10)', () => {
     expect(hashValue(play(`${before}_Fmove.pSSSS`))).toBe(hashValue(blocked.state));
   });
 
-  it('plays every heist the same without crew sight, apart from what the crew knows (#143)', () => {
+  it('plays every heist the same without crew sight, apart from rooms seen and guards last seen (#143)', () => {
     const lists = [MUSEUM_1_WIN, MUSEUM_1_FORGER_GHOST, MUSEUM_1_ALARM_ESCAPE].map(decodeReplay).map((r) => ({ crew: r.crew, actions: r.actions }));
     for (const seed of [1, 2, 3, 4, 5]) lists.push({ crew: ['muscle', 'safecracker', 'forger'], actions: randomHeist(seed, 30).actions });
-    const rules = ({ known, surveyed, lastSeen, ...rest }: State) => hashValue(rest);
+    // Museum 1 with both doors and the case left off the plan: the crew learns them on the way, and the rules read what it knows (#158).
+    const offPlan = parseMuseum('museum-1', MUSEUM_1_TEXT.replace('\n---\n', '\noffplan 7,5 17,5 8,14\n---\n'));
+    const rules = ({ surveyed, lastSeen, ...rest }: State) => hashValue(rest);
     let stale = 0;
-    for (const { crew, actions } of lists) {
-      let seen = newState(handMadeMuseum('museum-1'), crew, 'museum-1');
-      let blind = seen;
-      for (const a of actions) {
-        seen = step(seen, a).state;
-        blind = step(blind, a, { crewSight: false }).state;
-        expect(rules(blind)).toBe(rules(seen));
+    let learned = 0;
+    for (const museum of [handMadeMuseum('museum-1'), offPlan]) {
+      for (const { crew, actions } of lists) {
+        let seen = newState(museum, crew, 'museum-1');
+        let blind = seen;
+        const before = seen.known.length;
+        for (const a of actions) {
+          seen = step(seen, a).state;
+          blind = step(blind, a, { crewSight: false }).state;
+          expect(rules(blind)).toBe(rules(seen));
+        }
+        if (blind.surveyed.length < seen.surveyed.length) stale += 1;
+        if (museum === offPlan && seen.known.length > before) learned += 1;
       }
-      if (blind.surveyed.length < seen.surveyed.length) stale += 1;
     }
-    // The option does skip the crew's sight: the blind runs see into fewer rooms.
+    // Controls: the blind runs do skip something, and the off-plan runs do learn fixtures.
     expect(stale).toBeGreaterThan(0);
+    expect(learned).toBeGreaterThan(0);
   });
 });
 
