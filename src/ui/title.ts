@@ -14,8 +14,8 @@ export interface TitleOptions {
 /** Shows the title in root; returns a function that takes it down. */
 export function showTitle(root: HTMLElement, options: TitleOptions): () => void {
   const daily = dailySeed();
-  let size: string = SIZES[0];
-  let difficulty: string = DIFFICULTIES[1];
+  let size: string = SIZES[0]!;
+  let difficulty: string = DIFFICULTIES[1]!;
   const chips = (name: string, values: readonly string[], on: string) =>
     values
       .map((v) => `<button type="button" class="title-chip${v === on ? ' on' : ''}" data-${name}="${v}" aria-pressed="${v === on}">${v}</button>`)
