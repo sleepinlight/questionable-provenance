@@ -149,6 +149,41 @@ export function crewCount(museum: Museum): number {
   return crews(museum).length;
 }
 
+/** What the crew screens tell the player about one crew on one museum. */
+export interface CrewReport {
+  /** Whether this crew can win the museum at all (canWin). */
+  canWin: boolean;
+  /** When it cannot: the winning crew that keeps the most of its thieves, or null if no crew wins. */
+  suggestion: ThiefKind[] | null;
+  /** How many other crews can win it. */
+  others: number;
+  /** How many crews there are to pick. */
+  crews: number;
+}
+
+/** A crew as a set: the same thieves in any seating give the same key, such as "forger+muscle+safecracker". Saved best scores are keyed by it. */
+export const crewKey = (crew: readonly ThiefKind[]): string => [...crew].sort().join('+');
+
+// Winning crews per museum object, so a player trying crew after crew on one
+// museum pays for the search once. Keyed by object, not id: test museums share ids.
+// Relies on a museum never changing after it is parsed.
+const winnersOf = new WeakMap<Museum, ThiefKind[][]>();
+
+/** The player's question about a full crew: can it win here, and if not, which crew to try instead. */
+export function crewReport(museum: Museum, crew: readonly ThiefKind[]): CrewReport {
+  let winners = winnersOf.get(museum);
+  if (!winners) winnersOf.set(museum, (winners = winningCrews(museum)));
+  const mine = (c: readonly ThiefKind[]) => crewKey(c) === crewKey(crew);
+  const won = winners.some(mine);
+  const kept = (c: ThiefKind[]) => c.filter((k) => crew.includes(k)).length;
+  return {
+    canWin: won,
+    suggestion: won ? null : ([...winners].sort((a, b) => kept(b) - kept(a))[0] ?? null),
+    others: winners.filter((c) => !mine(c)).length,
+    crews: crewCount(museum),
+  };
+}
+
 function crews(museum: Museum): ThiefKind[][] {
   return crewsOf(allThieves().map((t) => t.kind), crewSize(museum));
 }
