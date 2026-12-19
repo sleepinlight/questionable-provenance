@@ -20,4 +20,10 @@ describe('fun report issues (#195)', () => {
       { kind: 'create', museum: 'museum-1', key: 'museum-1:Luck' },
     ]);
   });
+
+  it('files a failed or timed-out run again once its earlier issue is closed, but not while it is open', () => {
+    const crash = found('quick-easy-0', 'Fun report');
+    expect(planIssues([crash], [issue(3, 'CLOSED', crash)])).toEqual([{ kind: 'create', museum: 'quick-easy-0', key: 'quick-easy-0:Fun report' }]);
+    expect(planIssues([crash], [issue(3, 'CLOSED', crash), issue(4, 'OPEN', crash)])).toEqual([]);
+  });
 });

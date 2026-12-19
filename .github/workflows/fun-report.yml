@@ -4,7 +4,8 @@ name: Fun report
 # every museum's checked-in win, replayed by npm test, is the merge gate for
 # winnability. It runs:
 # - every 3 hours on main, filing an issue for each museum with metrics out of
-#   range (`node tools/qp.mjs fun-issues` keeps it from filing the same ones twice);
+#   range (`node tools/qp.mjs fun-issues` keeps it from filing the same ones twice),
+#   unless the last scheduled run that finished already covered this commit;
 # - on a pull request that adds or changes a museum, for those museums;
 # - on a pull request labelled fun-report, for every museum, again on each push
 #   until the label is removed;
@@ -23,9 +24,11 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: fun-report-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  # A push or the fun-report label replaces a PR's running report; any other label gets its own group, so it cancels nothing.
+  group: fun-report-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'fun-report' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -46,14 +49,17 @@ jobs:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           INPUT: ${{ inputs.museums }}
           BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           all=$(ls src/sim/museums/*.txt src/sim/museums/saved/*.txt | xargs -n1 basename | sed 's/\.txt$//')
-          if [ "$EVENT" = schedule ]; then ids=$all
+          if [ "$EVENT" = schedule ]; then
+            last=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow fun-report.yml --event schedule --status completed --limit 1 --json headSha --jq '.[0].headSha // ""')
+            if [ "$last" = "$GITHUB_SHA" ]; then ids=; else ids=$all; fi
           elif [ "$EVENT" = workflow_dispatch ]; then
             if [ "$INPUT" = all ]; then ids=$all; else ids=$(tr ',' '\n' <<< "$INPUT"); fi
           elif [ "$ACTION" = labeled ] && [ "$LABEL" != fun-report ]; then ids=
           elif [[ ",$LABELS," == *",fun-report,"* ]]; then ids=$all
-          else ids=$(git diff --name-only --diff-filter=AM "$BASE" HEAD -- 'src/sim/museums/*.txt' | xargs -rn1 basename | sed 's/\.txt$//')
+          else ids=$(git diff --name-only --diff-filter=AM "$BASE" HEAD -- 'src/sim/museums/*.txt' 'src/sim/museums/saved/*.txt' | xargs -rn1 basename | sed 's/\.txt$//')
           fi
           echo "museums=$(printf '%s\n' $ids | jq -Rsc 'split("\n") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
 
@@ -66,7 +72,7 @@ jobs:
         museum: ${{ fromJSON(needs.pick.outputs.museums) }}
     name: fun ${{ matrix.museum }}
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 360
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -116,4 +122,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           MUSEUMS: ${{ join(fromJSON(needs.pick.outputs.museums), ',') }}
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node tools/qp.mjs fun-issues findings "$MUSEUMS" "$RUN"
+        run: node tools/qp.mjs fun-issues findings "$MUSEUMS" "$RUN" "$GITHUB_SHA"

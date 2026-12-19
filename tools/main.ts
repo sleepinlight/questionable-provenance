@@ -15,7 +15,7 @@
 //                                             every hand-made and saved museum. Exits 1 if the bot wins no crew.
 //                                             --findings writes each museum's out-of-range metrics as JSON. Plays
 //                                             on one worker thread per CPU; --workers 1 plays in this thread
-//   fun-issues <findings dir> <museum,...> <run url>
+//   fun-issues <findings dir> <museum,...> <run url> <commit>
 //                                             files GitHub issues for the scheduled fun report's findings (#195)
 //
 // A museum is a hand-made id such as museum-1 or a path to a museum .txt file.
@@ -25,7 +25,7 @@ import { availableParallelism } from 'node:os';
 import { basename } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fileFunIssues } from './fun-issues.ts';
+import { fileFunIssues, type MuseumFindings } from './fun-issues.ts';
 import { funMetrics, fuzz, inProcess, INVARIANTS, measureMuseum, replaySteps, searchHeist, type BotRunner, type FunOptions } from '../src/bots/index.ts';
 import {
   allThieves,
@@ -258,15 +258,8 @@ async function cmdFun(args: Args, out: (s: string) => void): Promise<number> {
   }
 }
 
-/** What a fun report found out of range in one museum, for the scheduled run that files issues (#195). */
-interface Findings {
-  museum: string;
-  name: string;
-  outOfRange: { metric: string; value: string; range: string }[];
-}
-
 async function funReport(museums: Museum[], options: FunOptions, run: BotRunner, out: (s: string) => void, findingsPath?: string): Promise<number> {
-  const findings: Findings[] = [];
+  const findings: MuseumFindings[] = [];
   const t0 = performance.now();
   out('# Fun metrics');
   out('');
