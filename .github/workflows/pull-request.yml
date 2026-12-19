@@ -27,9 +27,9 @@ jobs:
         run: npm run build
       - name: Short fuzz
         run: node tools/qp.mjs fuzz --heists 500
-      # The fun check (`node tools/qp.mjs fun`) is not run here: the Fun approval
-      # runs it on each pull request and withholds approval if a hand-made
-      # museum cannot be won (Chaya, #143).
+      # The full fun report is not run here. Each museum's checked-in win,
+      # replayed by npm test above, is the merge gate for winnability; the full
+      # report runs in fun-report.yml every 3 hours and on museum changes (#195).
 
   # Runs beside check, so the browser tests add no wait.
   browser:
