@@ -9,9 +9,8 @@ import { CREW } from '../crew/index.ts';
 import { recordScore } from './scores.ts';
 import { crewReports } from './crews.ts';
 import { dailyNumber } from './seeds.ts';
+import type { Store } from './store.ts';
 import './debrief.css';
-
-type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 export interface DebriefOptions {
   /** The final state. */
