@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeReplay, encodeReplay, handMadeMuseum, newState, parseMuseum, step } from '../sim/index.ts';
+import { allThieves, decodeReplay, encodeReplay, handMadeMuseum, newState, parseMuseum, step } from '../sim/index.ts';
 import { funMetrics, measureMuseum, readHeist, seatings } from './fun.ts';
 import { checkStep } from './invariants.ts';
 import { fuzz } from './random.ts';
@@ -69,6 +69,23 @@ describe('fun metrics', () => {
     expect(length('museum-x', [17, 17, 30]).verdict).toBe('out of range');
     expect(length('museum-x', [26]).verdict).toBe('out of range');
     expect(length('museum-1', [8, 9]).range).toContain('flagged only on tutorial museums');
+  });
+});
+
+describe('fun metrics: crew spread', () => {
+  it('allows every trio to win the tutorial, but not another museum', () => {
+    const kinds = allThieves().map((t) => t.kind);
+    const trios = kinds.flatMap((a, i) => kinds.slice(i + 1).flatMap((b, j) => kinds.slice(i + j + 2).map((c) => [a, b, c])));
+    const spread = (museum: string, winners: number) =>
+      funMetrics({ museum, crews: trios.map((crew, i) => ({ crew, fastest: i < winners ? 9 : null, noGuards: 7 })), wins: [], fastest: 9, noGuards: 7, searches: 1, luck: { heists: 1, won: 0 } }).find(
+        (r) => r.metric === 'Crew spread',
+      )!.verdict;
+    expect(trios).toHaveLength(20);
+    expect(spread('museum-1', 20)).toBe('healthy');
+    expect(spread('museum-x', 20)).toBe('out of range');
+    expect(spread('museum-x', 14)).toBe('healthy');
+    // Too few winning trios is still out of range on the tutorial.
+    expect(spread('museum-1', 5)).toBe('out of range');
   });
 });
 
