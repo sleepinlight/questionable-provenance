@@ -1,14 +1,9 @@
-// Seeds (SPEC.md 6.3): the daily heist, random museums and the hand-made
-// tutorials, and which museum a seed plays. Until the generator (#10) lands,
-// every seed that is not a hand-made id plays a hand-made museum chosen from
-// the seed, and the size and difficulty in a random seed are carried but not
-// used yet. #10 replaces museumFor with the generator call.
+// Seeds (SPEC.md 6.3): the daily heist and random museums. Which museum a
+// seed plays is the generator's answer (museumFor in src/gen): a hand-made id
+// plays that museum, a random seed names its size and difficulty, and any
+// other seed, the daily one included, plays the daily preset.
 
-import { handMadeIds, handMadeMuseum, hashValue, type Museum } from '../sim/index.ts';
-
-/** Museum sizes and difficulties the title screen offers for a random museum (issue #11, 18 December). */
-export const SIZES = ['quick', 'afternoon', 'game night'] as const;
-export const DIFFICULTIES = ['easy', 'normal', 'hard'] as const;
+export { DIFFICULTIES, museumFor, SIZES } from '../gen/index.ts';
 
 /** The first daily heist, number 1. */
 const FIRST_DAY = Date.UTC(2026, 11, 18);
@@ -30,13 +25,4 @@ export function dailyNumber(seed: string): number | null {
 export function randomSeed(size: string, difficulty: string, random = Math.random): string {
   const tag = Array.from({ length: 6 }, () => 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(random() * 32)]).join('');
   return `${size.replace(/\s+/g, '')}-${difficulty}-${tag}`;
-}
-
-/** The museum a seed plays, or null if the seed cannot be read. */
-export function museumFor(seed: string): Museum | null {
-  if (!/^[a-z0-9-]+$/i.test(seed)) return null;
-  if (handMadeIds.includes(seed)) return handMadeMuseum(seed);
-  if (handMadeIds.length === 0) return null;
-  const pick = parseInt(hashValue(seed), 16) % handMadeIds.length;
-  return handMadeMuseum(handMadeIds[pick]!);
 }

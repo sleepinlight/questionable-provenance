@@ -17,12 +17,12 @@
 // raises the alarm. A crew fails only when no sequence of its actions opens a
 // way to the target and back to the van.
 
-import { add, DIRS } from './grid.ts';
+import { add, DIRS, manhattan, same } from './grid.ts';
 import { crewSize, newState, type Museum } from './museum.ts';
 import { allActions, allMechanics, allThieves, fixtureDef, type Mover } from './registry.ts';
 import { check, step } from './step.ts';
 import { AP_PER_TURN, CAN_WIN_SEARCH_LIMIT } from './tuning.ts';
-import type { Fixture, Point, State, ThiefKind } from './types.ts';
+import type { Action, Fixture, Point, State, ThiefKind } from './types.ts';
 import { allWatches, evidenceAt, inBounds, inVan, passable, tileIndex } from './world.ts';
 
 /** One obstacle on the plan and the thieves with a clean answer to it. */
@@ -39,12 +39,17 @@ export function planAnswers(state: State): PlanAnswer[] {
   const known = new Set(state.known);
   // Only what is on the plan: guards and staff are never on it (3.10), fixtures left off it stay unknown.
   const plan: State = { ...state, guards: [], npcs: [], fixtures: state.fixtures.filter((f) => known.has(f.id)) };
+  const worked = cleanWorks(plan);
   const out: PlanAnswer[] = [];
   for (const f of plan.fixtures) {
     if (fixtureDef(f.kind).terrain) continue;
     const answers = allThieves().flatMap((t) => {
-      const label = cleanAnswer(plan, f, t.kind);
-      return label ? [{ thief: t.kind, label }] : [];
+      const passive = passiveAnswer(plan, f, t.kind);
+      if (passive) return [{ thief: t.kind, label: passive }];
+      // Prefer working the fixture from on or next to it, then from anywhere else, such as a terminal.
+      const ways = worked.filter((w) => w.fixture === f.id && w.thief === t.kind);
+      const way = ways.find((w) => manhattan(w.from, f.pos) <= 1) ?? ways[0];
+      return way ? [{ thief: t.kind, label: way.label }] : [];
     });
     if (answers.length) out.push({ fixture: f.id, at: { ...f.pos }, answers });
   }
@@ -57,8 +62,8 @@ export function planAnswers(state: State): PlanAnswer[] {
   return out;
 }
 
-/** This thief's clean answer to fixture f, as a label, or null. */
-function cleanAnswer(plan: State, f: Fixture, kind: ThiefKind): string | null {
+/** This thief's clean answer to fixture f that needs no action, as a label, or null. */
+function passiveAnswer(plan: State, f: Fixture, kind: ThiefKind): string | null {
   const me: Mover = { type: 'thief', kind };
   // A fixture that stops some thieves but lets this one through.
   const blocks = fixtureDef(f.kind).blocksMove;
@@ -66,23 +71,64 @@ function cleanAnswer(plan: State, f: Fixture, kind: ThiefKind): string | null {
   // A watcher that ignores this thief, as cameras ignore a disguised Grifter.
   const alone: State = { ...plan, crew: [{ kind, pos: { ...f.pos }, ap: AP_PER_TURN }] };
   if (allWatches(alone).some((w) => w.by === f.id) && allMechanics().some((m) => m.concealed?.(alone, alone.crew[0]!, f.id))) return 'Unseen';
-  // The thief's own quiet action that changes the fixture and leaves no evidence.
-  const own = allActions().filter((a) => a.thieves?.includes(kind) && a.noise === undefined);
-  for (const p of [f.pos, ...DIRS.map((d) => add(f.pos, d))]) {
-    if (!inBounds(plan.map, p) || !passable(plan, p, me)) continue;
-    const probe: State = { ...plan, crew: [{ kind, pos: { ...p }, ap: AP_PER_TURN }] };
-    const before = JSON.stringify(f);
-    const evidence = evidenceAt(probe).length;
-    for (const def of own) {
-      for (const action of def.options(probe, probe.crew[0]!)) {
-        if (action.path || check(probe, action) !== null) continue;
-        const next = step(probe, action).state;
-        const after = next.fixtures.find((x) => x.id === f.id);
-        if (JSON.stringify(after) !== before && evidenceAt(next).length <= evidence) return def.label;
+  return null;
+}
+
+/**
+ * A thief's own quiet action that leaves no evidence: the fixture it changes
+ * and where the thief stands to do it, and where the thief ends up. An
+ * action that changes no fixture but moves the thief past walls (a vent, a
+ * skylight) has fixture null.
+ */
+export interface CleanWork {
+  fixture: string | null;
+  thief: ThiefKind;
+  /** The action's label, such as "Pick lock". */
+  label: string;
+  /** The action itself, played from `from`. */
+  action: Action;
+  from: Point;
+  to: Point;
+}
+
+/**
+ * Every quiet action that leaves no evidence (section 5's clean answers) each
+ * thief can take standing on or next to any fixture in this state: one entry
+ * per fixture it changes, such as the lock they pick or the camera wired to
+ * the terminal they sit at, or one with no fixture when it only moves them,
+ * such as a crawl through a vent. An action that ends the heist is not one.
+ * Guards and staff play no part. In probe order.
+ */
+export function cleanWorks(plan: State): CleanWork[] {
+  const out: CleanWork[] = [];
+  const tiles = new Map<number, Point>();
+  for (const f of plan.fixtures) {
+    if (fixtureDef(f.kind).terrain) continue;
+    for (const p of [f.pos, ...DIRS.map((d) => add(f.pos, d))]) if (inBounds(plan.map, p)) tiles.set(tileIndex(plan.map, p), p);
+  }
+  const before = new Map(plan.fixtures.map((f) => [f.id, JSON.stringify(f)]));
+  for (const t of allThieves()) {
+    const me: Mover = { type: 'thief', kind: t.kind };
+    const own = allActions().filter((a) => a.thieves?.includes(t.kind) && a.noise === undefined);
+    for (const p of tiles.values()) {
+      if (!passable(plan, p, me)) continue;
+      const probe: State = { ...plan, crew: [{ kind: t.kind, pos: { ...p }, ap: AP_PER_TURN }] };
+      const evidence = evidenceAt(probe).length;
+      for (const def of own) {
+        for (const action of def.options(probe, probe.crew[0]!)) {
+          if (action.path || check(probe, action) !== null) continue;
+          const next = step(probe, action).state;
+          if (next.status !== 'playing' || evidenceAt(next).length > evidence) continue;
+          const to = { ...(next.crew.find((c) => c.kind === t.kind)?.pos ?? p) };
+          const work = { thief: t.kind, label: def.label, action, from: { ...p }, to };
+          const changed = next.fixtures.filter((f) => JSON.stringify(f) !== before.get(f.id));
+          for (const f of changed) out.push({ fixture: f.id, ...work });
+          if (changed.length === 0 && !same(to, p)) out.push({ fixture: null, ...work });
+        }
       }
     }
   }
-  return null;
+  return out;
 }
 
 /**
@@ -96,18 +142,19 @@ export function canWin(museum: Museum, crew: readonly ThiefKind[]): boolean {
   for (const p of [museum.targetAt, ...museum.fixtures.map((f) => f.pos)]) {
     for (const q of [p, ...DIRS.map((d) => add(p, d))]) if (inBounds(museum.map, q)) spots.add(tileIndex(museum.map, q));
   }
+  const memo: Areas = new Map();
   const queue: State[] = [start];
-  const seen = new Set([key(start)]);
+  const seen = new Set([key(start, memo)]);
   while (queue.length > 0) {
     if (seen.size > CAN_WIN_SEARCH_LIMIT) return true;
     const s = queue.shift()!;
-    const reach = new Map(s.crew.map((t) => [t.kind, reachable(s, t.kind)]));
+    const reach = new Map(s.crew.map((t) => [t.kind, reachable(s, t.kind, memo)]));
     const holder = s.target.holder;
     if (holder && [...reach.get(holder)!].some((i) => inVan(s, pointOf(s, i)))) return true;
     // Time passing is a move too: a fixture on a cycle opens later (time the cycle, section 5).
     const ended = step(s, { kind: 'end' }).state;
-    if (ended.status === 'playing' && !seen.has(key(ended))) {
-      seen.add(key(ended));
+    if (ended.status === 'playing' && !seen.has(key(ended, memo))) {
+      seen.add(key(ended, memo));
       queue.push(ended);
     }
     // The same action from another tile in the same area does the same thing, so each is tried once.
@@ -128,7 +175,7 @@ export function canWin(museum: Museum, crew: readonly ThiefKind[]): boolean {
             const next = step(probe, action).state;
             if (next.status === 'won') return true;
             if (next.status !== 'playing') continue;
-            const k = key(next);
+            const k = key(next, memo);
             if (seen.has(k)) continue;
             seen.add(k);
             queue.push(next);
@@ -194,22 +241,70 @@ function crewsOf(kinds: readonly ThiefKind[], size: number): ThiefKind[][] {
   return kinds.flatMap((k, i) => crewsOf(kinds.slice(i + 1), size - 1).map((rest) => [k, ...rest]));
 }
 
-/** Tile indices this thief can walk to from where it stands, by terrain and fixtures. */
-function reachable(state: State, kind: ThiefKind): Set<number> {
+/** Walkable areas per fixture layout and thief, kept for one canWin search: many search states share a layout. */
+type Areas = Map<string, Int32Array>;
+
+/**
+ * Each tile's walkable area for this thief, named by the lowest tile index in
+ * it, or -1 where the thief cannot stand. Passing a tile can depend on the
+ * thief standing in it (an electronic door, a laser), so a thief on a
+ * fixture tile gets its own labelling.
+ */
+function areasOf(state: State, kind: ThiefKind, memo: Areas): Int32Array {
+  const pos = state.crew.find((t) => t.kind === kind)!.pos;
+  const fixtureTiles = new Set(state.fixtures.map((f) => tileIndex(state.map, f.pos)));
+  const own = fixtureTiles.has(tileIndex(state.map, pos)) ? `${pos.x},${pos.y}` : '';
+  const k = `${kind}|${own}|${JSON.stringify(state.fixtures)}`;
+  let labels = memo.get(k);
+  if (labels) return labels;
+  const { map } = state;
   const me: Mover = { type: 'thief', kind };
-  const from = state.crew.find((t) => t.kind === kind)!.pos;
-  const out = new Set([tileIndex(state.map, from)]);
-  const frontier: Point[] = [from];
-  while (frontier.length > 0) {
-    const p = frontier.pop()!;
-    for (const d of DIRS) {
-      const q = add(p, d);
-      const i = tileIndex(state.map, q);
-      if (!inBounds(state.map, q) || out.has(i) || !passable(state, q, me)) continue;
-      out.add(i);
-      frontier.push(q);
+  // A tile with no fixture is judged without them: the same answer, without scanning every fixture for every tile.
+  const bare: State = { ...state, fixtures: [] };
+  const open = (p: Point) => passable(fixtureTiles.has(tileIndex(map, p)) ? state : bare, p, me);
+  labels = new Int32Array(map.width * map.height).fill(-2);
+  for (let i = 0; i < labels.length; i++) {
+    if (labels[i] !== -2) continue;
+    if (!open(pointOf(state, i))) {
+      labels[i] = -1;
+      continue;
+    }
+    labels[i] = i;
+    const frontier = [i];
+    while (frontier.length > 0) {
+      const p = pointOf(state, frontier.pop()!);
+      for (const d of DIRS) {
+        const q = add(p, d);
+        if (!inBounds(map, q)) continue;
+        const j = tileIndex(map, q);
+        if (labels[j] !== -2) continue;
+        if (!open(q)) {
+          labels[j] = -1;
+          continue;
+        }
+        labels[j] = i;
+        frontier.push(j);
+      }
     }
   }
+  memo.set(k, labels);
+  return labels;
+}
+
+/** The walkable areas this thief stands in: its own, or, on a tile it could not walk onto, those next to it. */
+function areasAt(state: State, kind: ThiefKind, memo: Areas): { labels: Int32Array; here: number; ids: Set<number> } {
+  const labels = areasOf(state, kind, memo);
+  const pos = state.crew.find((t) => t.kind === kind)!.pos;
+  const here = tileIndex(state.map, pos);
+  const near = labels[here]! >= 0 ? [here] : DIRS.map((d) => add(pos, d)).filter((q) => inBounds(state.map, q)).map((q) => tileIndex(state.map, q));
+  return { labels, here, ids: new Set(near.map((i) => labels[i]!).filter((l) => l >= 0)) };
+}
+
+/** Tile indices this thief can walk to from where it stands, by terrain and fixtures. */
+function reachable(state: State, kind: ThiefKind, memo: Areas): Set<number> {
+  const { labels, here, ids } = areasAt(state, kind, memo);
+  const out = new Set([here]);
+  if (ids.size > 0) labels.forEach((l, i) => ids.has(l) && out.add(i));
   return out;
 }
 
@@ -239,7 +334,11 @@ function placed(state: State, reach: Map<ThiefKind, Set<number>>, kind: ThiefKin
 }
 
 /** What tells two search states apart: fixtures, the target, and which area each thief can walk in. */
-function key(state: State): string {
-  const areas = state.crew.map((t) => `${t.kind}:${Math.min(...reachable(state, t.kind))}`);
+function key(state: State, memo: Areas): string {
+  // Each area is named by its lowest tile, so this is the lowest tile the thief can reach.
+  const areas = state.crew.map((t) => {
+    const { here, ids } = areasAt(state, t.kind, memo);
+    return `${t.kind}:${Math.min(here, ...ids)}`;
+  });
   return JSON.stringify([state.fixtures, state.target, areas]);
 }

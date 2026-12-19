@@ -6,7 +6,7 @@
 // again with one way in left open, or with a skill the last win used
 // forbidden. Every win is replayed on the real museum and read from there.
 
-import { allThieves, challengeFor, check, encodeReplay, exits, handMadeIds, newState, same, step } from '../sim/index.ts';
+import { allThieves, challengeFor, check, encodeReplay, exits, handMadeIds, newState, same, step, tuning } from '../sim/index.ts';
 import type { Action, Museum, Point, State, ThiefKind } from '../sim/index.ts';
 import { fuzz, type FuzzOptions, type FuzzReport } from './random.ts';
 import { searchHeist, type SearchOptions, type SearchResult } from './search.ts';
@@ -383,14 +383,16 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
   );
 
   const trios = m.crews.filter((c) => c.crew.length === 3);
+  const { min, max, eachThief } = tuning.VIABLE_TRIOS;
+  const spread = `${min} to ${max} trios win, every thief in at least ${eachThief}`;
   if (thieves.length < FULL_CREW) {
-    rows.push(row('Crew spread', `needs all six thieves (#6 to #9); ${thieves.length} exist`, '6 to 14 trios win, every thief in at least two', null));
+    rows.push(row('Crew spread', `needs all six thieves (#6 to #9); ${thieves.length} exist`, spread, null));
   } else {
     const wonTrios = trios.filter((c) => c.fastest !== null);
-    const inTwo = thieves.every((t) => wonTrios.filter((c) => c.crew.includes(t.kind)).length >= 2);
-    const most = TUTORIAL.has(m.museum) ? trios.length : 14;
-    const range = most === 14 ? '6 to 14 trios win, every thief in at least two' : 'at least 6 trios win, every thief in at least two; every trio may win the tutorial';
-    rows.push(row('Crew spread', `${wonTrios.length} of ${trios.length} trios win; every thief in two: ${inTwo ? 'yes' : 'no'}`, range, wonTrios.length >= 6 && wonTrios.length <= most && inTwo));
+    const inTwo = thieves.every((t) => wonTrios.filter((c) => c.crew.includes(t.kind)).length >= eachThief);
+    const most = TUTORIAL.has(m.museum) ? trios.length : max;
+    const range = most === max ? spread : `at least ${min} trios win, every thief in at least ${eachThief}; every trio may win the tutorial`;
+    rows.push(row('Crew spread', `${wonTrios.length} of ${trios.length} trios win; every thief in ${eachThief}: ${inTwo ? 'yes' : 'no'}`, range, wonTrios.length >= min && wonTrios.length <= most && inTwo));
   }
 
   const near = m.fastest === null ? [] : m.wins.filter((w) => w.reading.turns <= m.fastest! + ROUTE_WINDOW);

@@ -79,7 +79,7 @@ export function startHeist(root: HTMLElement, options: HeistOptions): () => void
     }
     return () => root.replaceChildren();
   }
-  const heist = new Heist(root, options, loaded.history, loaded.note);
+  const heist = new Heist(root, options, loaded.history, loaded.note, loaded.van);
   return () => heist.destroy();
 }
 
@@ -94,22 +94,22 @@ function pickerSeed(params: URLSearchParams): string | null {
   return params.get('seed');
 }
 
-function load(params: URLSearchParams): { history: Entry[]; note: string } | { error: string } {
+function load(params: URLSearchParams): { history: Entry[]; note: string; van: number } | { error: string } {
   try {
     const text = params.get('replay');
     if (text) {
       const replay = decodeReplay(text);
       const museum = museumFor(replay.seed);
       if (!museum) return { error: `No museum for the seed ${replay.seed}.` };
-      const history: Entry[] = [{ state: newState(museum, replay.crew, replay.seed), action: null, events: [] }];
+      const history: Entry[] = [{ state: newState(museum, replay.crew, replay.seed, replay.van), action: null, events: [] }];
       for (const [i, action] of replay.actions.entries()) {
         const state = history[history.length - 1]!.state;
         const why = check(state, action);
-        if (why) return { history, note: `Replay stopped at action ${i + 1}: ${why}.` };
+        if (why) return { history, note: `Replay stopped at action ${i + 1}: ${why}.`, van: replay.van ?? 0 };
         const r = step(state, action);
         history.push({ state: r.state, action, events: r.events });
       }
-      return { history, note: `Replay loaded: ${replay.actions.length} actions.` };
+      return { history, note: `Replay loaded: ${replay.actions.length} actions.`, van: replay.van ?? 0 };
     }
     // The crew always comes from the case-the-joint screen: no default crew.
     const seed = params.get('seed') ?? '';
@@ -122,7 +122,7 @@ function load(params: URLSearchParams): { history: Entry[]; note: string } | { e
       if (!def) throw new Error(`No thief with the letter ${letter}.`);
       return def.kind;
     });
-    return { history: [{ state: newState(museum, crew, seed), action: null, events: [] }], note: '' };
+    return { history: [{ state: newState(museum, crew, seed), action: null, events: [] }], note: '', van: 0 };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
@@ -150,6 +150,8 @@ class Heist {
     private readonly opts: HeistOptions,
     private readonly history: Entry[],
     note: string,
+    /** Where the van parked, kept so the replay in the address bar still parks it there. */
+    private readonly van: number,
   ) {
     this.loaded = history.length;
     this.cardOpen = savedCardOpen(opts.store);
@@ -611,6 +613,7 @@ class Heist {
     return encodeReplay({
       seed: this.state.seed,
       crew: this.history[0]!.state.crew.map((t) => t.kind),
+      van: this.van,
       actions: this.history.flatMap((h) => (h.action ? [h.action] : [])),
     });
   }

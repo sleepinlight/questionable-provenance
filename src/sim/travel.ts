@@ -5,17 +5,19 @@
 // hand would, and spends the night clock the same way. It returns the actions
 // it played, so a replay holds them like any others.
 //
-// Each move follows a route that never steps onto a tile the crew can see is
-// watched and never opens a door: it never enters a tile whose fixture blocks
-// sight, which for a tile anyone can enter is a closed door. Travel stops for everyone the moment
-// anything new appears: a guard comes into view, a footstep ripple shows, a
-// fixture or room is revealed, a noise is heard, a thief is seen, or any
-// thief arrives.
+// Each move follows a route planned on what the crew knows (3.10), so it
+// never steers round a guard or fixture they have not seen. The route never
+// steps onto a tile the crew can see is watched and never opens a door: it
+// never enters a tile whose fixture blocks sight, which for a tile anyone can
+// enter is a closed door. Travel stops for everyone the moment anything new
+// appears: a guard comes into view, a footstep ripple shows, a fixture or room
+// is revealed, a move runs into something unseen, a noise is heard, a thief
+// is seen, or any thief arrives.
 
 import { add, DIRS, same } from './grid.ts';
 import { step } from './step.ts';
 import type { Action, Dir, Point, SimEvent, State, ThiefKind } from './types.ts';
-import { playerView, visibleWatched } from './view.ts';
+import { knownState, playerView, visibleWatched } from './view.ts';
 import { canEnter, crewMember, fixtureBlocksSight, inBounds, moveRange, tileIndex, tileTaken } from './world.ts';
 
 export interface TravelOrder {
@@ -39,6 +41,7 @@ export interface TravelResult {
 /**
  * Shortest route from the thief to `to` that avoids watched tiles the crew
  * can see and closed doors, or null. Thieves may pass each other on the way.
+ * It judges whatever state it is given: travel passes the crew's knowledge.
  */
 export function travelRoute(state: State, kind: ThiefKind, to: Point): Dir[] | null {
   const thief = crewMember(state, kind);
@@ -97,6 +100,7 @@ export function travel(start: State, orders: TravelOrder[]): TravelResult {
     if (state.status !== 'playing') return 'over';
     if (r.events.some((e) => e.type === 'noise')) return 'noise';
     if (r.events.some((e) => e.type === 'seen' || e.type === 'alarm')) return 'seen';
+    if (r.events.some((e) => e.type === 'moveBlocked')) return 'blocked';
     const after = knowledge(state);
     if ([...after.guards].some((g) => !before.guards.has(g))) return 'guard';
     if (after.footsteps > 0 && action.kind === 'end') return 'footsteps';
@@ -110,7 +114,7 @@ export function travel(start: State, orders: TravelOrder[]): TravelResult {
         if (!thief) return { ...result, stop: 'over' };
         if (same(thief.pos, order.to)) return { ...result, stop: 'arrived' };
         if (thief.ap < 1) break;
-        const route = travelRoute(state, thief.kind, order.to);
+        const route = travelRoute(knownState(state), thief.kind, order.to);
         if (!route) return { ...result, stop: 'blocked' };
         // As far as the move range goes, stopping short of another thief outside the van.
         let path = route.slice(0, moveRange(state, thief));

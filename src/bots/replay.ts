@@ -5,14 +5,14 @@ import type { Museum, Replay, SimEvent, State } from '../sim/index.ts';
 
 /** The state after every action of the replay. Throws on the first illegal action. */
 export function replayState(museum: Museum, replay: Replay): State {
-  let state = newState(museum, replay.crew, replay.seed);
+  let state = newState(museum, replay.crew, replay.seed, replay.van);
   for (const a of replay.actions) state = step(state, a).state;
   return state;
 }
 
 /** Each state along a replay, with the action and events that led to it; the first has none. */
 export function replaySteps(museum: Museum, replay: Replay): { state: State; action: Replay['actions'][number] | null; events: SimEvent[] }[] {
-  let state = newState(museum, replay.crew, replay.seed);
+  let state = newState(museum, replay.crew, replay.seed, replay.van);
   const out: { state: State; action: Replay['actions'][number] | null; events: SimEvent[] }[] = [{ state, action: null, events: [] }];
   for (const a of replay.actions) {
     const r = step(state, a);

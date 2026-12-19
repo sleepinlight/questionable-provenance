@@ -107,3 +107,51 @@ export const FUMBLES_FORGIVEN = 2;
 export const MINIGAME_LEVEL = 2;
 /** The target's display case, and so taking it and swapping it, is wired on normal and hard (3.11). */
 export const TARGET_WIRED = true;
+
+/**
+ * Generated museum sizes (SPEC.md 6.2, #10): the building's outer walls in
+ * tiles, without grounds and street; rooms, the fewest and most a building
+ * keeps; guards at each difficulty, one of them walking the grounds. The map
+ * adds GROUNDS on every side and two rows of street, so a game night museum
+ * is about 40 by 28 tiles (3.1). Chosen: #13 tunes them.
+ */
+export const MUSEUM_SIZES = {
+  quick: { building: { width: [17, 19], height: [13, 14] }, rooms: [5, 7], guards: { easy: 2, normal: 2, hard: 3 } },
+  afternoon: { building: { width: [23, 25], height: [15, 16] }, rooms: [8, 11], guards: { easy: 2, normal: 3, hard: 4 } },
+  'game night': { building: { width: [29, 31], height: [17, 18] }, rooms: [12, 16], guards: { easy: 3, normal: 4, hard: 6 } },
+} as const;
+
+/**
+ * Generated museum difficulties (#10): offPlan, the most fixtures left off
+ * the crew's floor plan (3.10, 6.2 step 7: three at normal, #10), room features included; clock,
+ * the night clock as a share of the size-scaled clock (3.2). Guards are per
+ * size in MUSEUM_SIZES. Chosen: #13 tunes them.
+ */
+export const DIFFICULTIES = {
+  easy: { offPlan: 1, clock: 1.2 },
+  normal: { offPlan: 3, clock: 1 },
+  hard: { offPlan: 5, clock: 0.85 },
+} as const;
+
+/** The daily heist's size and difficulty: one for everyone (6.3). Chosen. */
+export const DAILY = { size: 'afternoon', difficulty: 'normal' } as const;
+
+/**
+ * The viability check (SPEC.md 6.2 step 5): a museum is kept when between
+ * min and max trios pass and every thief is in at least eachThief of them.
+ * The fun report checks museums against the same range.
+ */
+export const VIABLE_TRIOS = { min: 6, max: 14, eachThief: 2 } as const;
+
+/** Room features design (#10): features cover at most this share of a room's floor. */
+export const FEATURE_SHARE = 0.15;
+/** Room features design: a gallery or hall at least this many tiles each way gets exactly one centrepiece. */
+export const CENTREPIECE_ROOM = 6;
+/** Room features design: in a room this many tiles across, no straight line joins two of its doors. */
+export const STRAIGHT_PATH_ROOM = 8;
+
+/** Tiles of grounds between a generated building and the map edge or street, fewest and most (6.2 step 2). */
+export const GROUNDS = [4, 6] as const;
+
+/** Turns a generated laser line stays lit and dark, fewest and most of each (section 5). Chosen. */
+export const LASER_CYCLE = [2, 3] as const;
