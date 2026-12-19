@@ -154,7 +154,7 @@ describe('night staff (#51)', () => {
 
 describe('the night staff test museum', () => {
   const museum = parseMuseum('night-staff', NIGHT_STAFF);
-  const WIN = 'qp1~night-staff~SMF~Smove.pSEEE_Smove.pESSS_end_Smove.pSE_end_end_Smove.pEEEE_Smove.pEEEE_end_Smove.pESS_Scrack.a17-8_end_Stake_end_end_end_end_end_Smove.pNNWW_Smove.pWWWW_end_Smove.pWWWW_Smove.pNNNN_end_Smove.pWWN';
+  const WIN = 'qp1~night-staff~SMF~Smove.pSEEE_Smove.pESSS_end_Smove.pSE_end_end_Smove.pEEEE_Smove.pEEEE_end_Smove.pESS_end_Scrack.a17-8_end_Stake_end_end_end_end_Smove.pNNWW_Smove.pWWWW_end_Smove.pWWWW_Smove.pNNNN_end_Smove.pWWN';
 
   it('is won cleanly by waiting for the cleaner to step aside, going in and coming out', () => {
     const r = decodeReplay(WIN);
@@ -166,7 +166,7 @@ describe('the night staff test museum', () => {
   });
 
   it('runs into the cleaner when the crew leaves one turn sooner', () => {
-    const early = WIN.replace('Stake_end_end_end_end_end_', 'Stake_end_end_end_end_');
+    const early = WIN.replace('Stake_end_end_end_end_', 'Stake_end_end_end_');
     const r = decodeReplay(early);
     let s = newState(museum, r.crew, r.seed);
     const why = r.actions.map((a) => {

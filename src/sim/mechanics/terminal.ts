@@ -91,6 +91,7 @@ register({
         S: () => ({ security: true, wired: [] }),
       },
       glyph: (f) => (f.security ? 'q' : 'k'),
+      name: (f) => (f.security ? 'security room terminal' : 'terminal'),
       blocksMove: () => true,
     }),
   ],

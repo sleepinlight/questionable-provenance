@@ -25,6 +25,8 @@ export const HEAVY_CARRY_MOVE = 2;
 export const DRAG_MOVE = 2;
 /** Safecracker's lock pick takes the whole turn (section 4). */
 export const PICK_AP = 2;
+/** Safecracker opening the case that holds the target takes the whole turn (section 4). */
+export const CRACK_TARGET_AP = 2;
 /** Forger's swap (section 4). */
 export const SWAP_AP = 2;
 

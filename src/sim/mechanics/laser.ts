@@ -79,6 +79,7 @@ register({
       kind: 'laser',
       glyphs: {},
       glyph: (f) => (laserLive(f) ? '!' : ';'),
+      name: () => 'laser line',
       blocksMove: stops,
     }),
   ],
