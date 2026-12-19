@@ -114,7 +114,7 @@ test('the collection hangs the piece the debrief named, from the museum target l
   await expect(page.locator('.wall-piece')).toHaveCount(1);
   await expect(page.locator('.wall-title')).toHaveText('Quiet Arithmetic No. 4');
   await expect(page.locator('.wall-artist')).toHaveText('Ines Marchetti, 1971');
-  await expect(page.locator('.wall-note')).toHaveText('Oil on board. Three ochre bars that refuse to line up.');
+  await expect(page.locator('.wall-note')).toHaveText('Oil on board. A coral arch on a teal column, with an ochre corner keeping score.');
   await expect(page.locator('.wall-medium')).toHaveCount(0);
   await page.screenshot({ path: 'screenshots/collection-after-win.png' });
 });
