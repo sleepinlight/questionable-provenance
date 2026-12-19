@@ -27,13 +27,10 @@ jobs:
         run: npm run build
       - name: Short fuzz
         run: node tools/qp.mjs fuzz --heists 500
-      # Fails only when a hand-made museum cannot be won; other metrics out of
-      # range are marked in the job summary for a person to read.
-      - name: Fun metrics
-        # Naming bash turns on pipefail, so tee does not hide the exit code.
-        shell: bash
-        run: node tools/qp.mjs fun | tee -a "$GITHUB_STEP_SUMMARY"
+      # The fun check (`node tools/qp.mjs fun`) is not run here: the Fun approval
+      # runs it on each pull request and withholds approval if a hand-made
+      # museum cannot be won (Chaya, #143).
 
-  # Runs beside check, so the browser tests add no wait to the slower fun step.
+  # Runs beside check, so the browser tests add no wait.
   browser:
     uses: ./.github/workflows/browser-tests.yml

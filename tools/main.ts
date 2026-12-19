@@ -9,16 +9,19 @@
 //                                             the search bot plays one heist and prints its replay
 //   tournament [--museums a,b] [--crews MSF,SMF] [--turns N]
 //                                             the search bot over every museum and crew, as a table
-//   fun [--museums a,b] [--searches N] [--heists N] [--turns N]
+//   fun [--museums a,b] [--searches N] [--heists N] [--turns N] [--workers N]
 //                                             fun metrics per museum against their healthy ranges, as Markdown;
-//                                             exits 1 if a museum cannot be won
+//                                             exits 1 if a museum cannot be won. Plays on one worker thread per
+//                                             CPU; --workers 1 plays in this thread, with the same report
 //
 // A museum is a hand-made id such as museum-1 or a path to a museum .txt file.
 // A crew is thief letters, such as MSF.
 
+import { availableParallelism } from 'node:os';
 import { basename } from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { readFileSync } from 'node:fs';
-import { funMetrics, fuzz, INVARIANTS, measureMuseum, replaySteps, searchHeist } from '../src/bots/index.ts';
+import { funMetrics, fuzz, inProcess, INVARIANTS, measureMuseum, replaySteps, searchHeist, type BotRunner, type FunOptions } from '../src/bots/index.ts';
 import {
   allThieves,
   crewSize,
@@ -182,9 +185,72 @@ function cmdTournament(args: Args, out: (s: string) => void): number {
   return 0;
 }
 
-function cmdFun(args: Args, out: (s: string) => void): number {
+/** Plays the bots on `size` worker threads: each free worker takes the waiting job with the lowest order. */
+function workerRunner(size: number): BotRunner & { close: () => Promise<unknown> } {
+  type Job = { kind: 'search' | 'fuzz'; input: unknown; order: number; resolve: (v: never) => void; reject: (e: unknown) => void };
+  const waiting: Job[] = [];
+  const free: Worker[] = [];
+  const busy = new Map<Worker, Job>();
+  const next = () => {
+    while (free.length > 0 && waiting.length > 0) {
+      // The first of the lowest order, so equal orders play in the order sent.
+      const pick = waiting.reduce((best, job, i) => (job.order < waiting[best]!.order ? i : best), 0);
+      const [job] = waiting.splice(pick, 1);
+      const worker = free.pop()!;
+      busy.set(worker, job!);
+      worker.postMessage({ kind: job!.kind, input: job!.input });
+    }
+  };
+  const workers = Array.from({ length: size }, () => {
+    const worker = new Worker(new URL('./bot-worker.mjs', import.meta.url));
+    worker.on('message', (m: { ready?: true; result?: never; error?: string }) => {
+      const job = busy.get(worker);
+      busy.delete(worker);
+      if (job) {
+        if (m.error === undefined) job.resolve(m.result!);
+        else job.reject(new Error(m.error));
+      }
+      free.push(worker);
+      next();
+    });
+    // A worker that dies fails its job, or a waiting one if it never started, so the report stops.
+    worker.on('error', (e: Error) => {
+      (busy.get(worker) ?? waiting.shift())?.reject(e);
+      busy.delete(worker);
+    });
+    return worker;
+  });
+  const send = (kind: Job['kind'], input: unknown, order = 0, signal?: AbortSignal) =>
+    new Promise<never>((resolve, reject) => {
+      const job: Job = { kind, input, order, resolve, reject };
+      waiting.push(job);
+      signal?.addEventListener('abort', () => {
+        const i = waiting.indexOf(job);
+        if (i >= 0) waiting.splice(i, 1)[0]!.reject(signal.reason);
+      });
+      next();
+    });
+  return {
+    parallel: size,
+    search: (start, options, order, signal) => send('search', { start, options }, order, signal),
+    fuzz: (options, order) => send('fuzz', options, order),
+    close: () => Promise.all(workers.map((w) => w.terminate())),
+  };
+}
+
+async function cmdFun(args: Args, out: (s: string) => void): Promise<number> {
   const museums = (args.flags.get('museums')?.split(',') ?? [...handMadeIds]).map(loadMuseum);
   const options = { maxSearches: num(args, 'searches', 60), randomHeists: num(args, 'heists', 600), randomTurns: num(args, 'turns', 30) };
+  const workers = num(args, 'workers', availableParallelism());
+  const run: BotRunner & { close?: () => Promise<unknown> } = workers > 1 ? workerRunner(workers) : inProcess;
+  try {
+    return await funReport(museums, options, run, out);
+  } finally {
+    await run.close?.();
+  }
+}
+
+async function funReport(museums: Museum[], options: FunOptions, run: BotRunner, out: (s: string) => void): Promise<number> {
   const t0 = performance.now();
   out('# Fun metrics');
   out('');
@@ -193,7 +259,7 @@ function cmdFun(args: Args, out: (s: string) => void): number {
   let unwinnable = 0;
   for (const museum of museums) {
     const crews = allCrews(crewSize(museum));
-    const m = measureMuseum(museum, crews, options);
+    const m = await measureMuseum(museum, crews, options, run);
     const rows = funMetrics(m);
     if (rows.find((r) => r.metric === 'Winnable')!.verdict !== 'healthy') unwinnable += 1;
     const flagged = rows.filter((r) => r.verdict === 'out of range').map((r) => r.metric);
@@ -222,7 +288,7 @@ function cmdFun(args: Args, out: (s: string) => void): number {
   return unwinnable > 0 ? 1 : 0;
 }
 
-const COMMANDS: Record<string, (args: Args, out: (s: string) => void) => number> = {
+const COMMANDS: Record<string, (args: Args, out: (s: string) => void) => number | Promise<number>> = {
   replay: cmdReplay,
   text: cmdText,
   fuzz: cmdFuzz,
@@ -239,7 +305,7 @@ export async function main(argv: string[], out: (s: string) => void = (s) => con
     return 2;
   }
   try {
-    return cmd(parseArgs(rest), out);
+    return await cmd(parseArgs(rest), out);
   } catch (e) {
     out((e as Error).message);
     return 2;

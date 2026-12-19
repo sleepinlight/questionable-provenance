@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allThieves, decodeReplay, encodeReplay, handMadeMuseum, newState, nightClock, parseMuseum, step } from '../sim/index.ts';
-import type { ThiefKind } from '../sim/index.ts';
-import { funMetrics, measureMuseum, readHeist, seatings } from './fun.ts';
+import { allThieves, decodeReplay, encodeReplay, handMadeMuseum, newState, nightClock, parseMuseum, step, type ThiefKind } from '../sim/index.ts';
+import { funMetrics, measureMuseum, readHeist, seatings, type BotRunner } from './fun.ts';
 import { checkStep } from './invariants.ts';
 import { fuzz } from './random.ts';
 import { replayState } from './replay.ts';
@@ -147,7 +146,7 @@ describe('fun metrics: crew spread', () => {
 });
 
 describe('fun metrics: waiting (#144)', () => {
-  it('counts waiting for night staff: the run it compares against has no staff either', () => {
+  it('counts waiting for night staff: the run it compares against has no staff either', async () => {
     // No guards. A cleaner steps out of a cupboard into the one-tile corridor
     // to the case, so the crew waits for it; with staff left in, both runs
     // were the same and waiting read 0.
@@ -167,7 +166,7 @@ describe('fun metrics: waiting (#144)', () => {
         '#############',
       ].join('\n'),
     );
-    const m = measureMuseum(mop, [['forger', 'muscle', 'safecracker']], { maxSearches: 0, randomHeists: 0 });
+    const m = await measureMuseum(mop, [['forger', 'muscle', 'safecracker']], { maxSearches: 0, randomHeists: 0 });
     expect(m.fastest).not.toBeNull();
     expect(m.noGuards).toBeLessThan(m.fastest!);
   });
@@ -181,6 +180,34 @@ describe('fun metrics: seating (#99)', () => {
     expect(new Set(orders.map((o) => o.join())).size).toBe(6);
     expect(orders.every((o) => [...o].sort().join() === 'forger,muscle,safecracker')).toBe(true);
   });
+});
+
+describe('fun metrics: playing in parallel (#143)', () => {
+  it('reports the same as playing one at a time when searches finish out of order', async () => {
+    // Two ways in, so route searches wall each one up in turn.
+    const lab = parseMuseum(
+      'two-doors',
+      ['target light Test | Nobody | 2026 | note', 'room a Lab', 'guard g1 W 5,5 1,5', '---', 'VVV======', ',,,,,,,,,', '#+####+,,', '#aaaaaa#,', '#aaaaaa#,', '#aaaaaa#,', '#aaTaaa#,', '########,'].join('\n'),
+    );
+    const crews: ThiefKind[][] = [['forger', 'muscle', 'safecracker'], ['safecracker', 'forger', 'muscle']];
+    const options = { maxSearches: 8, randomHeists: 400 };
+    // Each job waits less than the one before, so the last one sent finishes first;
+    // one aborted while it waits never plays.
+    let sent = 0;
+    const later = <T>(play: () => T, signal?: AbortSignal) =>
+      new Promise<T>((done, fail) => {
+        const timer = setTimeout(() => done(play()), Math.max(0, 40 - 2 * sent++));
+        signal?.addEventListener('abort', () => {
+          clearTimeout(timer);
+          fail(signal.reason);
+        });
+      });
+    const shuffled: BotRunner = { parallel: 3, search: (s, o, _, signal) => later(() => searchHeist(s, o), signal), fuzz: (o) => later(() => fuzz(o)) };
+    const one = await measureMuseum(lab, crews, options);
+    expect(one.wins.length).toBeGreaterThan(1);
+    expect(one.luck.won).toBeGreaterThan(0);
+    expect(await measureMuseum(lab, crews, options, shuffled)).toEqual(one);
+  }, 60_000);
 });
 
 describe('fuzz', () => {

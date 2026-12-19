@@ -7,9 +7,9 @@
 // forbidden. Every win is replayed on the real museum and read from there.
 
 import { allThieves, challengeFor, check, encodeReplay, exits, handMadeIds, newState, same, step } from '../sim/index.ts';
-import type { Action, Museum, Point, ThiefKind } from '../sim/index.ts';
-import { fuzz } from './random.ts';
-import { searchHeist } from './search.ts';
+import type { Action, Museum, Point, State, ThiefKind } from '../sim/index.ts';
+import { fuzz, type FuzzOptions, type FuzzReport } from './random.ts';
+import { searchHeist, type SearchOptions, type SearchResult } from './search.ts';
 
 /** A guard move that passes within this many tiles of a thief is a close call. */
 export const CLOSE_CALL_TILES = 2;
@@ -171,18 +171,56 @@ export interface FunOptions {
   randomTurns?: number;
 }
 
+/**
+ * Plays the bots for measureMuseum. The fun command passes one that runs them
+ * on worker threads; the report is the same whichever runner plays.
+ */
+export interface BotRunner {
+  /** How many searches or random runs it plays at once. */
+  parallel: number;
+  /**
+   * Of the jobs waiting, the one with the lowest `order` plays first, and
+   * equal orders play in the order sent. A job aborted before it starts is
+   * dropped and rejects; one already playing finishes.
+   */
+  search(start: State, options: SearchOptions, order?: number, signal?: AbortSignal): Promise<SearchResult>;
+  fuzz(options: FuzzOptions, order?: number): Promise<FuzzReport>;
+}
+
+/** Plays everything here, one at a time, as soon as it is sent. */
+export const inProcess: BotRunner = { parallel: 1, search: async (s, o) => searchHeist(s, o), fuzz: async (o) => fuzz(o) };
+
+/**
+ * The first item, in order, whose play gives a value, and how many items a
+ * one-at-a-time loop would have played to find it. With `together` every item
+ * is sent at once, ordered by its place in the list, and the ones after the
+ * first value are aborted; otherwise each plays only after the one before fails.
+ */
+async function firstOf<T, V>(items: T[], play: (item: T, order: number, signal: AbortSignal) => Promise<V | null>, together: boolean): Promise<{ value: V | null; tried: number }> {
+  const stop = new AbortController();
+  const sent: Promise<V | null>[] = [];
+  const send = (i: number) => (sent[i] ??= play(items[i]!, i, stop.signal).catch((e: unknown) => (stop.signal.aborted ? null : Promise.reject(e))));
+  for (let i = 0; i < items.length; i++) {
+    if (together) items.forEach((_, j) => send(j));
+    const value = await send(i);
+    if (value !== null) {
+      stop.abort();
+      return { value, tried: i + 1 };
+    }
+  }
+  return { value: null, tried: items.length };
+}
+
 /** Play the search bot and the random bot on one museum with every crew given. */
-export function measureMuseum(museum: Museum, crews: ThiefKind[][], options: FunOptions = {}): MuseumFun {
+export async function measureMuseum(museum: Museum, crews: ThiefKind[][], options: FunOptions = {}, run: BotRunner = inProcess): Promise<MuseumFun> {
   const o = { maxSearches: 60, randomHeists: 600, randomTurns: 30, ...options };
   const id = museum.map.id;
   const routes = new Map<string, Win>();
   const fastest = new Map<ThiefKind[], number>();
   let searches = 0;
 
-  /** Search with `crew` seated in this order; results count for `key`, the crew as listed. */
-  const search = (crew: ThiefKind[], board: Museum, exclude: string[], maxTurns: number, key = crew): Win | null => {
-    searches += 1;
-    const r = searchHeist(newState(board, crew, id), { exclude, maxTurns });
+  /** The win a search found with `crew` seated in this order, read on the real museum, or null. */
+  const read = (crew: ThiefKind[], r: SearchResult): Win | null => {
     if (!r.won) return null;
     let reading: HeistReading;
     try {
@@ -191,12 +229,27 @@ export function measureMuseum(museum: Museum, crews: ThiefKind[][], options: Fun
       return null; // a win with an entrance walled up can be illegal on the real museum
     }
     if (!reading.won) return null;
-    const win = { crew, actions: r.actions, replay: encodeReplay({ seed: id, crew, actions: r.actions }), reading };
-    const have = routes.get(reading.route);
-    if (!have || have.reading.turns > reading.turns) routes.set(reading.route, win);
-    fastest.set(key, Math.min(fastest.get(key) ?? Infinity, reading.turns));
-    return win;
+    return { crew, actions: r.actions, replay: encodeReplay({ seed: id, crew, actions: r.actions }), reading };
   };
+  /** Count a win toward its route and toward `key`, the crew as listed. Wins are kept in the order a one-at-a-time run finds them. */
+  const keep = (win: Win, key: ThiefKind[]) => {
+    const have = routes.get(win.reading.route);
+    if (!have || have.reading.turns > win.reading.turns) routes.set(win.reading.route, win);
+    fastest.set(key, Math.min(fastest.get(key) ?? Infinity, win.reading.turns));
+  };
+
+  // The random heists need nothing from the searches, so they play last in
+  // line and fill workers the searches leave idle, in small parts.
+  const parts = run.parallel > 1 ? run.parallel * 3 : 1;
+  const luck = Promise.all(
+    Array.from({ length: parts }, (_, part) => {
+      // Heist i plays crew i and seed 1 + i (fuzz's defaults), however the heists are split.
+      const from = Math.floor((o.randomHeists * part) / parts);
+      const to = Math.floor((o.randomHeists * (part + 1)) / parts);
+      const turn = crews.map((_, i) => crews[(from + i) % crews.length]!);
+      return run.fuzz({ museum, crews: turn, heists: to - from, maxTurns: o.randomTurns, seed: 1 + from }, Infinity);
+    }),
+  );
 
   const noGuards = new Map<ThiefKind[], number | null>();
   // Crew order decides who starts on which van tile, and seating is the
@@ -204,22 +257,28 @@ export function measureMuseum(museum: Museum, crews: ThiefKind[][], options: Fun
   // finds no win, so a crew wins if any seating does (Chaya, #99).
   // Waiting for night staff to pass is waiting too (#51), so staff go as well.
   const noGuardsBoard = { ...museum, guards: [], npcs: [] };
-  const first = crews.map((crew) => {
-    let unguarded: number | null = null;
-    for (const seat of seatings(crew)) {
-      searches += 1;
-      const r = searchHeist(newState(noGuardsBoard, seat, id));
-      if (r.won) {
-        unguarded = r.state.turn;
-        break;
-      }
-    }
-    noGuards.set(crew, unguarded);
-    for (const seat of seatings(crew)) {
-      const win = search(seat, museum, [], SEARCH_TURNS, crew);
-      if (win) return { crew, seat, win };
-    }
-    return { crew, seat: crew, win: null };
+  // With workers, every seating is sent at once, but each crew's first
+  // seating plays before any crew's second, and a crew's later seatings are
+  // dropped once one wins, so few searches play that one at a time would not.
+  const together = run.parallel > 1;
+  const tries = await Promise.all(
+    crews.map(async (crew) => {
+      const seats = seatings(crew);
+      const [unguarded, guarded] = await Promise.all([
+        firstOf(seats, async (seat, order, signal) => {
+          const r = await run.search(newState(noGuardsBoard, seat, id), {}, order, signal);
+          return r.won ? r.state.turn : null;
+        }, together),
+        firstOf(seats, async (seat, order, signal) => read(seat, await run.search(newState(museum, seat, id), { exclude: [], maxTurns: SEARCH_TURNS }, order, signal)), together),
+      ]);
+      return { crew, unguarded, guarded };
+    }),
+  );
+  const first = tries.map(({ crew, unguarded, guarded }) => {
+    searches += unguarded.tried + guarded.tried;
+    noGuards.set(crew, unguarded.value);
+    if (guarded.value) keep(guarded.value, crew);
+    return { crew, seat: guarded.value?.crew ?? crew, win: guarded.value };
   });
 
   const best = Math.min(...fastest.values());
@@ -244,13 +303,28 @@ export function measureMuseum(museum: Museum, crews: ThiefKind[][], options: Fun
       for (const k of skills(win)) push({ crew, seat, board: 0, exclude: [k] });
       for (let b = 1; b < boards.length; b++) push({ crew, seat, board: b, exclude: [] });
     }
-    for (let job = queue.shift(); job && searches < o.maxSearches; job = queue.shift()) {
-      const win = search(job.seat, boards[job.board]!, job.exclude, best + ROUTE_WINDOW, job.crew);
-      if (win) for (const k of skills(win)) push({ ...job, exclude: [...job.exclude, k] });
+    // A one-at-a-time run plays the first `budget` jobs of the queue, and a
+    // job's follow-ups join its back. So every job known within the budget
+    // will play: send each as soon as it is known, and read the results in
+    // queue order.
+    const budget = o.maxSearches - searches;
+    const playing: Promise<SearchResult>[] = [];
+    for (let i = 0; i < queue.length && i < budget; i++) {
+      for (let j = playing.length; j < queue.length && j < budget; j++) {
+        const job = queue[j]!;
+        playing.push(run.search(newState(boards[job.board]!, job.seat, id), { exclude: job.exclude, maxTurns: best + ROUTE_WINDOW }));
+      }
+      const job = queue[i]!;
+      searches += 1;
+      const win = read(job.seat, await playing[i]!);
+      if (!win) continue;
+      keep(win, job.crew);
+      for (const k of skills(win)) push({ ...job, exclude: [...job.exclude, k] });
     }
   }
 
-  const r = fuzz({ museum, crews, heists: o.randomHeists, maxTurns: o.randomTurns });
+  const played = await luck;
+  const r = { heists: played.reduce((n, p) => n + p.heists, 0), outcomes: { won: played.reduce((n, p) => n + p.outcomes.won, 0) } };
   const minOf = (xs: (number | null)[]) => {
     const n = xs.filter((x): x is number => x !== null);
     return n.length ? Math.min(...n) : null;
