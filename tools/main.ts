@@ -29,6 +29,7 @@ import {
   encodeReplay,
   handMadeIds,
   handMadeMuseum,
+  savedIds,
   newState,
   parseMuseum,
   renderText,
@@ -60,9 +61,9 @@ function num(args: Args, name: string, fallback: number): number {
 
 /** A hand-made museum by id, or a museum file by path; its id is the file name. */
 export function loadMuseum(ref: string): Museum {
-  if (handMadeIds.includes(ref)) return handMadeMuseum(ref);
+  if (handMadeIds.includes(ref) || savedIds.includes(ref)) return handMadeMuseum(ref);
   if (ref.endsWith('.txt')) return parseMuseum(basename(ref, '.txt'), readFileSync(ref, 'utf8'));
-  throw new Error(`no museum ${ref}: use one of ${handMadeIds.join(', ')} or a .txt path`);
+  throw new Error(`no museum ${ref}: use one of ${[...handMadeIds, ...savedIds].join(', ')} or a .txt path`);
 }
 
 export function parseCrew(letters: string): ThiefKind[] {
@@ -159,7 +160,7 @@ function median(xs: number[]): number | null {
 }
 
 function cmdTournament(args: Args, out: (s: string) => void): number {
-  const museums = (args.flags.get('museums')?.split(',') ?? [...handMadeIds]).map(loadMuseum);
+  const museums = (args.flags.get('museums')?.split(',') ?? [...handMadeIds, ...savedIds]).map(loadMuseum);
   const size = Math.min(...museums.map(crewSize));
   const crews = args.flags.has('crews') ? args.flags.get('crews')!.split(',').map(parseCrew) : allCrews(size);
   const maxTurns = num(args, 'turns', 40);
@@ -239,7 +240,7 @@ function workerRunner(size: number): BotRunner & { close: () => Promise<unknown>
 }
 
 async function cmdFun(args: Args, out: (s: string) => void): Promise<number> {
-  const museums = (args.flags.get('museums')?.split(',') ?? [...handMadeIds]).map(loadMuseum);
+  const museums = (args.flags.get('museums')?.split(',') ?? [...handMadeIds, ...savedIds]).map(loadMuseum);
   const options = { maxSearches: num(args, 'searches', 60), randomHeists: num(args, 'heists', 600), randomTurns: num(args, 'turns', 30) };
   const workers = num(args, 'workers', availableParallelism());
   const run: BotRunner & { close?: () => Promise<unknown> } = workers > 1 ? workerRunner(workers) : inProcess;

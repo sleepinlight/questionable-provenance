@@ -5,7 +5,7 @@
 // centre and a piece standing in them (see inDoorway).
 
 import { describe, expect, it } from 'vitest';
-import { handMadeIds, handMadeMuseum, parseMuseum, type Museum } from '../sim/index.ts';
+import { handMadeIds, handMadeMuseum, parseMuseum, savedIds, type Museum } from '../sim/index.ts';
 import { joins } from '../look/index.ts';
 import { buildLayout, caseBoxes, doorLeaf, featureBody, propBox, ropeBoxes, vanBoxes, walkable, type Box } from './layout.ts';
 import { tallHeight } from './fixtures/tall-feature.ts';
@@ -147,7 +147,7 @@ room b Gallery
 `;
 
 describe('cutaway', () => {
-  for (const id of handMadeIds) {
+  for (const id of [...handMadeIds, ...savedIds]) {
     it(`hides no walkable tile in ${id}`, () => {
       expect(hiddenTiles(handMadeMuseum(id))).toEqual([]);
     });

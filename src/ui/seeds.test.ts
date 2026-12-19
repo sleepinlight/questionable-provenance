@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { handMadeIds, savedIds } from '../sim/index.ts';
 import { museumFor, randomSeed } from './seeds.ts';
 
 describe('museumFor (#191)', () => {
@@ -9,5 +10,8 @@ describe('museumFor (#191)', () => {
     }
     expect(museumFor(randomSeed('game night', 'hard'))).not.toBeNull();
     expect(museumFor('museum-1')?.map.id).toBe('museum-1');
+    // Saved museums are not tutorials: the title screen lists only hand-made ones.
+    expect(handMadeIds).not.toContain('quick-hard-0');
+    expect(savedIds).toContain('quick-hard-0');
   });
 });

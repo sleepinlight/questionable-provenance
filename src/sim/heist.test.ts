@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { crewSize, newState, parseMuseum } from './museum.ts';
 import MUSEUM_1_TEXT from './museums/museum-1.txt?raw';
-import { handMadeIds, handMadeMuseum } from './museums/index.ts';
+import { handMadeIds, handMadeMuseum, savedIds } from './museums/index.ts';
 import { decodeReplay, encodeReplay } from './replay.ts';
 import { hashValue, nextRandom } from './rng.ts';
 import { legalActions, step } from './step.ts';
@@ -114,7 +114,7 @@ describe('every hand-made museum', () => {
   // patrol cycle, or lies within LOW_COVER_RANGE of a tile a guard walks.
   // Guard cones are sampled after each security phase, which is stricter
   // than every tile of the walk.
-  it.each(handMadeIds)('%s has no camping spots behind low cover', (id) => {
+  it.each([...handMadeIds, ...savedIds])('%s has no camping spots behind low cover', (id) => {
     const museum = handMadeMuseum(id);
     let s = newState(museum, ['muscle', 'safecracker', 'forger'], id);
     s.clock = 1000; // hold off the night clock: the patrols must never turn into a hunt

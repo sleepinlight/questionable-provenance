@@ -1,12 +1,12 @@
 // Seeds (SPEC.md 6.3): the daily heist, random museums and the hand-made
 // tutorials, and which museum a seed plays. Until the generator (#10) lands,
-// every seed that is not a museum id plays a museum file chosen from the
-// seed. A random seed picks among the saved generated museums of its size and
-// difficulty, named like "quick-hard-0", when there are any (#191); other
-// seeds, the daily one included, pick among every museum. #10 replaces
+// every seed that is not a museum id plays a museum chosen from the seed. A
+// random seed picks among the saved generated museums of its size and
+// difficulty, such as "quick-hard-0", when there are any (#191); other seeds,
+// the daily one included, pick among every hand-made and saved museum. #10 replaces
 // museumFor with the generator call.
 
-import { handMadeIds, handMadeMuseum, hashValue, type Museum } from '../sim/index.ts';
+import { handMadeIds, handMadeMuseum, hashValue, savedIds, type Museum } from '../sim/index.ts';
 
 /** Museum sizes and difficulties the title screen offers for a random museum (issue #11, 18 December). */
 export const SIZES = ['quick', 'afternoon', 'game night'] as const;
@@ -37,10 +37,11 @@ export function randomSeed(size: string, difficulty: string, random = Math.rando
 /** The museum a seed plays, or null if the seed cannot be read. */
 export function museumFor(seed: string): Museum | null {
   if (!/^[a-z0-9-]+$/i.test(seed)) return null;
-  if (handMadeIds.includes(seed)) return handMadeMuseum(seed);
+  const every = [...handMadeIds, ...savedIds];
+  if (every.includes(seed)) return handMadeMuseum(seed);
   const preset = /^([a-z]+-[a-z]+-)[^-]+$/i.exec(seed)?.[1];
-  const matching = preset ? handMadeIds.filter((id) => id.startsWith(preset)) : [];
-  const ids = matching.length > 0 ? matching : handMadeIds;
+  const matching = preset ? savedIds.filter((id) => id.startsWith(preset)) : [];
+  const ids = matching.length > 0 ? matching : every;
   if (ids.length === 0) return null;
   const pick = parseInt(hashValue(seed), 16) % ids.length;
   return handMadeMuseum(ids[pick]!);
