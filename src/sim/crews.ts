@@ -17,7 +17,7 @@
 // raises the alarm. A crew fails only when no sequence of its actions opens a
 // way to the target and back to the van.
 
-import { add, DIRS } from './grid.ts';
+import { add, DIRS, manhattan } from './grid.ts';
 import { crewSize, newState, type Museum } from './museum.ts';
 import { allActions, allMechanics, allThieves, fixtureDef, type Mover } from './registry.ts';
 import { check, step } from './step.ts';
@@ -39,12 +39,17 @@ export function planAnswers(state: State): PlanAnswer[] {
   const known = new Set(state.known);
   // Only what is on the plan: guards and staff are never on it (3.10), fixtures left off it stay unknown.
   const plan: State = { ...state, guards: [], npcs: [], fixtures: state.fixtures.filter((f) => known.has(f.id)) };
+  const worked = cleanWorks(plan);
   const out: PlanAnswer[] = [];
   for (const f of plan.fixtures) {
     if (fixtureDef(f.kind).terrain) continue;
     const answers = allThieves().flatMap((t) => {
-      const label = cleanAnswer(plan, f, t.kind);
-      return label ? [{ thief: t.kind, label }] : [];
+      const passive = passiveAnswer(plan, f, t.kind);
+      if (passive) return [{ thief: t.kind, label: passive }];
+      // Prefer working the fixture from on or next to it, then from anywhere else, such as a terminal.
+      const ways = worked.filter((w) => w.fixture === f.id && w.thief === t.kind);
+      const way = ways.find((w) => manhattan(w.from, f.pos) <= 1) ?? ways[0];
+      return way ? [{ thief: t.kind, label: way.label }] : [];
     });
     if (answers.length) out.push({ fixture: f.id, at: { ...f.pos }, answers });
   }
@@ -57,8 +62,8 @@ export function planAnswers(state: State): PlanAnswer[] {
   return out;
 }
 
-/** This thief's clean answer to fixture f, as a label, or null. */
-function cleanAnswer(plan: State, f: Fixture, kind: ThiefKind): string | null {
+/** This thief's clean answer to fixture f that needs no action, as a label, or null. */
+function passiveAnswer(plan: State, f: Fixture, kind: ThiefKind): string | null {
   const me: Mover = { type: 'thief', kind };
   // A fixture that stops some thieves but lets this one through.
   const blocks = fixtureDef(f.kind).blocksMove;
@@ -66,23 +71,52 @@ function cleanAnswer(plan: State, f: Fixture, kind: ThiefKind): string | null {
   // A watcher that ignores this thief, as cameras ignore a disguised Grifter.
   const alone: State = { ...plan, crew: [{ kind, pos: { ...f.pos }, ap: AP_PER_TURN }] };
   if (allWatches(alone).some((w) => w.by === f.id) && allMechanics().some((m) => m.concealed?.(alone, alone.crew[0]!, f.id))) return 'Unseen';
-  // The thief's own quiet action that changes the fixture and leaves no evidence.
-  const own = allActions().filter((a) => a.thieves?.includes(kind) && a.noise === undefined);
-  for (const p of [f.pos, ...DIRS.map((d) => add(f.pos, d))]) {
-    if (!inBounds(plan.map, p) || !passable(plan, p, me)) continue;
-    const probe: State = { ...plan, crew: [{ kind, pos: { ...p }, ap: AP_PER_TURN }] };
-    const before = JSON.stringify(f);
-    const evidence = evidenceAt(probe).length;
-    for (const def of own) {
-      for (const action of def.options(probe, probe.crew[0]!)) {
-        if (action.path || check(probe, action) !== null) continue;
-        const next = step(probe, action).state;
-        const after = next.fixtures.find((x) => x.id === f.id);
-        if (JSON.stringify(after) !== before && evidenceAt(next).length <= evidence) return def.label;
+  return null;
+}
+
+/** A fixture a thief changes with their own quiet action that leaves no evidence, and where they stand to do it. */
+export interface CleanWork {
+  fixture: string;
+  thief: ThiefKind;
+  /** The action's label, such as "Pick lock". */
+  label: string;
+  from: Point;
+}
+
+/**
+ * Every fixture each thief changes with their own quiet action that leaves no
+ * evidence (section 5's clean answers), standing on or next to any fixture
+ * in this state: the lock they pick, or the camera wired to the terminal
+ * they sit at. Guards and staff play no part. In probe order.
+ */
+export function cleanWorks(plan: State): CleanWork[] {
+  const out: CleanWork[] = [];
+  const tiles = new Map<number, Point>();
+  for (const f of plan.fixtures) {
+    if (fixtureDef(f.kind).terrain) continue;
+    for (const p of [f.pos, ...DIRS.map((d) => add(f.pos, d))]) if (inBounds(plan.map, p)) tiles.set(tileIndex(plan.map, p), p);
+  }
+  const before = new Map(plan.fixtures.map((f) => [f.id, JSON.stringify(f)]));
+  for (const t of allThieves()) {
+    const me: Mover = { type: 'thief', kind: t.kind };
+    const own = allActions().filter((a) => a.thieves?.includes(t.kind) && a.noise === undefined);
+    for (const p of tiles.values()) {
+      if (!passable(plan, p, me)) continue;
+      const probe: State = { ...plan, crew: [{ kind: t.kind, pos: { ...p }, ap: AP_PER_TURN }] };
+      const evidence = evidenceAt(probe).length;
+      for (const def of own) {
+        for (const action of def.options(probe, probe.crew[0]!)) {
+          if (action.path || check(probe, action) !== null) continue;
+          const next = step(probe, action).state;
+          if (evidenceAt(next).length > evidence) continue;
+          for (const f of next.fixtures) {
+            if (JSON.stringify(f) !== before.get(f.id)) out.push({ fixture: f.id, thief: t.kind, label: def.label, from: { ...p } });
+          }
+        }
       }
     }
   }
-  return null;
+  return out;
 }
 
 /**

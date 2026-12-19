@@ -2,10 +2,11 @@
 // shows (#11).
 
 import { describe, expect, it } from 'vitest';
-import { canWin, crewCount, crewKey, crewReport, planAnswers, winningCrews } from './crews.ts';
+import { canWin, cleanWorks, crewCount, crewKey, crewReport, planAnswers, winningCrews } from './crews.ts';
 import { allThieves, fixture, register } from './registry.ts';
 import { newState, parseMuseum } from './museum.ts';
 import { handMadeMuseum } from './museums/index.ts';
+import hackerText from './test-museums/hacker.txt?raw';
 
 const museum = (header: string[], grid: string[], weight = 'light') =>
   parseMuseum('test', [`target ${weight} Test | Nobody | 2026 | note`, ...header, '---', ...grid].join('\n'));
@@ -173,5 +174,16 @@ describe('planAnswers', () => {
       at: { x: 2, y: 4 },
       answers: [{ thief: 'muscle', label: 'Carries it at full speed' }],
     });
+  });
+
+  it('counts a quiet answer given from a terminal wired to the obstacle, standing at the terminal', () => {
+    const m = parseMuseum('hacker', hackerText);
+    const state = newState(m, ['hacker', 'grifter', 'forger'], 'test');
+    const camera = planAnswers(state).find((a) => a.fixture === 'camera-5-5')!;
+    expect(camera.answers.map((a) => a.thief).sort()).toEqual(['grifter', 'hacker']);
+    // The Hacker loops it from next to the terminal at 3,4, nowhere near the camera.
+    const loops = cleanWorks(state).filter((w) => w.fixture === 'camera-5-5');
+    expect(loops.map((w) => w.thief)).toEqual(loops.map(() => 'hacker'));
+    expect(loops.every((w) => Math.abs(w.from.x - 3) + Math.abs(w.from.y - 4) === 1)).toBe(true);
   });
 });
