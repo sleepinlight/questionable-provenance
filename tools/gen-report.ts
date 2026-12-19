@@ -139,7 +139,17 @@ export async function genReport(o: GenReportOptions, out: (s: string) => void): 
             return { trio, won: true as const, turns: won.state.turn, waiting: calm.won ? won.state.turn - calm.state.turn : null };
           }
           const last = await search(newState(g.museum, trio, seed));
-          disagreements.push(`- ${seed} (${r.size}, ${r.difficulty}), ${letters(trio)}: no win in any seating. Best try: \`${encodeReplay({ seed, crew: trio, actions: last.actions })}\``);
+          // The graph check leaves guards out by design, so the first question is whether they decide it.
+          let calm: number | null = null;
+          for (const seat of seatings(trio)) {
+            const c = await search(newState({ ...g.museum, guards: [], npcs: [] }, seat, seed));
+            if (c.won) {
+              calm = c.state.turn;
+              break;
+            }
+          }
+          const why = calm !== null ? `wins with the guards removed (turn ${calm}), so the guards decide it` : 'no win even with the guards removed';
+          disagreements.push(`- ${seed} (${r.size}, ${r.difficulty}), ${letters(trio)}: no win in any seating; ${why}. Best try: \`${encodeReplay({ seed, crew: trio, actions: last.actions })}\``);
           return { trio, won: false as const, turns: null, waiting: null };
         }),
       ),
