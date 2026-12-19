@@ -681,4 +681,14 @@ describe('travel orders (3.2)', () => {
     const door = setup([], ['=VVV======', '#####+####', '#........T', '##########']);
     expect(travel(door, [{ thief: 'safecracker', to: at(5, 2) }]).stop).toBe('blocked');
   });
+
+  it('plans on what the crew knows: it walks toward a column left off the plan instead of round it, and stops when it shows', () => {
+    // Two corridors join the ends; the short one hides a column the crew has not seen (#10).
+    const grid = ['=VVV=================', '#####################', '#...........I.......#', '#.#################.#', '#...................#', '#T###################'];
+    const s = put(setup(['offplan 12,2'], grid), 'safecracker', 1, 2);
+    const r = travel(s, [{ thief: 'safecracker', to: at(19, 2) }]);
+    expect(r.actions[0]).toEqual({ kind: 'move', thief: 'safecracker', path: ['E', 'E', 'E', 'E'] });
+    expect(r.stop).toBe('revealed');
+    expect(playerView(r.states.at(-1)!).fixtures.map((f) => f.id)).toContain('tall-12-2');
+  });
 });
