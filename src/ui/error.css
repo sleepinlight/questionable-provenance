@@ -1,0 +1,95 @@
+/* The error screen: a paper sheet on the navy page, like the debrief. Loads with the router. */
+
+.error-sheet {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(560px, calc(100% - 40px));
+  box-sizing: border-box;
+  padding: 16px 20px 18px;
+  background: var(--paper);
+  color: var(--paper-ink);
+  border: 1px solid var(--paper-ink);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  z-index: 20;
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.error-sheet p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.error-head {
+  margin: 0 0 6px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(var(--paper-ink-rgb), 0.3);
+  font-size: 20px;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--paper-mark);
+}
+
+.error-detail {
+  font-size: 11px;
+  opacity: 0.75;
+  overflow-wrap: anywhere;
+}
+
+.error-share {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.error-link {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  background: var(--paper-tile);
+  border: 1px solid rgba(var(--paper-ink-rgb), 0.3);
+  font: inherit;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.error-button {
+  all: unset;
+  cursor: pointer;
+  padding: 6px 10px;
+  border: 1px solid var(--paper-ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.error-button:focus-visible {
+  outline: 2px solid var(--paper-mark);
+}
+
+.error-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+/* The router's one-line note, such as why the board is drawn flat. */
+.view-note {
+  position: fixed;
+  left: 14px;
+  top: 58px;
+  margin: 0;
+  padding: 6px 12px;
+  background: var(--sheet);
+  border: 1px solid rgba(var(--ink-rgb), 0.22);
+  color: var(--note);
+  font-size: 11px;
+  z-index: 10;
+  pointer-events: none;
+}
