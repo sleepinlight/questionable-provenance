@@ -34,13 +34,29 @@ export function randomSeed(size: string, difficulty: string, random = Math.rando
   return `${size.replace(/\s+/g, '')}-${difficulty}-${tag}`;
 }
 
+export type Size = (typeof SIZES)[number];
+export type Difficulty = (typeof DIFFICULTIES)[number];
+
+/** The size and difficulty a seed names, the inverse of randomSeed: "gamenight-hard-k3x9qa" is game night, hard. Null for a seed that names none, such as "museum-1" or a daily seed. */
+export function presetOf(seed: string): { size: Size; difficulty: Difficulty } | null {
+  const [sizeTag, difficultyTag, tag, ...more] = seed.split('-');
+  const size = SIZES.find((s) => s.replace(/\s+/g, '') === sizeTag);
+  const difficulty = DIFFICULTIES.find((d) => d === difficultyTag);
+  return size && difficulty && tag && more.length === 0 ? { size, difficulty } : null;
+}
+
 /** The museum a seed plays, or null if the seed cannot be read. */
 export function museumFor(seed: string): Museum | null {
   if (!/^[a-z0-9-]+$/i.test(seed)) return null;
   const every = [...handMadeIds, ...savedIds];
   if (every.includes(seed)) return handMadeMuseum(seed);
-  const preset = /^([a-z]+-[a-z]+-)[^-]+$/i.exec(seed)?.[1];
-  const matching = preset ? savedIds.filter((id) => id.startsWith(preset)) : [];
+  const preset = presetOf(seed);
+  const matching = preset
+    ? savedIds.filter((id) => {
+        const p = presetOf(id);
+        return p?.size === preset.size && p.difficulty === preset.difficulty;
+      })
+    : [];
   const ids = matching.length > 0 ? matching : every;
   if (ids.length === 0) return null;
   const pick = parseInt(hashValue(seed), 16) % ids.length;
@@ -50,8 +66,8 @@ export function museumFor(seed: string): Museum | null {
 export interface SavedMuseum {
   id: string;
   name: string;
-  size: (typeof SIZES)[number];
-  difficulty: (typeof DIFFICULTIES)[number];
+  size: Size;
+  difficulty: Difficulty;
 }
 
 /** The saved generated museums the title screen lists (#193), with the size and difficulty their seed names, smallest and easiest first. */
@@ -59,10 +75,8 @@ export function savedMuseums(): SavedMuseum[] {
   const rank = (m: SavedMuseum) => SIZES.indexOf(m.size) * DIFFICULTIES.length + DIFFICULTIES.indexOf(m.difficulty);
   return savedIds
     .flatMap((id) => {
-      const [sizeTag, difficulty] = id.split('-');
-      const size = SIZES.find((s) => s.replace(/\s+/g, '') === sizeTag);
-      const level = DIFFICULTIES.find((d) => d === difficulty);
-      return size && level ? [{ id, name: handMadeMuseum(id).map.name, size, difficulty: level }] : [];
+      const preset = presetOf(id);
+      return preset ? [{ id, name: handMadeMuseum(id).map.name, ...preset }] : [];
     })
     .sort((a, b) => rank(a) - rank(b));
 }
