@@ -16,7 +16,7 @@ export { encodeReplay, decodeReplay, REPLAY_VERSION, type Replay } from './repla
 export { hashValue } from './rng.ts';
 export { allThieves, allMechanics, thiefDef, actionDef, actionCost, fixtureName, register } from './registry.ts';
 export type { AbilityDef, Mechanic, ThiefDef, ActionDef, Challenge, FixtureDef, Ctx, Mover, Watch, Noise } from './registry.ts';
-export { allWatches, canEnter, concealedFrom, evidenceAt, inVan, passable, sees, pathTo, moveRange, terrainAt, inBounds } from './world.ts';
+export { allWatches, canEnter, concealedFrom, targetSealed, evidenceAt, inVan, passable, sees, pathTo, moveRange, terrainAt, inBounds } from './world.ts';
 export { nightClock, policeCountdown, exits } from './alarm.ts';
 export { travel, travelRoute, type TravelOrder, type TravelResult, type TravelStop } from './travel.ts';
 export { DIRS, DELTA, add, same, walk, chebyshev } from './grid.ts';

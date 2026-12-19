@@ -3,7 +3,7 @@
 // gallery; the painting sits in a case in the small cabinet room off it.
 // The gallery doors (G) are flung open once the alarm starts.
 name The Halloran Annexe
-target light Quiet Arithmetic No. 4 | Ines Marchetti | 1971 | Oil on board. Three ochre bars that refuse to line up.
+target light Quiet Arithmetic No. 4 | Ines Marchetti | 1971 | Oil on board. A coral arch on a teal column, with an ochre corner keeping score.
 room s Store
 room l Lobby
 room g Long Gallery
