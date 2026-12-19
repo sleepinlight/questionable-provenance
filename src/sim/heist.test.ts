@@ -75,6 +75,38 @@ describe('museum 1', () => {
   });
 });
 
+/**
+ * Low cover in museum 1 (#81): the Safecracker comes in by the front door and
+ * stands behind the crossing bench at 18,13 as the gallery guard turns the
+ * corner at 14,12, 4 tiles away and facing him. It is a hiding spot for one
+ * turn, not a route: on his next step the guard is within 3 tiles and sees
+ * over the bench.
+ */
+export const MUSEUM_1_BENCH_COVER =
+  'qp1~museum-1~SMF~end_end_end_Smove.pEEE_end_Smove.pEEES_Smove.pSSSS_end_Smove.pESSS_Smove.pSWSS_end_Smove.pES_end';
+
+describe('museum 1 low cover', () => {
+  it('hides a thief behind the crossing bench from the gallery guard 4 tiles away, and only the bench does', () => {
+    const r = decodeReplay(MUSEUM_1_BENCH_COVER);
+    let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
+    for (const a of r.actions) {
+      const { state, events } = step(s, a);
+      expect(events.filter((e) => e.type === 'seen' || e.type === 'glimpsed')).toEqual([]);
+      s = state;
+    }
+    const thief = s.crew.find((t) => t.kind === 'safecracker')!;
+    const g2 = s.guards.find((g) => g.id === 'g2')!;
+    expect(thief.pos).toEqual({ x: 18, y: 13 });
+    expect(g2.pos).toEqual({ x: 14, y: 12 });
+    expect(chebyshev(g2.pos, thief.pos)).toBe(LOW_COVER_RANGE + 1);
+    expect(s.alarm).toBeNull();
+    const watchedBy = (st: State) => allWatches(st).find((w) => w.by === 'g2')!.tiles;
+    expect(watchedBy(s)).not.toContainEqual(thief.pos);
+    // The control: with the benches taken away, the guard sees that tile.
+    expect(watchedBy({ ...s, fixtures: s.fixtures.filter((f) => f.kind !== 'low') })).toContainEqual(thief.pos);
+  });
+});
+
 describe('every hand-made museum', () => {
   // Fairness rule 5 of the Room features design: no camping spots. Every tile
   // next to a fixture that gives cover is watched at some point in a full
