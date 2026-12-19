@@ -6,6 +6,10 @@
 import { describe, expect, it } from 'vitest';
 import { actionChoices } from './choices.ts';
 import { moveOptions, reachOptions } from './preview.ts';
+import { tileAnswer } from './choices.ts';
+import { decodeReplay } from './replay.ts';
+import { handMadeMuseum } from './museums/index.ts';
+import { newState } from './museum.ts';
 import { check, legalActions, step } from './step.ts';
 import { end, move, put, run, setup } from './test-helpers.ts';
 import type { Point, State, ThiefKind } from './types.ts';
@@ -603,5 +607,32 @@ describe('the watched tint, as the crew knows the museum (3.3, 3.10, #141)', () 
     expect(has(playerView(s).watched, 5, 5)).toBe(true);
     expect(has(playerView(s).watched, 5, 7)).toBe(false);
     expect(has(nextTurn(s).watched, 5, 7)).toBe(false);
+  });
+});
+
+describe('what a click on a tile does, as the crew knows it (#141, #162)', () => {
+  it('past an unseen guard is a move, not out of reach', () => {
+    const s = put(
+      setup(['guard g1 E 8,4'], ['=VVV=========', '#############', '#.....#.....#', '#.....#.....#', '#.....+.....#', '#.....#.....#', '#.....#....T#', '#############'], ['muscle', 'safecracker', 'acrobat']),
+      'muscle',
+      5,
+      4,
+    );
+    const a = tileAnswer(s, 'muscle', { x: 9, y: 4 });
+    expect(a.left).toMatchObject({ kind: 'act', text: expect.stringMatching(/^2 moves away/) });
+    expect(a.why).toBeNull();
+    expect(tileAnswer(s, 'muscle', { x: 8, y: 4 }).left).toMatchObject({ kind: 'act', text: 'move 3, 1 AP' });
+  });
+
+  it('says why the thief cannot afford what she could do here, and keeps the loud fallback on the right', () => {
+    // The Safecracker next to the target's case with 1 AP: opening it takes 2.
+    const r = decodeReplay('qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Smove.pSE');
+    let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
+    for (const a of r.actions) s = step(s, a).state;
+    const a = tileAnswer(s, 'safecracker', { x: 8, y: 14 });
+    expect(a.left).toBeNull();
+    expect(a.why).toBe('Open case: needs 2 AP, 1 left.');
+    expect(a.right).toMatchObject({ kind: 'act', text: 'smash, loud', loud: true });
+    expect(a.note).toBe('Display case, with the piece\nright-click: smash, loud\nOpen case: needs 2 AP, 1 left.');
   });
 });

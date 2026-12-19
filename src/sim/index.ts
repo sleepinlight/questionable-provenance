@@ -8,7 +8,7 @@ export { crewSize, newState, parseMuseum, type Museum, type MuseumDraft } from '
 export { handMadeIds, handMadeMuseum } from './museums/index.ts';
 export { playerView, nextTurn, type PlayerView, type CoveredTile, type GuardSighting, type NpcSighting, type NextTurn } from './view.ts';
 export { moveOptions, reachOptions, type MoveOption, type ReachOption } from './preview.ts';
-export { abilityChoices, actionChoices, type AbilityChoice, type ActionChoice } from './choices.ts';
+export { abilityChoices, actionChoices, actionTiles, tileAnswer, type AbilityChoice, type ActionChoice, type TileAnswer, type TileClick } from './choices.ts';
 export { canWin, crewCount, planAnswers, winningCrews, type PlanAnswer } from './crews.ts';
 export { score, type Score } from './score.ts';
 export { renderText, type TextOptions } from './text.ts';

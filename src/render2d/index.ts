@@ -18,7 +18,7 @@ const DRAG_PX = 5;
 
 const ANGLE: Record<Dir, number> = { N: -Math.PI / 2, E: 0, S: Math.PI / 2, W: Math.PI };
 
-const EMPTY_OVERLAY: BoardOverlay = { selected: null, reachable: [], path: null, actions: [], nextTurn: null, hover: null };
+const EMPTY_OVERLAY: BoardOverlay = { selected: null, reachable: [], path: null, actions: [], note: null, nextTurn: null, hover: null };
 
 /** A piece's place in tiles (fractional while tweening) and facing in radians. */
 interface Pose {
@@ -887,18 +887,12 @@ function drawNotes(g: CanvasRenderingContext2D, view: PlayerView, o: BoardOverla
   }
   const h = o.hover;
   if (!h) return;
-  const action = o.actions.find((a) => a.tile.x === h.x && a.tile.y === h.y);
-  if (action) {
-    note(g, action.label.toUpperCase().split('\n'), h, ts);
-    return;
-  }
   const lines: string[] = [];
   if (o.path) {
     lines.push(`MOVE ${o.path.tiles.length} · ${o.path.cost} AP`);
     if (o.path.exposed) lines.push(`SEEN ON ${o.path.exposed} TILE${o.path.exposed > 1 ? 'S' : ''}`);
   }
-  const cover = view.covered.find((c) => c.at.x === h.x && c.at.y === h.y);
-  if (cover) lines.push(cover.note.toUpperCase());
+  if (o.note) lines.push(...o.note.toUpperCase().split('\n'));
   if (lines.length > 0) note(g, lines, h, ts);
 }
 
