@@ -23,6 +23,10 @@ export const MUSEUM_2_SERVICE =
 export const MUSEUM_2_NO_MUSCLE =
   'qp1~museum-2~SGH~Smove.pSSSW_Smove.pWW_Gmove.pSSSW_Gmove.pWW_end_Spick.a11-5_Gmove.pWSSS_Gmove.pSSSW_end_Gmove.pWSSE_Gmove.pEES_end_end_Smove.pSSSS_end_Gmove.pSSSW_Gmove.pSSEE_Hmove.pSSSW_Hmove.pWWWW_end_Gmove.pESSS_Gmove.pNW_Hmove.pSSEE_Hcut.a12-14_end_Smove.pSSW_end_Hcut.a12-14_end_Smove.pWSSE_Smove.pEESS_Hcut.a12-14_end_Smove.pSSWS_Smove.pSEE_end_end_end_end_end_end_end_end_end_end_end_end_Gmove.pWS_end_Gsmash.a13-21_Hcut.a12-14_end_Smove.pSS_Stake_end_Smove.pNNWW_Smove.pNNNE_end_Smove.pNNNW_Smove.pWWN_end_Smove.pNENN_Smove.pNNEN_end_Smove.pNNNN_Smove.pEEE';
 
+/** Museum 2 without the Muscle and without the alarm: the Safecracker picks the service door, the Grifter chats the print room guard round to face him, and the Forger swaps the fake in behind the guard's back, so the case is never evidence. */
+export const MUSEUM_2_CHAT_SWAP =
+  'qp1~museum-2~GSF~Smove.pEEEE_Smove.pSSS_Fmove.pEEES_Fmove.pS_end_Gmove.pEEEE_Spick.a19-5_Fmove.pSSSS_Fmove.pSSSW_end_Gmove.pESS_Fmove.pWSSE_Fmove.pEESE_end_Gmove.pSSSS_Fmove.pEESS_Fmove.pSWWW_end_Gmove.pSSSW_Fmove.pWWWW_Fmove.pWWWW_end_Gmove.pWSSE_Fmove.pWSSE_Fmove.pE_end_Gmove.pEESE_Gmove.pEESS_end_Gmove.pSWWW_Gmove.pWWWW_end_Gmove.pWWWW_Gmove.pWSSE_end_Gmove.pSSS_end_Gmove.pNN_Gchat.a13-19_Fmove.pE_end_Gchat.a13-19_Fmove.pSSS_end_Gchat.a13-19_Fswap_end_Fmove.pNNNW_end_Fmove.pWWNN_Fmove.pNEEE_end_Fmove.pEEEE_Fmove.pEEEE_end_Fmove.pENNW_Fmove.pWWWW_end_Fmove.pNWNN_Fmove.pNNNN_end_Fmove.pEEN_Fmove.pNNNN_end_Fmove.pWWW';
+
 function play(text: string): State {
   const r = decodeReplay(text);
   let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
@@ -78,6 +82,14 @@ describe('every hand-made museum keeps the Room features fairness rules', () => 
 });
 
 describe('museum 2', () => {
+  it('is won without the Muscle or the alarm: the Grifter chats the print room guard round while the Forger swaps', () => {
+    const r = decodeReplay(MUSEUM_2_CHAT_SWAP);
+    expect(r.crew).not.toContain('muscle');
+    expect(['chat', 'swap'].map((kind) => r.actions.some((a) => a.kind === kind))).toEqual([true, true]);
+    const s = play(MUSEUM_2_CHAT_SWAP);
+    expect([s.status, s.alarm]).toEqual(['won', null]);
+  });
+
   it('is won without the Muscle, through the Hacker cutting the laser', () => {
     const r = decodeReplay(MUSEUM_2_NO_MUSCLE);
     expect(r.crew).not.toContain('muscle');
