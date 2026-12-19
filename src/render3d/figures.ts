@@ -28,6 +28,8 @@ export interface Figure {
   pose(phase: number, amount: number): void;
   /** A subdued guard lies down. */
   lie(down: boolean): void;
+  /** An arrested thief puts their hands up: 0 arms down, 1 arms raised. */
+  handsUp(amount: number): void;
   /** Free the figure's own lights. Shared geometry, materials and textures stay. */
   dispose(): void;
 }
@@ -441,6 +443,11 @@ function build(kit: Kit): Figure {
       figure.position.y = down ? 0.1 * SCALE : 0;
       if (light) light.visible = !down;
       if (beam) beam.visible = !down;
+    },
+    handsUp(amount) {
+      // Swing both arms forward and up past the head, a little apart.
+      armL.rotation.set(-2.8 * amount, 0, -0.1 - 0.35 * amount);
+      armR.rotation.set(-2.8 * amount, 0, 0.1 + 0.35 * amount);
     },
     dispose() {
       light?.dispose();
