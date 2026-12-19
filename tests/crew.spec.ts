@@ -39,7 +39,7 @@ test('heist screen: the card follows the simulation', async ({ page }) => {
   await card.screenshot({ path: 'screenshots/heist-card-safecracker.png' });
 
   // Walk to the store's locked door and start the next turn: now it can be picked.
-  await page.goto(`/?replay=qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end&view=2d`);
+  await page.goto(`/?replay=qp1~museum-1~MSF~Smove.pSWWW_Smove.pWWSS_end&view=2d`);
   await page.locator('[data-thief="safecracker"]').click();
   await openTile(page, 'pick');
   await expect(card.locator('[data-act="pick"]')).not.toHaveClass(/off/);

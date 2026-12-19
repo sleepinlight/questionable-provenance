@@ -40,11 +40,14 @@ import { crewButton, infoCard } from '../crew/index.ts';
 import { thiefColour } from '../look/index.ts';
 import { showDebrief } from './debrief.ts';
 import { museumFor } from './seeds.ts';
+import type { Store } from './store.ts';
 import './heist.css';
 
 export interface HeistOptions {
   params: URLSearchParams;
   createView: CreateBoardView;
+  /** Saved settings: the card's open or hidden state, and the debrief's scores and collection. */
+  store: Store;
 }
 
 declare global {
@@ -137,10 +140,8 @@ class Heist {
   private cardAct: string | null = null;
   /** Markup last written to the crew bar and card, so a hover elsewhere does not rebuild them. */
   private drawn = { crew: '', info: '' };
-  /** Saved settings: the card's open or hidden state, and the debrief's scores and collection. */
-  private readonly store = siteStore();
   /** Whether the info card is shown (C hides it). */
-  private cardOpen = savedCardOpen(this.store);
+  private cardOpen: boolean;
   private tileCache: { state: State; thief: ThiefKind; tiles: TileAnswer[]; answers: Map<string, TileAnswer> } | null = null;
   private reachCache: { state: State; thief: ThiefKind; options: ReachOption[] } | null = null;
 
@@ -151,6 +152,7 @@ class Heist {
     note: string,
   ) {
     this.loaded = history.length;
+    this.cardOpen = savedCardOpen(opts.store);
     const screen = el('div', 'heist');
     const board = el('div', 'heist-board');
     const top = el('header', 'heist-top');
@@ -325,7 +327,7 @@ class Heist {
   private toggleCard(): void {
     this.cardOpen = !this.cardOpen;
     try {
-      this.store.setItem(CARD_KEY, this.cardOpen ? 'open' : 'closed');
+      this.opts.store.setItem(CARD_KEY, this.cardOpen ? 'open' : 'closed');
     } catch {
       // Storage can be full or blocked; the card still hides for this heist.
     }
@@ -340,42 +342,75 @@ class Heist {
   private async act(action: Action): Promise<void> {
     if (this.busy || this.state.status !== 'playing') return;
     // Clicks only offer actions the sim's tile answer gave, judged on what the crew knows; step() decides what happens.
-    const r = step(this.state, action);
-    this.history.push({ state: r.state, action, events: r.events });
+    const r = this.attempt(() => step(this.state, action));
+    if (!r) return;
     this.setBusy(true);
-    this.say('');
-    if (action.kind === 'end') this.log = [];
-    this.log.push(...r.events.map(describe).filter((s): s is string => s !== null));
-    this.writeUrl();
-    this.refresh();
-    await this.view.play(r.events, playerView(r.state));
-    this.setBusy(false);
-    this.refresh();
+    try {
+      this.history.push({ state: r.state, action, events: r.events });
+      this.say('');
+      if (action.kind === 'end') this.log = [];
+      this.log.push(...r.events.map(describe).filter((s): s is string => s !== null));
+      this.writeUrl();
+      this.refresh();
+      await this.animate(r.events, r.state);
+    } finally {
+      this.setBusy(false);
+      this.refresh();
+    }
   }
 
   /** Play a travel order: its moves and turn ends go into the history like any others. */
   private async travel(thief: ThiefKind, to: Point): Promise<void> {
     if (this.busy || this.state.status !== 'playing') return;
-    const r = travel(this.state, [{ thief, to }]);
+    const r = this.attempt(() => travel(this.state, [{ thief, to }]));
+    if (!r) return;
     if (r.actions.length === 0) {
       this.say(`${name(thief)} cannot set off: no safe route this turn.`);
       return;
     }
     this.setBusy(true);
-    this.say('');
-    for (const [i, action] of r.actions.entries()) {
-      const state = r.states[i]!;
-      const events = r.events[i]!;
-      this.history.push({ state, action, events });
-      if (action.kind === 'end') this.log = [];
-      this.log.push(...events.map(describe).filter((s): s is string => s !== null));
-      this.writeUrl();
+    try {
+      this.say('');
+      for (const [i, action] of r.actions.entries()) {
+        const state = r.states[i]!;
+        const events = r.events[i]!;
+        this.history.push({ state, action, events });
+        if (action.kind === 'end') this.log = [];
+        this.log.push(...events.map(describe).filter((s): s is string => s !== null));
+        this.writeUrl();
+        this.refresh();
+        await this.animate(events, state);
+      }
+      this.say(TRAVEL_STOP[r.stop]);
+    } finally {
+      this.setBusy(false);
       this.refresh();
-      await this.view.play(events, playerView(state));
     }
-    this.say(TRAVEL_STOP[r.stop]);
-    this.setBusy(false);
-    this.refresh();
+  }
+
+  /**
+   * Run the sim for a click. If it throws, which is a bug, nothing is played,
+   * the message line says why and the screen stays usable; returns null.
+   */
+  private attempt<T>(run: () => T): T | null {
+    try {
+      return run();
+    } catch (e) {
+      console.error(e);
+      this.say(`Something went wrong, so nothing happened: ${e instanceof Error ? e.message : String(e)}`);
+      return null;
+    }
+  }
+
+  /** Animate a step. If the view throws, the board jumps straight to the step's result instead. */
+  private async animate(events: readonly SimEvent[], state: State): Promise<void> {
+    const view = playerView(state);
+    try {
+      await this.view.play(events, view);
+    } catch (e) {
+      console.error(e);
+      this.view.show(view);
+    }
   }
 
   /** Undo the last move if it is this turn's, nobody was seen and it revealed nothing (SPEC.md 7). */
@@ -544,7 +579,7 @@ class Heist {
           replay: this.replay(),
           played: this.history.length > this.loaded,
           view: this.opts.params.get('view'),
-          store: this.store,
+          store: this.opts.store,
         });
       }
     }
@@ -641,19 +676,8 @@ function describe(e: SimEvent): string | null {
   }
 }
 
-type Store = Pick<Storage, 'getItem' | 'setItem'>;
-
 /** Where the heist screen keeps whether the info card is hidden, across heists. */
 const CARD_KEY = 'questionable-provenance.card.v1';
-
-/** Site storage, or one that keeps nothing when the browser blocks it: then even reading localStorage throws. */
-function siteStore(): Store {
-  try {
-    return localStorage;
-  } catch {
-    return { getItem: () => null, setItem: () => {} };
-  }
-}
 
 /** Whether the card was left open; open when nothing is saved or storage fails. */
 function savedCardOpen(store: Store): boolean {

@@ -44,13 +44,26 @@ export function challengeFor(state: State, action: Action): Challenge | null {
   return def && thief ? (def.challenge?.(state, action, thief) ?? null) : null;
 }
 
+export interface StepOptions {
+  /**
+   * False skips recording what the crew sees (observe, 3.10) once the crew
+   * knows every fixture. Rules read the fixtures the crew knows (a move's
+   * options and its check fall back on them, #158), so those stay exact; the
+   * rest of the record, rooms seen into and where guards were last seen, is
+   * read only by the player's view and travel orders. For bots that play from
+   * the full truth and show no one their state or events; screens never pass
+   * it. Default true.
+   */
+  crewSight?: boolean;
+}
+
 /** Apply one action. Throws on an illegal action; call check() first to ask. */
-export function step(state: State, action: Action): StepResult {
+export function step(state: State, action: Action, options: StepOptions = {}): StepResult {
   const why = check(state, action);
   if (why) throw new Error(`illegal ${action.kind}: ${why}`);
   const events: SimEvent[] = [];
   const next = clone(state);
-  const ctx = makeCtx(next, events, null);
+  const ctx = makeCtx(next, events, null, options.crewSight ?? true);
   if (action.kind === 'end') {
     endTurn(ctx);
   } else {
@@ -195,7 +208,7 @@ function pullTriggers(state: State, emit: (e: SimEvent) => void, watches: Watch[
  * Build the context hooks use. With record set, the context is a forecast:
  * instead of checking thieves it records every watched tile.
  */
-function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<number, Point>> | null): Ctx {
+function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<number, Point>> | null, crewSight = true): Ctx {
   // While a walk runs, events wait here and follow its moved or guardMoved event.
   let buffer: SimEvent[] | null = null;
   const emit = (e: SimEvent): void => {
@@ -213,7 +226,7 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
       }
       return;
     }
-    observe(state);
+    if (crewSight || state.known.length < state.fixtures.length) observe(state);
     pullTriggers(state, emit, watches);
     const now: State['inView'] = [];
     for (const w of watches) {

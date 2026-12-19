@@ -6,3 +6,4 @@
 - Surprised: the hook is `alarmWired`, not `wired`, because terminals already have a `wired` field (the doors they control). Merging #159 made the target crack cost 2 AP, so the fumbles invariant reads `actionCost`.
 - Also surprised: the target always sits in its case, so the "frame" is the case fixture; take and swap play on it. Difficulty does not exist in the sim yet, so wiring reads `TARGET_WIRED` and level reads `MINIGAME_LEVEL` until #75.
 - Not finished: the Hacker's terminal hook (#73), the screens (#71 onward), presets (#75).
+- Follow-up: Chaya set the Clumsy hands range at 20% to 60% of wins kept, so the row now has a verdict (flagged, never failing). Museum 1 reads out of range as expected.

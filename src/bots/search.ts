@@ -56,7 +56,7 @@ export interface SearchOptions {
 export interface SearchResult {
   won: boolean;
   actions: Action[];
-  /** The state at the end: won, or the best state when the search gave up. */
+  /** The state at the end: won, or the best state when the search gave up. What the crew knows (3.10) is not recorded on it. */
   state: State;
   /** Turns searched. */
   turns: number;
@@ -74,6 +74,8 @@ interface Node {
 }
 
 const END: Action = { kind: 'end' };
+/** The bot plays from the full truth, so its steps skip recording what the crew sees (3.10). */
+const BOT_STEP = { crewSight: false };
 
 /** What the rules read of a state, AP and the crew's knowledge left out. */
 function rulesKey(s: State): string {
@@ -349,12 +351,12 @@ function planTurn(start: Node, scorer: Scorer, o: Required<SearchOptions>, count
   while (layer.length > 0) {
     const next: Node[] = [];
     for (const node of layer) {
-      const ended = step(node.state, END).state;
+      const ended = step(node.state, END, BOT_STEP).state;
       counter.steps += 1;
       if (ended.status === 'won') return [{ state: ended, actions: [...node.actions, END], score: Infinity }];
       if (ended.status !== 'lost') results.push({ state: ended, actions: [...node.actions, END], score: -scorer.remaining(ended) - scorer.trouble(ended) - BLOCKING_COST * blocking(ended, scorer.goal(ended)) });
       for (const a of candidates(node.state, scorer, o.moves, node.from ?? 0, o.exclude)) {
-        const s = step(node.state, a).state;
+        const s = step(node.state, a, BOT_STEP).state;
         counter.steps += 1;
         // An action that spends AP and changes nothing the rules read, such as a peek, which shows only what the bot already knows.
         if (s.status === 'lost' || rulesKey(s) === rulesKey(node.state)) continue;

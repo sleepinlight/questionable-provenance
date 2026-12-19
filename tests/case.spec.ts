@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 // and its hints) and the debrief, at fixed seeds.
 
 const MUSEUM_1_WIN =
-  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_Smove.pEENN_end_Smove.pNNNN_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_end_Smove.pW_end_end_Smove.pNNEN_Smove.pNNEE_end_Smove.pNNEN_Smove.pNNNW_end_Smove.pNNNN_Smove.pNWWW_end_Smove.pW';
 
 test('the title lists the daily heist, a random museum with its pickers, the tutorials and the wall', async ({ page }) => {
   await page.goto('/');
@@ -77,14 +77,14 @@ test('the heist needs a crew from the picker', async ({ page }) => {
 });
 
 /** MUSEUM_1_WIN without its last move: the Safecracker stands at 7,2 with the piece, one move from the van. */
-const ONE_MOVE_LEFT = MUSEUM_1_WIN.replace(/_Smove\.pWWN$/, '');
+const ONE_MOVE_LEFT = MUSEUM_1_WIN.replace(/_Smove\.pW$/, '');
 
-/** Play the winning move by hand: select the Safecracker and click the van tile at 5,1. */
+/** Play the winning move by hand: select the Safecracker and click the van tile at 13,1. */
 async function playLastMove(page: import('@playwright/test').Page): Promise<void> {
   await page.goto(`/?replay=${ONE_MOVE_LEFT}&view=2d`);
   await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
   await page.keyboard.press('2');
-  const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 5, y: 1 }));
+  const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 13, y: 1 }));
   await page.mouse.move(c.x, c.y);
   await page.mouse.click(c.x, c.y);
 }
@@ -93,7 +93,7 @@ test('a heist won here ends on the debrief: score, other crews, the share line, 
   await playLastMove(page);
   const debrief = page.locator('.debrief');
   await expect(debrief).toBeVisible();
-  await expect(debrief.locator('.debrief-score .total')).toContainText('1340');
+  await expect(debrief.locator('.debrief-score .total')).toContainText('1220');
   await expect(debrief.locator('.debrief-best')).toHaveText('First win for this crew here.');
   // How many crews can win depends on how many thieves are built, so check the line's form, not its count.
   // A worker counts them (#113): the line says it is counting, then fills in.
@@ -101,7 +101,7 @@ test('a heist won here ends on the debrief: score, other crews, the share line, 
     /^(Yours is the only crew there is to pick for now\.|None of the other \d+ crews could pull this off\.|\d+ other crews? can pull this off\.)$/,
     { timeout: 20_000 },
   );
-  await expect(debrief.locator('.debrief-share code')).toHaveText('Questionable Provenance museum-1 · Muscle / Safecracker / Forger · 8 turns · ghost');
+  await expect(debrief.locator('.debrief-share code')).toHaveText('Questionable Provenance museum-1 · Muscle / Safecracker / Forger · 14 turns · ghost');
   await page.screenshot({ path: 'screenshots/debrief.png' });
   await page.goto('/?collection');
   await expect(page.locator('.wall-piece')).toHaveCount(1);
@@ -127,13 +127,13 @@ test('a finished replay loaded from a link shows the debrief but records nothing
 });
 
 test('a win played after undoing into a loaded replay is recorded', async ({ page }) => {
-  // The link ends with a step west that the player takes back before winning another way.
-  await page.goto(`/?replay=${ONE_MOVE_LEFT}_Smove.pW&view=2d`);
+  // The link ends with a step north that the player takes back before winning another way.
+  await page.goto(`/?replay=${ONE_MOVE_LEFT}_Smove.pN&view=2d`);
   await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
   await page.keyboard.press('z');
   await expect(page.locator('.heist-message')).toHaveText('Move undone.');
   await page.keyboard.press('2');
-  const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 5, y: 1 }));
+  const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 13, y: 1 }));
   await page.mouse.move(c.x, c.y);
   await page.mouse.click(c.x, c.y);
   await expect(page.locator('.debrief-best')).toHaveText('First win for this crew here.');
@@ -149,7 +149,7 @@ test('the debrief still shows when storage refuses the write', async ({ page }) 
   });
   await playLastMove(page);
   await expect(page.locator('.debrief-best')).toHaveText(/Could not save this win/);
-  await expect(page.locator('.debrief-share code')).toContainText('8 turns · ghost');
+  await expect(page.locator('.debrief-share code')).toContainText('14 turns · ghost');
 });
 
 test('the crew checks come from the crews worker, never the page itself (#113)', async ({ page }) => {

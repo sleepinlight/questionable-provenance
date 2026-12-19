@@ -26,6 +26,7 @@ register({
       glyphs: Object.fromEntries(Object.entries(LOOKS).map(([ch, look]) => [ch, () => ({ look })])),
       glyph: (f) => Object.entries(LOOKS).find(([, look]) => look === f.look)![0],
       name: (f) => f.look,
+      terrain: true,
       blocksMove: () => true,
       blocksSight: () => true,
     }),

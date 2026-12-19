@@ -5,11 +5,11 @@ import { expect, test, type Page } from '@playwright/test';
 // (tests/heist.spec.ts), clicked through this view tile by tile, with a
 // screenshot per turn.
 const MUSEUM_1_WIN =
-  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_Smove.pEENN_end_Smove.pNNNN_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_end_Smove.pW_end_end_Smove.pNNEN_Smove.pNNEE_end_Smove.pNNEN_Smove.pNNNW_end_Smove.pNNNN_Smove.pNWWW_end_Smove.pW';
 
 const CARD: Record<string, string> = { M: 'muscle', S: 'safecracker' };
 const DELTA: Record<string, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
-const START: Record<string, { x: number; y: number }> = { M: { x: 3, y: 1 }, S: { x: 4, y: 1 } };
+const START: Record<string, { x: number; y: number }> = { M: { x: 11, y: 1 }, S: { x: 12, y: 1 } };
 const URL = '/?seed=museum-1&crew=MSF';
 
 async function settled(page: Page): Promise<void> {
@@ -73,19 +73,19 @@ test('museum 1 in the 3D view from three camera positions', async ({ page }) => 
   await page.screenshot({ path: 'screenshots/board3d-camera-1-whole.png' });
 
   // Close on the cabinet and the target case: the wheel zooms about the pointer.
-  const before = await tileCenter(page, { x: 7, y: 14 });
-  await zoomAt(page, { x: 7, y: 14 }, -8);
-  const after = await tileCenter(page, { x: 7, y: 14 });
+  const before = await tileCenter(page, { x: 15, y: 18 });
+  await zoomAt(page, { x: 15, y: 18 }, -8);
+  const after = await tileCenter(page, { x: 15, y: 18 });
   expect(Math.hypot(after.x - before.x, after.y - before.y)).toBeLessThan(2);
   await page.screenshot({ path: 'screenshots/board3d-camera-2-cabinet.png' });
 
   // Pan by dragging to the van and the street: the grabbed point follows the pointer.
-  const van = await tileCenter(page, { x: 4, y: 1 });
+  const van = await tileCenter(page, { x: 12, y: 1 });
   await page.mouse.move(640, 300);
   await page.mouse.down();
   for (let i = 1; i <= 10; i++) await page.mouse.move(640 - (van.x - 640) * (i / 10), 300 - (van.y - 400) * (i / 10));
   await page.mouse.up();
-  const moved = await tileCenter(page, { x: 4, y: 1 });
+  const moved = await tileCenter(page, { x: 12, y: 1 });
   expect(Math.hypot(moved.x - 640, moved.y - 400)).toBeLessThan(120);
   await page.screenshot({ path: 'screenshots/board3d-camera-3-van.png' });
 });
@@ -133,14 +133,14 @@ test('the winning replay of museum 1 plays through the 3D view and ends on won',
       tile = { x: x!, y: y! };
     } else {
       // take: the piece lies in the case the Safecracker just opened.
-      tile = { x: 8, y: 14 };
+      tile = { x: 15, y: 18 };
     }
     await clickTile(page, tile);
     await settled(page);
   }
 
   await expect(page.locator('.heist')).toHaveAttribute('data-status', 'won');
-  await expect(page.locator('.heist')).toHaveAttribute('data-turn', '8');
+  await expect(page.locator('.heist')).toHaveAttribute('data-turn', '14');
   const played = await page.evaluate(() => window.heist!.replay());
   expect(played.split('_')).toHaveLength(MUSEUM_1_WIN.split('_').length);
   await page.screenshot({ path: 'screenshots/board3d-won.png' });
@@ -154,7 +154,7 @@ test('rooms rise from the sheet the first time they are seen', async ({ page }) 
   await page.screenshot({ path: 'screenshots/board3d-rise-1-unsurveyed.png' });
   // The Safecracker walks to the store's locked door; the store rises.
   await page.locator('[data-thief="safecracker"]').click();
-  await clickTile(page, { x: 7, y: 2 });
+  await clickTile(page, { x: 9, y: 2 });
   await settled(page);
   await clickTile(page, { x: 7, y: 4 });
   await page.waitForTimeout(250);
@@ -171,7 +171,7 @@ test('a replay in the URL loads in the 3D view', async ({ page }) => {
 
 // The alarm-escape replay (src/sim/heist.test.ts) one move short of the van:
 // the alarm runs, so the palette turns red and the police countdown shows.
-const ALARM_RUNNING = 'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end';
+const ALARM_RUNNING = 'qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_Smove.pW_Smove.pNNWW_end_Smove.pNNNE_Smove.pEEEE_end_Smove.pEEEE_Smove.pESSS_end_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pNNNW_Smove.pWWWW_end_Smove.pNNWN_Smove.pNNNE_end_Smove.pNNNN_Smove.pNWWW_end';
 
 test('the alarm changes the palette and shows the police countdown', async ({ page }) => {
   await page.goto(`/?replay=${ALARM_RUNNING}`);
@@ -187,7 +187,7 @@ test('the alarm changes the palette and shows the police countdown', async ({ pa
 
 test('the night clock shows from the first turn', async ({ page }) => {
   await page.goto('/?seed=museum-1&crew=MSF');
-  await expect(page.locator('.heist-clock')).toHaveText('Day shift in 19');
+  await expect(page.locator('.heist-clock')).toHaveText('Day shift in 21');
   await page.waitForFunction(() => !!window.board3d);
   await page.screenshot({ path: 'screenshots/board3d-clock.png' });
 });
