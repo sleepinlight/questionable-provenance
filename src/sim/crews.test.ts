@@ -158,6 +158,14 @@ describe('planAnswers', () => {
     expect(planAnswers(newState(m, TRIO, 'test')).map((a) => a.fixture)).toEqual(['door-2-2', 'case-4-4']);
   });
 
+  it('lists a laser the Acrobat gets past, but never a room feature, which is terrain (3.1)', () => {
+    const m = museum(['laser lit 3 1 1,3 2,3 3,3 4,3 5,3'], ['=VVV===', ',,,,,,,', '###+###', '#.....#', '#B:I..#', '#..T..#', '#######']);
+    const answers = planAnswers(newState(m, TRIO, 'test'));
+    // The bench, rope and column on row 4 stop some thieves too, but are not listed.
+    expect(answers.map((a) => a.fixture)).toEqual(['case-3-5', 'laser-1-3', 'laser-2-3', 'laser-3-3', 'laser-4-3', 'laser-5-3']);
+    expect(answers.find((a) => a.fixture === 'laser-1-3')?.answers).toEqual([{ thief: 'acrobat', label: 'Gets past' }]);
+  });
+
   it('marks the heavy target for thieves who carry it at full speed', () => {
     const m = museum([], ['=VVV=', ',,,,,', '##+##', '#...#', '#.T.#', '#####'], 'heavy');
     expect(planAnswers(newState(m, TRIO, 'test')).find((a) => a.fixture === null)).toEqual({

@@ -38,6 +38,7 @@ register({
       glyphs: Object.fromEntries(Object.entries(LOOKS).map(([ch, look]) => [ch, () => ({ look })])),
       glyph: (f) => Object.entries(LOOKS).find(([, look]) => look === f.look)![0],
       name,
+      terrain: true,
       blocksMove: (_s, f, mover) => !(STEP_OVER[f.look] && mover.type === 'thief' && thiefDef(mover.kind).acrobatic),
       coverNote: (f) => `hidden behind the ${name(f)}: too far to see over`,
       covers: (_state, f, from, to) => !same(f.pos, to) && chebyshev(from, to) > LOW_COVER_RANGE,

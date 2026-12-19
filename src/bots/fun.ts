@@ -19,8 +19,11 @@ export const ROUTE_WINDOW = 3;
 const SEARCH_TURNS = 40;
 /** Thieves SPEC section 4 plans; crew spread and dominance need them all. */
 const FULL_CREW = 6;
-/** Museum 1 is the tutorial and may have one way in (Fun metrics artifact). */
-const ONE_WAY_IN_OK = new Set(['museum-1']);
+/**
+ * Museum 1 is the tutorial: it may have one way in (Fun metrics artifact), and
+ * every trio may win it, so crew spread has no upper bound there (Andy, #81).
+ */
+const TUTORIAL = new Set(['museum-1']);
 
 /** What one heist did, read by replaying it on the real museum. */
 export interface HeistReading {
@@ -385,12 +388,14 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
   } else {
     const wonTrios = trios.filter((c) => c.fastest !== null);
     const inTwo = thieves.every((t) => wonTrios.filter((c) => c.crew.includes(t.kind)).length >= 2);
-    rows.push(row('Crew spread', `${wonTrios.length} of ${trios.length} trios win; every thief in two: ${inTwo ? 'yes' : 'no'}`, '6 to 14 trios win, every thief in at least two', wonTrios.length >= 6 && wonTrios.length <= 14 && inTwo));
+    const most = TUTORIAL.has(m.museum) ? trios.length : 14;
+    const range = most === 14 ? '6 to 14 trios win, every thief in at least two' : 'at least 6 trios win, every thief in at least two; every trio may win the tutorial';
+    rows.push(row('Crew spread', `${wonTrios.length} of ${trios.length} trios win; every thief in two: ${inTwo ? 'yes' : 'no'}`, range, wonTrios.length >= 6 && wonTrios.length <= most && inTwo));
   }
 
   const near = m.fastest === null ? [] : m.wins.filter((w) => w.reading.turns <= m.fastest! + ROUTE_WINDOW);
   const ways = new Set(near.map((w) => w.reading.wayIn)).size;
-  const minWays = ONE_WAY_IN_OK.has(m.museum) ? 1 : 2;
+  const minWays = TUTORIAL.has(m.museum) ? 1 : 2;
   rows.push(
     row(
       'Route spread',
