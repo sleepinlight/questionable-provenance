@@ -7,7 +7,7 @@
 import { tuning } from '../sim/index.ts';
 import type { Dir, Point } from '../sim/index.ts';
 import { straightLines } from './checks.ts';
-import { bounds, FEATURE_SHARE, furnish, grow, insideOf, roomOpen, type Feature } from './furnish.ts';
+import { bounds, furnish, grow, insideOf, roomOpen, type Feature } from './furnish.ts';
 import { inRect, joinRooms, makeLayout, nameRooms, neighbours, OUTSIDE, PUBLIC, sharesWall, type Layout, type Rect, type RoomPlan, type SizeName } from './layout.ts';
 import type { Random } from './random.ts';
 
@@ -306,7 +306,7 @@ export function draftMuseum(rnd: Random, size: SizeName, difficulty: DifficultyN
       const room = features.filter((f) => f.room === r.id);
       const ok = (p: Point) =>
         free(p) &&
-        room.length + 1 <= Math.floor((r.rect.x1 - r.rect.x0 + 1) * (r.rect.y1 - r.rect.y0 + 1) * FEATURE_SHARE) &&
+        room.length + 1 <= Math.floor((r.rect.x1 - r.rect.x0 + 1) * (r.rect.y1 - r.rect.y0 + 1) * tuning.FEATURE_SHARE) &&
         roomOpen(r.rect, new Set([...reserved].filter((k) => inRect(r.rect, parse(k))).concat(key(p))), (doors.get(r.id) ?? []).map((d) => insideOf(r.rect, d)));
       const p = mid.find(ok);
       if (!p) return 'no column breaks a straight path';

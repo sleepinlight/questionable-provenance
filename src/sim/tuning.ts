@@ -136,6 +136,20 @@ export const DIFFICULTIES = {
 /** The daily heist's size and difficulty: one for everyone (6.3). Chosen. */
 export const DAILY = { size: 'afternoon', difficulty: 'normal' } as const;
 
+/**
+ * The viability check (SPEC.md 6.2 step 5): a museum is kept when between
+ * min and max trios pass and every thief is in at least eachThief of them.
+ * The fun report checks museums against the same range.
+ */
+export const VIABLE_TRIOS = { min: 6, max: 14, eachThief: 2 } as const;
+
+/** Room features design (#10): features cover at most this share of a room's floor. */
+export const FEATURE_SHARE = 0.15;
+/** Room features design: a gallery or hall at least this many tiles each way gets exactly one centrepiece. */
+export const CENTREPIECE_ROOM = 6;
+/** Room features design: in a room this many tiles across, no straight line joins two of its doors. */
+export const STRAIGHT_PATH_ROOM = 8;
+
 /** Tiles of grounds between a generated building and the map edge or street, fewest and most (6.2 step 2). */
 export const GROUNDS = [4, 6] as const;
 

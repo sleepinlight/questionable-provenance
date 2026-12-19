@@ -2,17 +2,13 @@
 // centrepiece in every gallery or hall at least 6 by 6 (a colonnade, an
 // island with an optional rope ring, or a partition spine), columns in the
 // lobby, nothing in corridors and service rooms. Features cover at most
-// FEATURE_SHARE of a room's floor, never stand next to a door, and never cut
+// tuning.FEATURE_SHARE of a room's floor, never stand next to a door, and never cut
 // off a floor tile.
 
+import { tuning } from '../sim/index.ts';
 import type { Point } from '../sim/index.ts';
 import { area, inRect, type Rect, type RoomPlan } from './layout.ts';
 import type { Random } from './random.ts';
-
-/** Features cover at most this share of a room's floor (Room features design). */
-export const FEATURE_SHARE = 0.15;
-/** A gallery or hall at least this many tiles each way gets exactly one centrepiece. */
-export const CENTREPIECE_ROOM = 6;
 
 export interface Feature {
   at: Point;
@@ -89,7 +85,7 @@ export function furnish(rnd: Random, rooms: RoomPlan[], doors: Map<number, Point
       return inRect(r, { x, y });
     }));
     const ok = (tiles: Feature[]) =>
-      tiles.length <= Math.floor(area(r) * FEATURE_SHARE) &&
+      tiles.length <= Math.floor(area(r) * tuning.FEATURE_SHARE) &&
       tiles.every((f) => inRect(r, f.at) && !nearDoor(f.at) && !reserved.has(key(f.at))) &&
       roomOpen(r, new Set([...blockedHere, ...tiles.map((f) => key(f.at))]), roomDoors.map((d) => insideOf(r, d)));
     const make = (glyph: Feature['glyph'], pts: Point[]) => pts.map((at) => ({ at, glyph, room: room.id }));
@@ -97,7 +93,7 @@ export function furnish(rnd: Random, rooms: RoomPlan[], doors: Map<number, Point
     const cy = Math.floor((r.y0 + r.y1) / 2);
     const long: 'x' | 'y' = w >= h ? 'x' : 'y';
 
-    if ((room.purpose === 'hall' || room.purpose === 'gallery') && w >= CENTREPIECE_ROOM && h >= CENTREPIECE_ROOM) {
+    if ((room.purpose === 'hall' || room.purpose === 'gallery') && w >= tuning.CENTREPIECE_ROOM && h >= tuning.CENTREPIECE_ROOM) {
       // Exactly one centrepiece: try the kinds in a seeded order until one fits.
       const tries: (() => { tiles: Feature[]; box: Rect } | null)[] = [
         () => {

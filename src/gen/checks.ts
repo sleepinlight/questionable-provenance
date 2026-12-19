@@ -6,11 +6,8 @@
 import { add, allThieves, crewSize, DIRS, inBounds, newState, passable, tuning } from '../sim/index.ts';
 import type { Museum, Point, State } from '../sim/index.ts';
 import { key, type Draft } from './build.ts';
-import { CENTREPIECE_ROOM, FEATURE_SHARE, insideOf } from './furnish.ts';
+import { insideOf } from './furnish.ts';
 import { area, inRect, OUTSIDE, PUBLIC, sharesWall, type Rect } from './layout.ts';
-
-/** In a room this many tiles across, no straight line joins two of its doors (Room features design). */
-export const STRAIGHT_PATH_ROOM = 8;
 
 /** Tiles on the straight line from a to b, both ends included. */
 export function lineTiles(a: Point, b: Point): Point[] {
@@ -26,7 +23,7 @@ export function lineTiles(a: Point, b: Point): Point[] {
  * a tile on it or next to it).
  */
 export function straightLines(draft: Pick<Draft, 'features' | 'guards'>, room: Rect, doors: Point[]): Point[][] {
-  if (Math.max(room.x1 - room.x0 + 1, room.y1 - room.y0 + 1) < STRAIGHT_PATH_ROOM) return [];
+  if (Math.max(room.x1 - room.x0 + 1, room.y1 - room.y0 + 1) < tuning.STRAIGHT_PATH_ROOM) return [];
   const features = new Set(draft.features.map((f) => key(f.at)));
   const patrol = new Set(draft.guards.flatMap((g) => g.walks.flatMap((p) => [p, ...DIRS.map((d) => add(p, d))]).map(key)));
   const out: Point[][] = [];
@@ -56,13 +53,13 @@ export function layoutProblems(draft: Draft, museum: Museum, doorsOf: Map<number
 
   for (const r of rooms) {
     const mine = draft.features.filter((f) => f.room === r.id);
-    if (mine.length > Math.floor(area(r.rect) * FEATURE_SHARE)) problems.push(`${r.name} is more than ${FEATURE_SHARE * 100}% furniture`);
+    if (mine.length > Math.floor(area(r.rect) * tuning.FEATURE_SHARE)) problems.push(`${r.name} is more than ${tuning.FEATURE_SHARE * 100}% furniture`);
     const doors = doorsOf.get(r.id) ?? [];
     for (const f of mine) if (doors.some((d) => Math.max(Math.abs(d.x - f.at.x), Math.abs(d.y - f.at.y)) <= 1)) problems.push(`${r.name} has furniture next to a door`);
     const w = r.rect.x1 - r.rect.x0 + 1;
     const h = r.rect.y1 - r.rect.y0 + 1;
     const centre = mine.some((f) => f.glyph !== 'B');
-    if ((r.purpose === 'hall' || r.purpose === 'gallery') && w >= CENTREPIECE_ROOM && h >= CENTREPIECE_ROOM && !centre) problems.push(`${r.name} has no centrepiece`);
+    if ((r.purpose === 'hall' || r.purpose === 'gallery') && w >= tuning.CENTREPIECE_ROOM && h >= tuning.CENTREPIECE_ROOM && !centre) problems.push(`${r.name} has no centrepiece`);
     if ((r.purpose === 'corridor' || !PUBLIC.has(r.purpose)) && mine.length > 0) problems.push(`${r.name} is furnished`);
     if (straightLines(draft, r.rect, doors).length > 0) problems.push(`${r.name} has a straight path between two doors`);
   }

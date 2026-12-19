@@ -175,7 +175,7 @@ export function makeLayout(rnd: Random, size: SizeName): Layout | string {
       x += fromHall * (w + 1);
       const outermost = i === widths.length - 1;
       const service = outermost && fromHall === serviceSide;
-      // A loading dock stays under STRAIGHT_PATH_ROOM across, so its two doors need no furniture between them.
+      // A loading dock stays under tuning.STRAIGHT_PATH_ROOM across, so its two doors need no furniture between them.
       if (service && w >= 8) ok = false;
       if (canSplit && (rnd.chance(split) || w <= 4 || (service && bd >= 8))) {
         const df = rnd.int(3, bd - 4);

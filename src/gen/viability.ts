@@ -39,6 +39,7 @@ import {
   step,
   terrainAt,
   thiefDef,
+  tuning,
 } from '../sim/index.ts';
 import type { CleanWork, Museum, Point, State, ThiefKind } from '../sim/index.ts';
 
@@ -60,10 +61,6 @@ export interface Viability {
   problems: string[];
 }
 
-/** Trios that pass: the step 5 range, inclusive. */
-export const PASSING = [6, 14] as const;
-/** Each thief appears in at least this many passing trios. */
-export const EACH_THIEF = 2;
 
 interface Hop {
   from: number;
@@ -196,10 +193,11 @@ export function viability(museum: Museum, names: ReadonlyMap<string, string> = n
   const mix = new Map(entrances.map((e) => [e.name, routeMix(base, e, watchedBy, works, hops, index, point, outside)]));
 
   const problems: string[] = [];
-  if (passing.length < PASSING[0] || passing.length > PASSING[1]) problems.push(`${passing.length} trios pass, not ${PASSING[0]} to ${PASSING[1]}`);
+  const { min, max, eachThief } = tuning.VIABLE_TRIOS;
+  if (passing.length < min || passing.length > max) problems.push(`${passing.length} trios pass, not ${min} to ${max}`);
   for (const k of kinds) {
     const n = passing.filter((t) => t.includes(k)).length;
-    if (n < EACH_THIEF) problems.push(`${thiefDef(k).name} is in ${n} passing trios`);
+    if (n < eachThief) problems.push(`${thiefDef(k).name} is in ${n} passing trios`);
   }
   const used = new Set([...ways.values()].flat());
   if (used.size < 2) problems.push(`passing trios use ${used.size} way in`);
