@@ -11,14 +11,14 @@ import {
   Plane, PlaneGeometry, Raycaster, Scene, SRGBColorSpace, Vector2, Vector3, WebGLRenderer, type Sprite,
 } from 'three';
 import type { BoardInput, BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
-import type { Dir, PlayerView, Point, SimEvent } from '../sim/index.ts';
+import { thiefDef, type Dir, type PlayerView, type Point, type SimEvent } from '../sim/index.ts';
 import { FACING, guardFigure, staffFigure, thiefFigure, type Figure } from './figures.ts';
 import { buildLayout, type Layout } from './layout.ts';
 import { Overlay } from './overlay.ts';
 import { Scenery } from './scenery.ts';
 import { drawSheet, sheetBounds } from './sheet.ts';
 import { crowdOffsets, MOTION, walkMs, walkProgress } from '../look/index.ts';
-import { CAMERA, COLOURS, FONT, LIGHT, TIMING } from './theme.ts';
+import { CAMERA, COLOURS, FONT, LIGHT, SIZE, TIMING } from './theme.ts';
 
 /** No offset: a piece alone on its tile stands at its centre. */
 const NO_OFFSET: { dx: number; dy: number } = { dx: 0, dy: 0 };
@@ -43,6 +43,28 @@ interface Piece {
 
 const key = (p: Point) => `${p.x},${p.y}`;
 const dirBetween = (a: Point, b: Point): Dir => (b.x > a.x ? 'E' : b.x < a.x ? 'W' : b.y < a.y ? 'N' : 'S');
+const nextTo = (a: Point, b: Point) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1;
+
+type Arrest = Extract<SimEvent, { type: 'arrested' }>;
+
+/**
+ * Arrests a guard made on the walk in events[i]. The sim lists them after
+ * that walk's guardMoved event and before the next walker's.
+ */
+function arrestsOnWalk(events: readonly SimEvent[], i: number, guard: string): Arrest[] {
+  const out: Arrest[] = [];
+  for (const e of events.slice(i + 1)) {
+    if (e.type === 'guardMoved' || e.type === 'npcMoved' || e.type === 'moved' || e.type === 'turnStarted') break;
+    if (e.type === 'arrested' && e.by === guard) out.push(e);
+  }
+  return out;
+}
+
+/** A pop-up naming an arrested thief, pinned above the tile they were caught on. */
+interface ArrestCard {
+  el: HTMLElement;
+  at: Point;
+}
 
 declare global {
   interface Window {
@@ -90,6 +112,7 @@ class Board3D implements BoardView3D {
   private timeline: gsap.core.Timeline | null = null;
   private finishPlay: (() => void) | null = null;
   private readonly ripples = new Set<gsap.core.Tween>();
+  private readonly cards = new Set<ArrestCard>();
   private dirty = true;
   private frame = 0;
   private last = performance.now();
@@ -101,6 +124,10 @@ class Board3D implements BoardView3D {
     this.element.style.setProperty('--board-note', COLOURS.note);
     this.element.style.setProperty('--board-hand', FONT.hand);
     this.element.style.setProperty('--board-page', COLOURS.page);
+    this.element.style.setProperty('--board-alarm', COLOURS.alarm);
+    this.element.style.setProperty('--board-card', COLOURS.card);
+    this.element.style.setProperty('--board-card-ink', COLOURS.cardInk);
+    this.element.style.setProperty('--board-mono', FONT.mono);
     this.note.className = 'board3d-note';
     this.note.hidden = true;
     this.renderer = new WebGLRenderer({ antialias: true });
@@ -189,7 +216,10 @@ class Board3D implements BoardView3D {
       }, [], when);
     const refreshFixtures = (when: number) => tl.call(() => this.syncFixtures(view), [], when);
 
-    for (const e of events) {
+    // Arrests already played as part of a guard's walk.
+    const played = new Set<SimEvent>();
+
+    for (const [i, e] of events.entries()) {
       switch (e.type) {
         case 'moved': {
           const piece = this.pieces.get(`t:${e.thief}`);
@@ -203,10 +233,43 @@ class Board3D implements BoardView3D {
           // Guards and night staff walk at once in the security phase, each in its own lane.
           const who = e.type === 'guardMoved' ? e.guard : e.npc;
           const piece = this.pieces.get(e.type === 'guardMoved' ? `g:${who}` : `n:${who}`);
-          if (!piece) break;
-          const at = guardCursor.get(who) ?? security ?? t;
-          const end = this.walk(tl, piece, e.from, e.path, at);
+          const caught = e.type === 'guardMoved' ? arrestsOnWalk(events, i, who) : [];
+          if (!piece && caught.length === 0) break;
+          let at = guardCursor.get(who) ?? security ?? t;
+          // A guard stops on the first tile next to a thief it arrests, the
+          // arrest plays, then it walks on (into the tile the thief left).
+          let from = e.from;
+          let walked = 0;
+          for (const a of caught) {
+            played.add(a);
+            const k = e.path.findIndex((p) => nextTo(p, a.at));
+            const stop = k < 0 ? e.path.length : k + 1;
+            if (stop > walked) {
+              if (piece) at = this.walk(tl, piece, from, e.path.slice(walked, stop), at);
+              from = e.path[stop - 1]!;
+              walked = stop;
+            }
+            at = this.arrest(tl, [a], piece, from, at);
+          }
+          const end = piece ? this.walk(tl, piece, from, e.path.slice(walked), at) : at;
           guardCursor.set(who, end);
+          if (security === null) t = end + TIMING.gap;
+          break;
+        }
+        case 'arrested': {
+          if (played.has(e)) break;
+          // The police take everyone outside the van at once.
+          if (e.by === 'police') {
+            const all = events.filter((p): p is Arrest => p.type === 'arrested' && p.by === 'police' && !played.has(p));
+            for (const p of all) played.add(p);
+            t = this.arrest(tl, all, undefined, null, Math.max(t, ...guardCursor.values())) + TIMING.gap;
+            break;
+          }
+          // A hunting guard that arrests without walking, where it stands.
+          const guard = this.pieces.get(`g:${e.by}`);
+          const at = guardCursor.get(e.by) ?? security ?? t;
+          const end = this.arrest(tl, [e], guard, guard ? this.tileOf(guard) : null, at);
+          guardCursor.set(e.by, end);
           if (security === null) t = end + TIMING.gap;
           break;
         }
@@ -271,6 +334,10 @@ class Board3D implements BoardView3D {
         this.timeline = null;
         this.finishPlay = null;
         tl.kill();
+        for (const c of this.cards) c.el.remove();
+        this.cards.clear();
+        // A skip jumps the arrest zoom to its end without its onUpdate, so frame the camera here.
+        this.place();
         this.draw(view, false);
         resolve();
       };
@@ -332,7 +399,11 @@ class Board3D implements BoardView3D {
   }
 
   tileToScreen(tile: Point): { x: number; y: number } {
-    const v = new Vector3(tile.x + 0.5, 0, tile.y + 0.5).project(this.camera);
+    return this.worldToScreen(tile.x + 0.5, 0, tile.y + 0.5);
+  }
+
+  private worldToScreen(x: number, y: number, z: number): { x: number; y: number } {
+    const v = new Vector3(x, y, z).project(this.camera);
     const r = this.element.getBoundingClientRect();
     return { x: ((v.x + 1) / 2) * r.width, y: ((1 - v.y) / 2) * r.height };
   }
@@ -598,6 +669,60 @@ class Board3D implements BoardView3D {
     }, at);
   }
 
+  /**
+   * An arrest (SPEC.md 3.6), from `at` on the timeline: the camera eases to
+   * the first thief caught, the guard (when drawn) and each thief face each
+   * other, the thief puts their hands up under a pop-up naming them, then
+   * folds down into the sheet. Several thieves taken together, as by the
+   * police, go at once under one pop-up. `from` is where the guard stands, or null. Returns
+   * when it ends; the thief is still on the board until then.
+   */
+  private arrest(tl: gsap.core.Timeline, caught: readonly Arrest[], guard: Piece | undefined, from: Point | null, at: number): number {
+    const { raise, hold, fold } = TIMING.arrest;
+    const first = caught[0];
+    if (!first) return at;
+    const leave = at + raise + hold;
+    tl.call(() => this.focus(first.at), [], at);
+    // Ease in so the hands-up reads, and back out to where the player had it as the thief folds away.
+    const back = this.viewHeight;
+    if (back > CAMERA.arrestHeight) {
+      const zoom = (viewHeight: number, when: number) =>
+        tl.to(this, { viewHeight, duration: TIMING.focus, ease: 'power2.inOut', onUpdate: () => this.place() }, when);
+      zoom(CAMERA.arrestHeight, at);
+      zoom(back, leave);
+    }
+    if (guard && from && nextTo(from, first.at)) this.turn(tl, guard, dirBetween(from, first.at), at);
+    // One card for everyone taken at once, over the first of them, so cards never stack.
+    const names = caught.map((a) => `the ${thiefDef(a.thief).name}`);
+    const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]!;
+    const card: ArrestCard = { el: document.createElement('div'), at: first.at };
+    card.el.className = 'board3d-arrest';
+    card.el.append(
+      Object.assign(document.createElement('b'), { textContent: 'Arrested!' }),
+      Object.assign(document.createElement('span'), {
+        textContent: `${who[0]!.toUpperCase()}${who.slice(1)} ${names.length > 1 ? 'have' : 'has'} been removed from play.`,
+      }),
+    );
+    tl.call(() => {
+      this.cards.add(card);
+      this.element.append(card.el);
+    }, [], at);
+    tl.to(card.el, { opacity: 0, duration: fold, ease: 'power1.in' }, leave);
+
+    for (const a of caught) {
+      const piece = this.pieces.get(`t:${a.thief}`);
+      if (!piece) continue;
+      const figure = piece.figure;
+      if (from && nextTo(from, a.at)) this.turn(tl, piece, dirBetween(a.at, from), at);
+      const hands = { v: 0 };
+      tl.to(hands, { v: 1, duration: raise, ease: 'back.out(2)', onUpdate: () => figure.handsUp(hands.v) }, at);
+      tl.to(figure.root.position, { y: 0.12, duration: raise / 2, yoyo: true, repeat: 1, ease: 'power1.out' }, at);
+      // Folded flat into the sheet, like a paper cut-out laid down.
+      tl.to(figure.root.scale, { x: 0.001, y: 0.001, z: 0.001, duration: fold, ease: 'back.in(1.6)' }, leave);
+    }
+    return leave + fold;
+  }
+
   /** Doors stand open while someone is in the doorway, and for good once flung open. */
   private openDoors(): void {
     if (this.view) this.syncFixtures(this.view);
@@ -767,6 +892,11 @@ class Board3D implements BoardView3D {
     if (!this.note.hidden && hover) {
       const s = this.tileToScreen(hover);
       this.note.style.transform = `translate(${s.x}px, ${s.y - 18}px) translate(-50%, -100%)`;
+    }
+    for (const c of this.cards) {
+      // Over the thief's head, whatever the zoom.
+      const s = this.worldToScreen(c.at.x + 0.5, SIZE.arrestCard, c.at.y + 0.5);
+      c.el.style.transform = `translate(${s.x}px, ${s.y - 12}px) translate(-50%, -100%)`;
     }
     if (!this.dirty) return;
     this.dirty = false;
