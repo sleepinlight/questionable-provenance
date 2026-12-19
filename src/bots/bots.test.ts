@@ -115,6 +115,17 @@ describe('fun metrics', () => {
     expect(length('museum-x', [26]).verdict).toBe('out of range');
     expect(length('museum-1', [8, 9]).range).toContain('flagged only on tutorial museums');
   });
+
+  it('judges Clumsy hands against 20% to 60% of wins kept, inclusive, and not when unmeasured', () => {
+    const clumsy = (k?: { wins: number; kept: number }) =>
+      funMetrics({ museum: 'museum-x', crews: [], wins: [], fastest: null, noGuards: null, searches: 0, luck: { heists: 1, won: 0 }, ...(k ? { clumsy: { ...k, wired: k.wins } } : {}) }).find(
+        (r) => r.metric === 'Clumsy hands',
+      )!.verdict;
+    expect([clumsy({ wins: 5, kept: 1 }), clumsy({ wins: 5, kept: 3 })]).toEqual(['healthy', 'healthy']);
+    expect([clumsy({ wins: 5, kept: 4 }), clumsy({ wins: 6, kept: 1 }), clumsy({ wins: 3, kept: 0 })]).toEqual(['out of range', 'out of range', 'out of range']);
+    expect(clumsy({ wins: 0, kept: 0 })).toBe('out of range');
+    expect(clumsy()).toBe('not yet measurable');
+  });
 });
 
 describe('fun metrics: waiting (#144)', () => {
