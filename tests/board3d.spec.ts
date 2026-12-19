@@ -193,6 +193,13 @@ test('an arrest shows a pop-up naming the thief before they leave the board', as
   await page.goto(`/?replay=${FORGER_CAUGHT}`);
   await page.waitForFunction(() => !!window.board3d);
   await settled(page);
+  // Zoom, as pixels between two tiles: the arrest eases in, and a skip must leave it as it was.
+  const spacing = () =>
+    page.evaluate(() => {
+      const a = window.board3d!.tileCenter({ x: 5, y: 5 }), b = window.board3d!.tileCenter({ x: 15, y: 5 });
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    });
+  const before = await spacing();
   await page.getByRole('button', { name: /End turn/i }).click();
   const card = page.locator('.board3d-arrest');
   await expect(card).toHaveText(/Arrested!\s*The Forger has been removed from play\./);
@@ -200,7 +207,10 @@ test('an arrest shows a pop-up naming the thief before they leave the board', as
   await expect(page.locator('.heist')).toHaveAttribute('data-busy', 'true');
   await page.waitForTimeout(600);
   await page.screenshot({ path: 'screenshots/board3d-arrest.png' });
+  expect(await spacing()).toBeGreaterThan(before * 1.2);
+  await page.keyboard.press('Space');
   await settled(page);
+  expect(Math.abs((await spacing()) - before)).toBeLessThan(1);
   await expect(card).toHaveCount(0);
   await expect(page.locator('.heist-arrested')).toHaveText('Arrested: Forger');
 });

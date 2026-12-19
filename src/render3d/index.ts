@@ -336,6 +336,8 @@ class Board3D implements BoardView3D {
         tl.kill();
         for (const c of this.cards) c.el.remove();
         this.cards.clear();
+        // A skip jumps the arrest zoom to its end without its onUpdate, so frame the camera here.
+        this.place();
         this.draw(view, false);
         resolve();
       };
