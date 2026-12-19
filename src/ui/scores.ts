@@ -2,8 +2,7 @@
 // team is its thieves as a set (crewKey), so the same three in any order share a best.
 
 import { crewKey } from '../sim/index.ts';
-
-type Store = Pick<Storage, 'getItem' | 'setItem'>;
+import type { Store } from './store.ts';
 
 export const BEST_KEY = 'questionable-provenance.best.v1';
 
