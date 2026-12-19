@@ -20,8 +20,33 @@ async function tileCenter(page: Page, tile: { x: number; y: number }): Promise<{
   return page.evaluate((t) => window.board3d!.tileCenter(t), tile);
 }
 
+let stillCalls = 0;
+
+/**
+ * Where a tile is once the camera holds still. Selecting a thief pans the
+ * camera to them, and on a slow machine a pan can outlast the read, so a
+ * click aimed where the tile was lands on its neighbour (#175). Waits until
+ * the tile has stayed put for three frames.
+ */
+async function stillCenter(page: Page, tile: { x: number; y: number }): Promise<{ x: number; y: number }> {
+  const call = ++stillCalls;
+  const handle = await page.waitForFunction(
+    ({ t, call }) => {
+      const w = window as unknown as { still?: { call: number; at: string; frames: number } };
+      const c = window.board3d!.tileCenter(t);
+      const at = `${c.x},${c.y}`;
+      const s = w.still;
+      w.still = s && s.call === call && s.at === at ? { call, at, frames: s.frames + 1 } : { call, at, frames: 0 };
+      return w.still.frames >= 2 && c;
+    },
+    { t: tile, call },
+    { polling: 'raf' },
+  );
+  return (await handle.jsonValue()) as { x: number; y: number };
+}
+
 async function clickTile(page: Page, tile: { x: number; y: number }): Promise<void> {
-  const c = await tileCenter(page, tile);
+  const c = await stillCenter(page, tile);
   await page.mouse.move(c.x, c.y);
   await page.mouse.click(c.x, c.y);
 }
