@@ -1,10 +1,15 @@
-// The title screen (SPEC.md section 7, issue #11): the daily heist, a random
-// museum with a size and difficulty picker, the hand-made tutorial museums,
-// and the collection wall. Every choice opens the case-the-joint screen.
+// The title screen (SPEC.md section 7, issue #11): the daily heist, the saved
+// museums with their size and difficulty (#193), the hand-made tutorial
+// museums, and the collection wall. Every choice opens the case-the-joint
+// screen. The random museum and its size and difficulty pickers are hidden
+// while the generator (#10) is paused; GENERATOR brings them back.
 
 import { handMadeIds, handMadeMuseum } from '../sim/index.ts';
-import { dailyNumber, dailySeed, DIFFICULTIES, randomSeed, SIZES } from './seeds.ts';
+import { dailyNumber, dailySeed, DIFFICULTIES, randomSeed, savedMuseums, SIZES } from './seeds.ts';
 import './title.css';
+
+/** Whether the title offers a random museum with size and difficulty pickers: off until the generator (#10) is picked up again. */
+const GENERATOR = false;
 
 export interface TitleOptions {
   /** Open a screen with these URL parameters. */
@@ -25,9 +30,14 @@ export function showTitle(root: HTMLElement, options: TitleOptions): () => void 
       `<section class="title-sheet">` +
       `<p class="title-tag">a planner's guide to borrowing art</p>` +
       `<button type="button" class="title-big" data-seed="${daily}"><b>Daily heist #${dailyNumber(daily)}</b><span>The same museum for everyone today.</span></button>` +
-      `<div class="title-random"><button type="button" class="title-big" data-random><b>Random museum</b><span>A new building every time.</span></button>` +
-      `<div class="title-pick"><span class="title-k">Size</span>${chips('size', SIZES, size)}</div>` +
-      `<div class="title-pick"><span class="title-k">Difficulty</span>${chips('difficulty', DIFFICULTIES, difficulty)}</div></div>` +
+      (GENERATOR
+        ? `<div class="title-random"><button type="button" class="title-big" data-random><b>Random museum</b><span>A new building every time.</span></button>` +
+          `<div class="title-pick"><span class="title-k">Size</span>${chips('size', SIZES, size)}</div>` +
+          `<div class="title-pick"><span class="title-k">Difficulty</span>${chips('difficulty', DIFFICULTIES, difficulty)}</div></div>`
+        : '') +
+      `<h2 class="title-h">Museums</h2><div class="title-tutorials">${savedMuseums()
+        .map((m) => `<button type="button" class="title-tut title-museum" data-seed="${m.id}">${m.name}<em>${m.size} · ${m.difficulty}</em></button>`)
+        .join('')}</div>` +
       `<h2 class="title-h">Tutorials</h2><div class="title-tutorials">${handMadeIds
         .map((id, i) => `<button type="button" class="title-tut" data-seed="${id}"><span>${i + 1}</span>${handMadeMuseum(id).map.name}</button>`)
         .join('')}</div>` +

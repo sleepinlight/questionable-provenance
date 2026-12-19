@@ -6,12 +6,17 @@ import { expect, test } from '@playwright/test';
 const MUSEUM_1_WIN =
   'qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_end_Smove.pW_end_end_Smove.pNNEN_Smove.pNNEE_end_Smove.pNNEN_Smove.pNNNW_end_Smove.pNNNN_Smove.pNWWW_end_Smove.pW';
 
-test('the title lists the daily heist, a random museum with its pickers, the tutorials and the wall', async ({ page }) => {
+test('the title lists the daily heist, the saved museums with their size and difficulty, the tutorials and the wall', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('button', { name: /Daily heist #\d+/ })).toBeVisible();
-  await page.getByRole('button', { name: 'game night' }).click();
-  await expect(page.getByRole('button', { name: 'game night' })).toHaveAttribute('aria-pressed', 'true');
+  // The random museum and its pickers wait for the generator (#10, #193).
+  await expect(page.getByRole('button', { name: 'Random museum' })).toHaveCount(0);
+  await expect(page.locator('.title-museum')).toHaveCount(6);
+  await expect(page.locator('.title-museum').first()).toContainText('quick · easy');
   await page.screenshot({ path: 'screenshots/title-screen.png' });
+  await page.getByRole('button', { name: /The Vellgarth Museum/ }).click();
+  await expect(page).toHaveURL(/\?seed=quick-hard-0$/);
+  await page.goto('/');
   await page.getByRole('button', { name: /The Halloran Annexe/ }).click();
   await expect(page).toHaveURL(/\?seed=museum-1$/);
   await expect(page.locator('.case-card')).toHaveCount(6);
