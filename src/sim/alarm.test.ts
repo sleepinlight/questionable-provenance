@@ -547,7 +547,7 @@ describe('what the player knows (3.10)', () => {
     expect(v.fixtures.map((f) => f.kind).sort()).toEqual(['case', 'door']);
   });
 
-  it('peeks through a closed door for 1 AP: guards behind it show until the turn ends, the room is surveyed, and the thief stays unseen', () => {
+  it('peeks through a closed door for 1 AP: the room behind it is scoped out for good, its guard included, and the thief stays unseen', () => {
     const header = ['room a Left', 'room b Right', 'guard g1 W 9,4'];
     const grid = DOORS('+').map((row, y) => (y >= 2 && y <= 6 ? row.slice(0, 1) + row.slice(1, 6).replace(/\./g, 'a') + row[6] + row.slice(7, 12).replace(/\./g, 'b') + row.slice(12) : row));
     let s = put(setup(header, grid), 'safecracker', 5, 4);
@@ -559,8 +559,37 @@ describe('what the player knows (3.10)', () => {
     expect(playerView(r.state).guards.map((g) => g.id)).toEqual(['g1']);
     expect(playerView(r.state).surveyed).toEqual([0, 1]);
     s = step(r.state, end).state;
-    expect(playerView(s).guards).toEqual([]);
+    expect(playerView(s).guards.map((g) => g.id)).toEqual(['g1']);
     expect(playerView(s).surveyed).toEqual([0, 1]);
+  });
+
+  it('keeps a scoped-out room live after the thief who saw it is arrested, until its guard walks into an unscoped room', () => {
+    // Room a (left) and room b (right), joined by a door at 6,4. The crew left in the van sees neither.
+    const grid = DOORS('+').map((row, y) => (y >= 2 && y <= 6 ? row.slice(0, 1) + row.slice(1, 6).replace(/\./g, 'a') + row[6] + row.slice(7, 12).replace(/\./g, 'b') + row.slice(12) : row));
+    let s = setup(['room a Left', 'room b Right', 'guard g1 W 5,4'], grid);
+    s.alarm = { police: 30, cause: 'night clock' };
+    Object.assign(guard(s), { mode: 'hunt', investigate: at(1, 4) });
+    s = run(put(s, 'muscle', 2, 4), [move('muscle', 'E'), end]).state;
+    expect(s.arrested).toEqual(['muscle']);
+    expect(s.surveyed).toEqual([0]);
+    // Nobody can see room a now, but the crew scoped it out: g1 stays shown, wherever it walks in it.
+    const shown = (st: State) => playerView(st).guards.map((g) => g.pos);
+    expect(shown(s)).toEqual([guard(s).pos]);
+    // Evidence there shows too: had g1 been subdued where it stands, the body is marked.
+    const body = structuredClone(s);
+    guard(body).subdued = true;
+    expect(playerView(body).evidence).toEqual([guard(body).pos]);
+    // Hunting, g1 sweeps toward the target in room b: shown in room a and its doorway, hidden once in b.
+    const roomAt = (st: State) => grid[guard(st).pos.y]![guard(st).pos.x];
+    for (let i = 0; i < 8 && roomAt(s) !== 'b'; i++) {
+      s = step(s, end).state;
+      if (roomAt(s) !== 'b') expect(shown(s)).toEqual([guard(s).pos]);
+    }
+    expect(roomAt(s)).toBe('b');
+    const v = playerView(s);
+    expect(v.guards).toEqual([]);
+    // The marker stays on the doorway, the last scoped tile it crossed.
+    expect(v.lastSeen).toEqual([{ guard: 'g1', pos: at(6, 4) }]);
   });
 
   it('always shows guards on the grounds and street', () => {

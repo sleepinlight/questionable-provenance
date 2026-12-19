@@ -20,8 +20,33 @@ async function tileCenter(page: Page, tile: { x: number; y: number }): Promise<{
   return page.evaluate((t) => window.board3d!.tileCenter(t), tile);
 }
 
+let stillCalls = 0;
+
+/**
+ * Where a tile is once the camera holds still. Selecting a thief pans the
+ * camera to them, and on a slow machine a pan can outlast the read, so a
+ * click aimed where the tile was lands on its neighbour (#175). Waits until
+ * the tile has stayed put for three frames.
+ */
+async function stillCenter(page: Page, tile: { x: number; y: number }): Promise<{ x: number; y: number }> {
+  const call = ++stillCalls;
+  const handle = await page.waitForFunction(
+    ({ t, call }) => {
+      const w = window as unknown as { still?: { call: number; at: string; frames: number } };
+      const c = window.board3d!.tileCenter(t);
+      const at = `${c.x},${c.y}`;
+      const s = w.still;
+      w.still = s && s.call === call && s.at === at ? { call, at, frames: s.frames + 1 } : { call, at, frames: 0 };
+      return w.still.frames >= 2 && c;
+    },
+    { t: tile, call },
+    { polling: 'raf' },
+  );
+  return (await handle.jsonValue()) as { x: number; y: number };
+}
+
 async function clickTile(page: Page, tile: { x: number; y: number }): Promise<void> {
-  const c = await tileCenter(page, tile);
+  const c = await stillCenter(page, tile);
   await page.mouse.move(c.x, c.y);
   await page.mouse.click(c.x, c.y);
 }
@@ -158,6 +183,36 @@ test('the alarm changes the palette and shows the police countdown', async ({ pa
   await page.goto(`/?replay=${ALARM_RUNNING}&view=2d`);
   await expect(page.locator('.heist')).toHaveAttribute('data-alarm', 'on');
   await page.screenshot({ path: 'screenshots/heist-alarm.png' });
+});
+
+// Museum 1 one end-turn before guard g1, hunting under the alarm, catches the
+// Forger while the Muscle and the Safecracker wait in the van (#182).
+const FORGER_CAUGHT = 'qp1~museum-1~MSF~end_Fmove.pEEEE_end_Fmove.pSSSS_Fmove.pSESS';
+
+test('an arrest shows a pop-up naming the thief before they leave the board', async ({ page }) => {
+  await page.goto(`/?replay=${FORGER_CAUGHT}`);
+  await page.waitForFunction(() => !!window.board3d);
+  await settled(page);
+  // Zoom, as pixels between two tiles: the arrest eases in, and a skip must leave it as it was.
+  const spacing = () =>
+    page.evaluate(() => {
+      const a = window.board3d!.tileCenter({ x: 5, y: 5 }), b = window.board3d!.tileCenter({ x: 15, y: 5 });
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    });
+  const before = await spacing();
+  await page.getByRole('button', { name: /End turn/i }).click();
+  const card = page.locator('.board3d-arrest');
+  await expect(card).toHaveText(/Arrested!\s*The Forger has been removed from play\./);
+  // The arrest plays inside the step: the screen is still busy, so the thief is still drawn.
+  await expect(page.locator('.heist')).toHaveAttribute('data-busy', 'true');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'screenshots/board3d-arrest.png' });
+  expect(await spacing()).toBeGreaterThan(before * 1.2);
+  await page.keyboard.press('Space');
+  await settled(page);
+  expect(Math.abs((await spacing()) - before)).toBeLessThan(1);
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('.heist-arrested')).toHaveText('Arrested: Forger');
 });
 
 test('the night clock shows from the first turn', async ({ page }) => {

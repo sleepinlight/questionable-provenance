@@ -1,10 +1,11 @@
 // The player's view of a state (SPEC.md 3.10). Every renderer, preview and
 // interface reads this instead of the full state: rooms the crew has seen
-// into, fixtures on the plan or seen, guards and night staff only while a thief can see them,
-// a marker where each guard was last seen, and footstep ripples.
+// into, fixtures on the plan or seen, guards and night staff only while a thief can see them
+// or they are in a room the crew has scoped out, a marker where each guard was
+// last seen, and footstep ripples.
 
 import { same } from './grid.ts';
-import { crewSees, eyes, guardInView } from './sight.ts';
+import { crewSees, eyes, guardInView, scoped } from './sight.ts';
 import { forecast } from './step.ts';
 import type { Alarm, Dir, Fixture, Guard, MuseumMap, NpcKind, Point, State, Thief, ThiefKind } from './types.ts';
 import { fixtureDef, fixtureName } from './registry.ts';
@@ -42,9 +43,9 @@ export interface PlayerView {
   fixtures: Fixture[];
   /** Ids of rooms a thief has seen into. Unsurveyed rooms are only drawn on the sheet. */
   surveyed: number[];
-  /** Guards the crew can see now, up or subdued. investigate is where one is heading off its route. */
+  /** Guards the crew can see now or that stand in a room it has scoped out, up or subdued. investigate is where one is heading off its route. */
   guards: GuardSighting[];
-  /** Night staff the crew can see now, shown like guards (3.10) and never with their route. */
+  /** Night staff shown like guards (3.10) and never with their route. */
   npcs: NpcSighting[];
   /** Where guards that left sight were last seen. */
   lastSeen: { guard: string; pos: Point }[];
@@ -60,13 +61,14 @@ export interface PlayerView {
   alarm: Alarm | null;
   /** Thieves arrested, off the board. */
   arrested: ThiefKind[];
-  /** Evidence the crew can see (3.5): tiles a guard or camera must not see. */
+  /** Evidence the crew can see or that lies where it has scoped out (3.5): tiles a guard or camera must not see. */
   evidence: Point[];
 }
 
 /**
  * The state as the crew knows it (3.10): only the guards and night staff a
- * thief can see now, and only fixtures on the plan or seen. Thieves, terrain
+ * thief can see now or in a room the crew has scoped out, and only fixtures
+ * on the plan or seen. Thieves, terrain
  * and the target are always known. playerView is built from it, and the move
  * rule judges a player's move on it, so both agree on what the crew knows.
  */
@@ -127,7 +129,7 @@ export function playerView(state: State): PlayerView {
     clock: state.clock,
     alarm: state.alarm && { ...state.alarm },
     arrested: [...state.arrested],
-    evidence: evidenceAt(state).filter((p) => from.some((e) => crewSees(state, grid, e, p))),
+    evidence: evidenceAt(state).filter((p) => scoped(state, p) || from.some((e) => crewSees(state, grid, e, p))),
   };
 }
 

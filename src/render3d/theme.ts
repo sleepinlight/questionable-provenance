@@ -6,7 +6,7 @@
 // alarm red, guard slate and each thief's colour), walking motion and panel
 // sizes come from src/look and are not repeated here.
 
-import { MOTION, PALETTE, PANELS, thiefColour } from '../look/index.ts';
+import { MOTION, PALETTE, PANELS, PAPER, thiefColour } from '../look/index.ts';
 
 /** Colours shared with the interface and the flat view. */
 export const SHARED = {
@@ -25,6 +25,9 @@ export const SHARED = {
   /** Red is only for lasers and the alarm. */
   alarm: PALETTE.alarm,
   guard: PALETTE.guard,
+  /** Paper cards over the board, such as the arrest pop-up, as the info card. */
+  card: PAPER.paper,
+  cardInk: PAPER.ink,
 } as const;
 
 /** Colours used only by the 3D view. */
@@ -210,6 +213,8 @@ export const SIZE = {
   hedge: 0.22,
   /** A person from feet to the top of the head. */
   person: 0.8,
+  /** Height above the sheet where an arrest pop-up's bottom edge sits: clear of raised hands. */
+  arrestCard: 1.15,
   /** Sheet margin around the map, in tiles: room for the title block and dimensions. */
   margin: 4,
   /** Sheet texture pixels per tile. */
@@ -329,6 +334,8 @@ export const CAMERA = {
   fitMargin: 1.04,
   minHeight: 6,
   maxHeight: 44,
+  /** An arrest eases the camera in to this height, if it is further out, and back out after. */
+  arrestHeight: 14,
   /** Zoom factor per wheel notch. */
   wheel: 1.1,
   /** Tiles per second when panning with the keyboard, per unit of zoom height. */
@@ -350,6 +357,12 @@ export const TIMING = {
   /** A footstep or noise ring spreading. */
   ring: 0.9,
   focus: 0.45,
+  /**
+   * An arrest (SPEC.md 3.6): the thief turns to the guard and puts their
+   * hands up, the pop-up names them and holds, then the figure folds down
+   * into the sheet and the pop-up fades. The guard walks on only after.
+   */
+  arrest: { raise: 0.3, hold: 2.2, fold: 0.55 },
 } as const;
 
 /** Type for labels and notes. */
