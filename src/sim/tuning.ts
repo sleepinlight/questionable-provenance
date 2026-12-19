@@ -96,3 +96,14 @@ export const SCORE = {
  * judging. Chosen.
  */
 export const CAN_WIN_SEARCH_LIMIT = 400;
+
+/** Mini-games (3.11): fumbles a wired fixture forgives in one attempt; the next one trips the alarm. The same on every difficulty. */
+export const FUMBLES_FORGIVEN = 2;
+/**
+ * Mini-game level (3.11): 1 easy, 2 normal, 3 hard. What a level means in
+ * pixels and milliseconds lives with each game in src/ui/minigames/. Every
+ * museum plays at normal until difficulty presets arrive (#75).
+ */
+export const MINIGAME_LEVEL = 2;
+/** The target's display case, and so taking it and swapping it, is wired on normal and hard (3.11). */
+export const TARGET_WIRED = true;

@@ -606,6 +606,8 @@ function describe(e: SimEvent): string | null {
       return `${name(e.thief)} was seen by ${e.by}.`;
     case 'glimpsed':
       return `Guard ${e.by} caught a glimpse. Benefit of the doubt, once.`;
+    case 'wireTripped':
+      return `${name(e.thief)} fumbled the ${e.what ?? 'fixture'} once too often. It was wired.`;
     case 'alarm':
       return `Alarm: ${e.cause}. Every guard is hunting.`;
     case 'arrested':

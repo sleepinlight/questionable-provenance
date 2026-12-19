@@ -72,7 +72,7 @@ describe('the mechanics registry', () => {
     const s = setup([], ['VV=====', '@,,,,,T'], ['bellringer', 'muscle']);
     const ring = actionChoices(s, 'bellringer').find((c) => c.kind === 'ring')!;
     expect(ring).toMatchObject({ label: 'Ring', cost: 1, own: true, noise: null, why: null });
-    expect(ring.actions).toEqual([{ kind: 'ring', thief: 'bellringer', at: { x: 0, y: 1 } }]);
+    expect(ring.actions.map((a) => a.action)).toEqual([{ kind: 'ring', thief: 'bellringer', at: { x: 0, y: 1 } }]);
     expect(actionChoices(s, 'muscle').some((c) => c.kind === 'ring')).toBe(false);
     const away = step(s, { kind: 'move', thief: 'bellringer', path: ['E', 'E', 'S'] }).state;
     expect(actionChoices(away, 'bellringer').find((c) => c.kind === 'ring')).toMatchObject({ actions: [], why: 'nothing here to use it on.' });

@@ -129,6 +129,30 @@ export interface ActionDef {
   apply(ctx: Ctx, action: Action, thief: Thief): void;
   /** Every legal instance for this thief now, for bots and the interface. */
   options(state: State, thief: Thief): Action[];
+  /**
+   * The mini-game this legal instance opens before it happens (3.11), or
+   * null when it opens none. Absent means the action never has one. Build
+   * the result with challengeOn in mechanics/wiring.ts, which owns wiring.
+   */
+  challenge?(state: State, action: Action, thief: Thief): Challenge | null;
+}
+
+/** A mini-game an action opens (3.11). The rules never measure time; the heist screen plays it and sends the fumble count. */
+export interface Challenge {
+  /** Which mini-game, such as "pins"; the screen keys its games by this. */
+  game: string;
+  /** 1 easy, 2 normal, 3 hard. */
+  level: number;
+  /** The fixture played on. Its wiring, and its trip, belong to it. */
+  fixture: string;
+  /** Seeds the puzzle: the same fixture is the same puzzle for everyone (a hash of the museum seed and the fixture id). */
+  seed: string;
+  /** Wired to the alarm: one fumble more than `forgiven` trips it. */
+  wired: boolean;
+  /** Fumbles forgiven in one attempt on a wired fixture. */
+  forgiven: number;
+  /** One line for the info card, such as "Wired: third fumble trips the alarm." */
+  note: string;
 }
 
 export type FixtureOf<K extends FixtureKind> = Extract<Fixture, { kind: K }>;
@@ -163,6 +187,8 @@ export interface FixtureDef<K extends FixtureKind = FixtureKind> {
   peekable?: boolean;
   /** True if the target on this fixture's tile cannot be taken yet. */
   sealsTarget?(state: State, f: FixtureOf<K>): boolean;
+  /** True if this fixture is wired to the alarm now (3.11), so a third fumble on its mini-game trips it. Read only through wiring.ts's alarmWired. */
+  alarmWired?(state: State, f: FixtureOf<K>): boolean;
 }
 
 /** Type-check a fixture definition against its own kind, for a mechanic's fixtures list. */
