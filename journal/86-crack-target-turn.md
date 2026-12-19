@@ -1,0 +1,8 @@
+# 86: opening the target's case takes the Safecracker a whole turn
+
+- `crack` costs `CRACK_TARGET_AP` (2, in `tuning.ts`) on the case holding the target and 1 AP on any other case. Smash stays 1 AP and loud (Andy), and the Forger's swap is unchanged.
+- `ActionDef` gained an optional `costOf(state, action)`, approved by Andy in the Space. `check`, `step` and `actionChoices` all read the cost through `actionCost` in `registry.ts`, so the info card shows 2 AP at the target's case, 1 AP elsewhere, and "needs 2 AP, 1 left." with no card logic.
+- Proof: unit tests for 2 AP on the target's case and 1 AP on another case, refusing the target's case with 1 AP left, and the card's cost and reason. A Playwright capture of the card in the 3D view shows the same. `npm test`, build, 27 Playwright tests and a 5,000-heist fuzz pass after merging main with #92.
+- Replays: every one that cracked and took the piece in the same turn now ends the turn after the crack. The museum 1 win still takes 8 turns and the Forger ghost 10, because the Safecracker's next turn starts with the take and her walk back fits the same turns. The night staff win waits one turn less at the case, so it still leaves on the same turn. Some unit tests have another thief take the piece the same turn instead.
+- Fun report, museum 1: waiting goes from 0 turns to 1 (fastest win 7 to 8, 7 with no guards), still under the healthy 2 to 6. Only AMS's fastest win changed, 7 to 8.
+- Surprise: the hand-written 8-turn museum 1 win did not get longer, because its walk out had a spare move, but the bot's fastest win did. Not finished: waiting is still out of range, which needs museum or guard changes outside #86.

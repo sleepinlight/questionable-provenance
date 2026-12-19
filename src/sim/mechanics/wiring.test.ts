@@ -98,7 +98,7 @@ describe('mini-games (3.11)', () => {
   });
 
   it('records fumbles in the replay, and replays a trip to the same state', () => {
-    const actions: Action[] = [crack(3), { kind: 'take', thief: 'safecracker', fumbles: 1 }];
+    const actions: Action[] = [crack(3), { kind: 'take', thief: 'forger', fumbles: 1 }];
     const text = encodeReplay({ seed: 'test', crew: ['muscle', 'safecracker', 'forger'], actions });
     expect(text).toContain('Scrack.a11-6.f3');
     expect(decodeReplay(text).actions).toEqual(actions);

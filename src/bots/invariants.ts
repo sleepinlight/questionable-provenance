@@ -3,7 +3,7 @@
 // INVARIANTS is the text the fuzz prints, and checkStep returns the id and a
 // short detail for every rule a step breaks.
 
-import { actionDef, allWatches, challengeFor, chebyshev, check, evidenceAt, hashValue, inVan, passable, same, sees, terrainAt, tuning } from '../sim/index.ts';
+import { actionCost, actionDef, allWatches, challengeFor, chebyshev, check, evidenceAt, hashValue, inVan, passable, same, sees, terrainAt, tuning } from '../sim/index.ts';
 import type { Action, Point, SimEvent, State } from '../sim/index.ts';
 
 export const INVARIANTS: Record<string, string> = {
@@ -115,7 +115,8 @@ export function checkStep(
   const def = actionDef(action.kind);
   const actor = action.thief && before.crew.find((t) => t.kind === action.thief);
   const actorAfter = action.thief && after.crew.find((t) => t.kind === action.thief);
-  if (action.fumbles && def && actor && actorAfter && actorAfter.ap !== actor.ap - def.cost) out.push({ rule: 'fumbles', detail: `${action.kind} with ${action.fumbles} fumbles spent ${actor.ap - actorAfter.ap} AP, not ${def.cost}` });
+  const cost = def && actionCost(def, before, action);
+  if (action.fumbles && def && actor && actorAfter && actorAfter.ap !== actor.ap - cost!) out.push({ rule: 'fumbles', detail: `${action.kind} with ${action.fumbles} fumbles spent ${actor.ap - actorAfter.ap} AP, not ${cost}` });
   const trips = !!c?.wired && (action.fumbles ?? 0) > c.forgiven;
   if (trips && !after.alarm) out.push({ rule: 'fumbles', detail: `${action.kind} fumbled ${action.fumbles} times on wired ${c!.fixture} and the alarm is off` });
   if (tripped && !trips) out.push({ rule: 'fumbles', detail: `${action.kind} tripped a wired fixture with ${action.fumbles ?? 0} fumbles` });

@@ -8,7 +8,7 @@
 
 import { adjacent, same } from '../grid.ts';
 import { fixture, register } from '../registry.ts';
-import { ACTION_AP, NOISE } from '../tuning.ts';
+import { ACTION_AP, NOISE, TARGET_WIRED } from '../tuning.ts';
 import type { Point, State, ThiefKind } from '../types.ts';
 import { fixtureOf } from '../world.ts';
 
@@ -62,8 +62,10 @@ register({
         },
       },
       glyph: (f) => (f.smashed ? 'X' : f.open ? 'O' : 'C'),
+      name: () => 'display case',
       blocksMove: () => true,
       sealsTarget: (_state, f) => !f.open && !f.smashed,
+      alarmWired: (state, f) => TARGET_WIRED && holdsTarget(state, f.pos),
     }),
   ],
   evidence: (state) =>

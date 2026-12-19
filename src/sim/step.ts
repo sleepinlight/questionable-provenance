@@ -4,7 +4,7 @@
 import { raiseAlarm } from './alarm.ts';
 import { add } from './grid.ts';
 import './mechanics/index.ts';
-import { actionDef, allActions, allMechanics, thiefDef, type Challenge, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
+import { actionCost, actionDef, allActions, allMechanics, thiefDef, type Challenge, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
 import { nextRandom } from './rng.ts';
 import { footsteps, observe } from './sight.ts';
 import { AP_PER_TURN } from './tuning.ts';
@@ -21,7 +21,8 @@ export function check(state: State, action: Action): string | null {
   const thief = crewMember(state, action.thief);
   if (!thief) return `${action.thief} is not in the crew`;
   if (def.thieves && !def.thieves.includes(thief.kind)) return `${thiefDef(thief.kind).name} cannot ${def.kind}`;
-  if (thief.ap < def.cost) return `${def.kind} needs ${def.cost} AP, ${thief.ap} left`;
+  const cost = actionCost(def, state, action);
+  if (thief.ap < cost) return `${def.kind} needs ${cost} AP, ${thief.ap} left`;
   if (def.skill && state.target.holder === thief.kind) return 'a thief carrying loot cannot use skills';
   const why = def.check(state, action, thief);
   if (why || action.fumbles === undefined) return why;
@@ -58,7 +59,7 @@ export function step(state: State, action: Action): StepResult {
     // wiring mechanic's alarmTrigger starts the alarm in the sweep below.
     // Fumbles never change the AP spent.
     const c = action.fumbles ? challengeFor(next, action) : null;
-    thief.ap -= def.cost;
+    thief.ap -= actionCost(def, state, action);
     def.apply(ctx, action, thief);
     if (c?.wired && action.fumbles! > c.forgiven) {
       const f = next.fixtures.find((x) => x.id === c.fixture);

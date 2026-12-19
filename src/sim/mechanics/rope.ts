@@ -20,6 +20,7 @@ register({
       kind: 'rope',
       glyphs: { ':': () => ({}) },
       glyph: () => ':',
+      name: () => 'rope barrier',
       blocksMove: (_s, _f, mover) => !(mover.type === 'thief' && thiefDef(mover.kind).acrobatic),
     }),
   ],

@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 // replay (src/sim/heist.test.ts) through the real interface with mouse clicks
 // and keys, save a screenshot per turn, and check the heist ends on "won".
 const MUSEUM_1_WIN =
-  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_Smove.pEENN_end_Smove.pNNNN_Smove.pWWN';
 
 const CARD: Record<string, string> = { M: 'muscle', S: 'safecracker' };
 const DELTA: Record<string, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
@@ -109,6 +109,20 @@ test('a click on a van tile a teammate holds moves the selected thief there', as
   await expect(page.locator('.crew-button[data-thief="safecracker"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('the two-move hint does not give away an unseen guard on the way (#141)', async ({ page }) => {
+  // The Forger stands at 17,4. A guard the crew cannot see stands at 17,8, on the
+  // outline's first move toward 18,11, so the real move is refused, but the hint
+  // must read as it would with nobody there.
+  const replay =
+    'qp1~museum-1~MSF~Mmove.pNWW_Smove.pWWW_Smove.pE_Mmove.pESS_Fmove.pEEE_Fmove.pEESS_end_Mmove.pNN_Mmove.pSS_Fmove.pNE_Fmove.pE_Smove.pNEEE_Smove.pSSWW_end_Fmove.pESS_Mmove.pW_Fmove.pEEEE_Mmove.pNE_Smove.pEE_Smove.pEES_end';
+  await page.goto(`/?replay=${replay}&view=2d`);
+  await settled(page);
+  await page.keyboard.press('3');
+  const c = await page.evaluate((t) => window.flatView!.tileCenter(t), { x: 18, y: 11 });
+  await page.mouse.move(c.x, c.y);
+  await expect(page.locator('.heist-click')).toContainText('2 moves away');
+});
+
 test('a left click never runs a loud action: the Muscle smashes a case only by right-clicking', async ({ page }) => {
   // Turn 7: the Muscle stands at 7,14, next to the closed case at 8,14, with 2 AP. Smashing is his only action on it.
   const before =
@@ -118,7 +132,7 @@ test('a left click never runs a loud action: the Muscle smashes a case only by r
   await page.keyboard.press('1');
   const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 8, y: 14 }));
   await page.mouse.move(c.x, c.y);
-  await expect(page.locator('.heist-click')).toContainText('Click: nothing. Right-click: smash the case, loud.');
+  await expect(page.locator('.heist-click')).toHaveText('Display case, with the piece. Click: nothing. Right-click: smash, loud.');
   await page.screenshot({ path: 'screenshots/heist-loud-right-click.png' });
   await page.mouse.click(c.x, c.y);
   await settled(page);
@@ -126,6 +140,16 @@ test('a left click never runs a loud action: the Muscle smashes a case only by r
   await page.mouse.click(c.x, c.y, { button: 'right' });
   await settled(page);
   expect(await page.evaluate(() => window.heist!.replay())).toBe(`${before}_Msmash.a8-14`);
+});
+
+test('pointing at a known fixture out of reach names it and says why nothing happens', async ({ page }) => {
+  // Turn 1: the Safecracker is in the van, far from the lobby's north-east door.
+  await page.goto('/?seed=museum-1&crew=MSF&view=2d');
+  await settled(page);
+  await page.keyboard.press('2');
+  const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 17, y: 5 }));
+  await page.mouse.move(c.x, c.y);
+  await expect(page.locator('.heist-click')).toHaveText("Door. Out of Safecracker's reach this move (4 tiles).");
 });
 
 test('a subdued guard is dragged by right-clicking where the Muscle should end', async ({ page }) => {
@@ -137,7 +161,7 @@ test('a subdued guard is dragged by right-clicking where the Muscle should end',
   await page.keyboard.press('1');
   const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 7, y: 11 }));
   await page.mouse.move(c.x, c.y);
-  await expect(page.locator('.heist-click')).toContainText('Right-click: drag the guard here');
+  await expect(page.locator('.heist-click')).toContainText('Right-click: drag there');
   await page.mouse.click(c.x, c.y, { button: 'right' });
   await settled(page);
   expect(await page.evaluate(() => window.heist!.replay())).toBe(`${before}_Mdrag.a7-13.pN`);
