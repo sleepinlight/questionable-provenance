@@ -20,7 +20,6 @@ import {
   tileAnswer,
   newState,
   nextTurn,
-  fixtureName,
   playerView,
   renderText,
   same,
@@ -346,11 +345,10 @@ class Heist {
     this.setBusy(true);
     this.say('');
     if (action.kind === 'end') this.log = [];
-    const seen = playerView(r.state);
-    this.log.push(...r.events.map((e) => describe(e, seen)).filter((s): s is string => s !== null));
+    this.log.push(...r.events.map(describe).filter((s): s is string => s !== null));
     this.writeUrl();
     this.refresh();
-    await this.view.play(r.events, seen);
+    await this.view.play(r.events, playerView(r.state));
     this.setBusy(false);
     this.refresh();
   }
@@ -370,11 +368,10 @@ class Heist {
       const events = r.events[i]!;
       this.history.push({ state, action, events });
       if (action.kind === 'end') this.log = [];
-      const seen = playerView(state);
-      this.log.push(...events.map((e) => describe(e, seen)).filter((s): s is string => s !== null));
+      this.log.push(...events.map(describe).filter((s): s is string => s !== null));
       this.writeUrl();
       this.refresh();
-      await this.view.play(events, seen);
+      await this.view.play(events, playerView(state));
     }
     this.say(TRAVEL_STOP[r.stop]);
     this.setBusy(false);
@@ -592,8 +589,8 @@ class Heist {
   }
 }
 
-/** One line in the "last turn" log, in the planner's voice, or null to leave it out. view is what the crew knows after it. */
-function describe(e: SimEvent, view: PlayerView): string | null {
+/** One line in the "last turn" log, in the planner's voice, or null to leave it out. */
+function describe(e: SimEvent): string | null {
   switch (e.type) {
     case 'moved':
       return `${name(e.thief)} moved ${e.path.length}.`;
@@ -609,10 +606,8 @@ function describe(e: SimEvent, view: PlayerView): string | null {
       return `${name(e.thief)} was seen by ${e.by}.`;
     case 'glimpsed':
       return `Guard ${e.by} caught a glimpse. Benefit of the doubt, once.`;
-    case 'wireTripped': {
-      const f = view.fixtures.find((x) => x.id === e.fixture);
-      return `${name(e.thief)} fumbled the ${f ? fixtureName(f) : 'fixture'} once too often. It was wired.`;
-    }
+    case 'wireTripped':
+      return `${name(e.thief)} fumbled the ${e.what ?? 'fixture'} once too often. It was wired.`;
     case 'alarm':
       return `Alarm: ${e.cause}. Every guard is hunting.`;
     case 'arrested':

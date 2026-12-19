@@ -10,6 +10,7 @@ import { footsteps, observe } from './sight.ts';
 import { AP_PER_TURN } from './tuning.ts';
 import type { Action, Dir, Point, SimEvent, State, StepResult } from './types.ts';
 import { allWatches, canEnter, crewMember, inVan, sees, tileIndex } from './world.ts';
+import { knownAt, playerView } from './view.ts';
 
 /** Why this action is illegal now, or null if step() will accept it. */
 export function check(state: State, action: Action): string | null {
@@ -65,7 +66,8 @@ export function step(state: State, action: Action): StepResult {
       const f = next.fixtures.find((x) => x.id === c.fixture);
       if (f) {
         f.tripped = true;
-        ctx.emit({ type: 'wireTripped', thief: thief.kind, fixture: f.id, at: { ...f.pos } });
+        // Named from what the crew knows, as moveBlocked names its blocker.
+        ctx.emit({ type: 'wireTripped', thief: thief.kind, fixture: f.id, at: { ...f.pos }, what: knownAt(playerView(next), f.pos) });
       }
     }
     ctx.sweep();

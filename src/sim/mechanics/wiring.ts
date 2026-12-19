@@ -23,7 +23,8 @@ declare module '../types.ts' {
   }
   interface EventKinds {
     /** A thief fumbled a wired fixture past what it forgives; the alarm follows. */
-    wireTripped: { thief: ThiefKind; fixture: string; at: Point };
+    /** what: the fixture as the crew knows it, such as "display case", or null. */
+    wireTripped: { thief: ThiefKind; fixture: string; at: Point; what: string | null };
   }
 }
 
