@@ -9,7 +9,7 @@ import { newState } from '../museum.ts';
 import { fixtureDef, type Mover } from '../registry.ts';
 import type { Point, State } from '../types.ts';
 import { passable, terrainAt } from '../world.ts';
-import { handMadeIds, handMadeMuseum } from './index.ts';
+import { handMadeIds, handMadeMuseum, savedIds } from './index.ts';
 
 /** Museum 2, front door: the Muscle forces it and crosses the colonnade between camera sweeps, the Grifter follows, the Muscle subdues the print room guard from behind and the Grifter smashes the case. */
 export const MUSEUM_2_FRONT =
@@ -53,15 +53,17 @@ function reach(s: State, mover: Mover, from: Point): Set<string> {
   return seen;
 }
 
-describe('every hand-made museum keeps the Room features fairness rules', () => {
-  it.each(handMadeIds)('%s has no room feature next to a door', (id) => {
+const everyId = [...handMadeIds, ...savedIds];
+
+describe('every hand-made and saved museum keeps the Room features fairness rules', () => {
+  it.each(everyId)('%s has no room feature next to a door', (id) => {
     const s = start(id);
     const doors = s.fixtures.filter((f) => fixtureDef(f.kind).peekable);
     const crowding = s.fixtures.filter((f) => fixtureDef(f.kind).terrain && doors.some((d) => DIRS.some((dir) => same(add(d.pos, dir), f.pos))));
     expect(crowding.map((f) => f.id)).toEqual([]);
   });
 
-  it.each(handMadeIds)('%s lets thieves and guards reach every floor tile', (id) => {
+  it.each(everyId)('%s lets thieves and guards reach every floor tile', (id) => {
     const s = start(id);
     const street = s.crew[0]!.pos;
     const thief: Mover = { type: 'thief', kind: 'muscle' };
