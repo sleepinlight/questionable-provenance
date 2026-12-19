@@ -7,7 +7,7 @@ import { score, thiefDef, type State, type ThiefKind } from '../sim/index.ts';
 import { addToCollection, artworkCanvas, makeArtwork } from '../art/index.ts';
 import { CREW } from '../crew/index.ts';
 import { recordScore } from './scores.ts';
-import { askWinningCrews, crewKey } from './crews.ts';
+import { crewReports } from './crews.ts';
 import { dailyNumber } from './seeds.ts';
 import './debrief.css';
 
@@ -115,12 +115,14 @@ export function showDebrief(host: HTMLElement, o: DebriefOptions): () => void {
   host.append(box);
   // Judging every crew takes a second or more, so a worker does it and the line fills in.
   const others = box.querySelector<HTMLElement>('.debrief-others')!;
-  const stop = askWinningCrews(state.seed, (answer) => {
-    others.textContent = answer ? othersLine(answer.winners.filter((c) => crewKey(c) !== crewKey(crew)).length, answer.crews) : '';
+  const reports = crewReports(state.seed, (_crew, report) => {
+    others.textContent = report ? othersLine(report.others, report.crews) : '';
     others.removeAttribute('aria-busy');
+    reports.stop();
   });
+  reports.ask(crew);
   return () => {
-    stop();
+    reports.stop();
     box.remove();
   };
 }

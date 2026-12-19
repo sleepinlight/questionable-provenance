@@ -172,6 +172,34 @@ test('the crew checks come from the crews worker, never the page itself (#113)',
   await expect(page.locator('.debrief-others')).toHaveText('Counting the other crews…');
 });
 
+test('a crew the report says cannot win is blocked, and its suggestion seats the crew to try (#169)', async ({ page }) => {
+  // Every trio wins museum 1, so a stub worker reports one that cannot: the screen shows what it is told.
+  await page.addInitScript(() => {
+    const key = (c: string[]) => [...c].sort().join('+');
+    window.Worker = class {
+      onmessage: ((e: { data: unknown }) => void) | null = null;
+      postMessage(q: { crew: string[] | null }): void {
+        if (!q.crew) return;
+        const crew = q.crew;
+        const canWin = key(crew) !== key(['muscle', 'safecracker', 'forger']);
+        const suggestion = canWin ? null : ['muscle', 'safecracker', 'grifter'];
+        setTimeout(() => this.onmessage?.({ data: { crew, report: { canWin, suggestion, others: 1, crews: 20 } } }), 0);
+      }
+      terminate(): void {}
+    } as unknown as typeof Worker;
+  });
+  await page.goto('/?seed=museum-1&view=2d');
+  for (const k of ['forger', 'muscle', 'safecracker']) await page.locator(`[data-thief="${k}"]`).click();
+  await expect(page.locator('.case-go')).toHaveText('This crew cannot win here');
+  await expect(page.locator('.case-go')).toBeDisabled();
+  await expect(page.locator('.case-suggest')).toContainText('Try ');
+  await page.screenshot({ path: 'screenshots/case-blocked.png' });
+
+  await page.locator('.case-suggest').click();
+  await expect(page.locator('.case-go')).toHaveText('Start the heist');
+  await expect(page.locator('.case-suggest')).toHaveCount(0);
+});
+
 test('a crews worker that fails leaves neither screen waiting (#113)', async ({ page }) => {
   // A worker that fails to load: the crew may start, and the debrief drops the line.
   await page.addInitScript(() => {
