@@ -470,7 +470,7 @@ class Heist {
       reachable: this.reach().map((o) => ({ tile: o.to, moves: o.moves, exposed: o.exposed })),
       path: sel && move ? { tiles: walk(sel.pos, move.dirs), dirs: move.dirs, exposed: move.exposed, cost: move.cost } : null,
       actions: this.tiles().map((t) => ({ tile: t.tile, label: t.note ?? '' })),
-      note: hovered?.note ?? (this.hover ? (playerView(state).covered.find((c) => same(c.at, this.hover!))?.note ?? null) : null),
+      note: this.hover ? (hovered ?? tileAnswer(state, null, this.hover)).note : null,
       nextTurn: forecast,
       hover: this.hover,
     };
@@ -571,6 +571,7 @@ class Heist {
     else if (left.kind === 'act' || left.kind === 'travel') lines.push(`Click: ${left.text}.`);
     else if (left.why) lines.push(left.why);
     if (right.kind === 'act') lines.push(`Right-click: ${right.text}.`);
+    lines.push(...(this.answer(this.hover)?.blocked ?? []));
     return lines.join(' ');
   }
 
@@ -631,7 +632,7 @@ function describe(e: SimEvent, view: PlayerView): string | null {
     case 'unmasked':
       return `${name(e.thief)} was seen with the piece. The disguise is gone for good.`;
     case 'moveBlocked':
-      return `Something blocks ${name(e.thief)}'s way.`;
+      return `${e.by ?? 'Something'} blocks ${name(e.thief)}'s way.`;
     case 'knocked':
       // The noise line says it.
       return null;

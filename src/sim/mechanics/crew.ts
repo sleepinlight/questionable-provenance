@@ -12,15 +12,15 @@ import { add, DIRS, manhattan, same } from '../grid.ts';
 import { register, thiefDef } from '../registry.ts';
 import { ACTION_AP, HAND_AP, NOISE } from '../tuning.ts';
 import type { Dir, Point, State, Thief, ThiefKind } from '../types.ts';
-import { knownState, visibleWatched } from '../view.ts';
+import { knownAt, knownState, playerView, visibleWatched } from '../view.ts';
 import { canEnter, fixtureOf, inVan, moveRange, targetNextTo, tileIndex, tileTaken } from '../world.ts';
 import { challengeOn } from './wiring.ts';
 
 declare module '../types.ts' {
   interface EventKinds {
     handedOff: { from: ThiefKind; to: ThiefKind; at: Point };
-    /** Something the crew had not seen stopped a move; the thief stands at `at`. */
-    moveBlocked: { thief: ThiefKind; at: Point };
+    /** Something the crew had not seen stopped a move; the thief stands at `at`. by names it once the crew can see it, else null. */
+    moveBlocked: { thief: ThiefKind; at: Point; by: string | null };
   }
 }
 
@@ -68,18 +68,25 @@ function pathWrong(state: State, thief: Thief, path: Dir[]): string | null {
   return null;
 }
 
-/** The part of the path the thief can walk now: up to what blocks it, and short of a teammate's tile outside the van. */
-function walkable(state: State, thief: Thief, path: Dir[]): Dir[] {
+/**
+ * The part of the path the thief can walk now: up to what blocks it, and short
+ * of a teammate's tile outside the van. blocked is the tile that stopped it, or null.
+ */
+function walkable(state: State, thief: Thief, path: Dir[]): { walk: Dir[]; blocked: Point | null } {
   const out: Dir[] = [];
   let p = thief.pos;
+  let blocked: Point | null = null;
   for (const d of path) {
     p = add(p, d);
-    if (!canEnter(state, p, { type: 'thief', kind: thief.kind })) break;
+    if (!canEnter(state, p, { type: 'thief', kind: thief.kind })) {
+      blocked = p;
+      break;
+    }
     out.push(d);
   }
   const end = () => out.reduce((q, d) => add(q, d), thief.pos);
   while (out.length > 0 && tileTaken(state, end(), thief.kind)) out.pop();
-  return out;
+  return { walk: out, blocked };
 }
 
 register({
@@ -103,9 +110,13 @@ register({
       },
       apply(ctx, action, thief) {
         const path = action.path ?? [];
-        const walk = walkable(ctx.state, thief, path);
+        const { walk, blocked } = walkable(ctx.state, thief, path);
         ctx.walk({ type: 'thief', kind: thief.kind }, walk);
-        if (walk.length < path.length && !ctx.over()) ctx.emit({ type: 'moveBlocked', thief: thief.kind, at: { ...thief.pos } });
+        if (walk.length < path.length && !ctx.over()) {
+          // The walk has updated what the crew sees, so the blocker is named only if they can see it now.
+          const by = blocked && knownAt(playerView(ctx.state), blocked);
+          ctx.emit({ type: 'moveBlocked', thief: thief.kind, at: { ...thief.pos }, by: by ? `${by.charAt(0).toUpperCase()}${by.slice(1)}` : null });
+        }
       },
       // Every tile the thief can end a move on, by the path oneMove chooses.
       options(state, thief) {
