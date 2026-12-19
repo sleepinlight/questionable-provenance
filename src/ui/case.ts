@@ -287,11 +287,14 @@ class CaseScreen {
           })
           .join('')
       : '<li class="case-ob">Nothing on the plan that needs a specialist.</li>';
+    const actions = shown.map((a) => ({ tile: a.at, label: a.answers.map((x) => `${role(x.thief)}: ${x.label.toLowerCase()}`).join('\n') }));
+    const hovered = this.hover && actions.find((a) => a.tile.x === this.hover!.x && a.tile.y === this.hover!.y);
     const overlay: BoardOverlay = {
       selected: null,
       reachable: [],
       path: null,
-      actions: shown.map((a) => ({ tile: a.at, label: a.answers.map((x) => `${role(x.thief)}: ${x.label.toLowerCase()}`).join('\n') })),
+      actions,
+      note: hovered ? hovered.label : null,
       nextTurn: null,
       hover: this.hover,
     };

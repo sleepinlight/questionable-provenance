@@ -301,9 +301,7 @@ class Board3D implements BoardView3D {
 
   /** The margin note on the hovered tile: what a click there does, else why the tile is hidden (3.3). */
   private showNote(): void {
-    const hover = this.overlayState?.hover;
-    const at = (p: Point) => !!hover && p.x === hover.x && p.y === hover.y;
-    const label = hover && (this.overlayState!.actions.find((a) => at(a.tile))?.label ?? this.view?.covered.find((c) => at(c.at))?.note);
+    const label = this.overlayState?.hover && this.overlayState.note;
     this.note.hidden = !label;
     if (label) this.note.textContent = label;
   }

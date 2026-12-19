@@ -109,6 +109,20 @@ test('a click on a van tile a teammate holds moves the selected thief there', as
   await expect(page.locator('.crew-button[data-thief="safecracker"]')).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('the two-move hint does not give away an unseen guard on the way (#141)', async ({ page }) => {
+  // The Forger stands at 17,4. A guard the crew cannot see stands at 17,8, on the
+  // outline's first move toward 18,11, so the real move is refused, but the hint
+  // must read as it would with nobody there.
+  const replay =
+    'qp1~museum-1~MSF~Mmove.pNWW_Smove.pWWW_Smove.pE_Mmove.pESS_Fmove.pEEE_Fmove.pEESS_end_Mmove.pNN_Mmove.pSS_Fmove.pNE_Fmove.pE_Smove.pNEEE_Smove.pSSWW_end_Fmove.pESS_Mmove.pW_Fmove.pEEEE_Mmove.pNE_Smove.pEE_Smove.pEES_end';
+  await page.goto(`/?replay=${replay}&view=2d`);
+  await settled(page);
+  await page.keyboard.press('3');
+  const c = await page.evaluate((t) => window.flatView!.tileCenter(t), { x: 18, y: 11 });
+  await page.mouse.move(c.x, c.y);
+  await expect(page.locator('.heist-click')).toContainText('2 moves away');
+});
+
 test('a left click never runs a loud action: the Muscle smashes a case only by right-clicking', async ({ page }) => {
   // Turn 7: the Muscle stands at 7,14, next to the closed case at 8,14, with 2 AP. Smashing is his only action on it.
   const before =
@@ -147,7 +161,7 @@ test('a subdued guard is dragged by right-clicking where the Muscle should end',
   await page.keyboard.press('1');
   const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 7, y: 11 }));
   await page.mouse.move(c.x, c.y);
-  await expect(page.locator('.heist-click')).toContainText('Right-click: drag here');
+  await expect(page.locator('.heist-click')).toContainText('Right-click: drag there');
   await page.mouse.click(c.x, c.y, { button: 'right' });
   await settled(page);
   expect(await page.evaluate(() => window.heist!.replay())).toBe(`${before}_Mdrag.a7-13.pN`);

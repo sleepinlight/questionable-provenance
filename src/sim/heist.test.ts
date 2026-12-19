@@ -125,6 +125,18 @@ describe('determinism (section 10)', () => {
       expect(hashValue(play(replay))).toBe(hashValue(play(replay)));
     }
   });
+
+  it('holds with a move stopped by a guard the crew had not seen (#141)', () => {
+    // The Forger at 17,4 orders four tiles south; guard g1, out of sight at 17,8, stops her at 17,7.
+    const before =
+      'qp1~museum-1~MSF~Mmove.pNWW_Smove.pWWW_Smove.pE_Mmove.pESS_Fmove.pEEE_Fmove.pEESS_end_Mmove.pNN_Mmove.pSS_Fmove.pNE_Fmove.pE_Smove.pNEEE_Smove.pSSWW_end_Fmove.pESS_Mmove.pW_Fmove.pEEEE_Mmove.pNE_Smove.pEE_Smove.pEES_end';
+    const s = play(before);
+    const blocked = step(s, { kind: 'move', thief: 'forger', path: ['S', 'S', 'S', 'S'] });
+    expect(blocked.events.some((e) => e.type === 'moveBlocked')).toBe(true);
+    const replay = `${before}_Fmove.pSSSS_end_Mmove.pE_end`;
+    expect(hashValue(play(replay))).toBe(hashValue(play(replay)));
+    expect(hashValue(play(`${before}_Fmove.pSSSS`))).toBe(hashValue(blocked.state));
+  });
 });
 
 describe('random play invariants', () => {
