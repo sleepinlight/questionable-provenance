@@ -14,7 +14,7 @@ export { score, type Score } from './score.ts';
 export { renderText, type TextOptions } from './text.ts';
 export { encodeReplay, decodeReplay, REPLAY_VERSION, type Replay } from './replay.ts';
 export { hashValue } from './rng.ts';
-export { allThieves, allMechanics, thiefDef, actionDef, register } from './registry.ts';
+export { allThieves, allMechanics, thiefDef, actionDef, fixtureName, register } from './registry.ts';
 export type { Mechanic, ThiefDef, ActionDef, FixtureDef, Ctx, Mover, Watch, Noise } from './registry.ts';
 export { allWatches, canEnter, concealedFrom, evidenceAt, inVan, passable, sees, pathTo, moveRange, terrainAt, inBounds } from './world.ts';
 export { nightClock, policeCountdown, exits } from './alarm.ts';

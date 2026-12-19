@@ -25,6 +25,7 @@ register({
       kind: 'tall',
       glyphs: Object.fromEntries(Object.entries(LOOKS).map(([ch, look]) => [ch, () => ({ look })])),
       glyph: (f) => Object.entries(LOOKS).find(([, look]) => look === f.look)![0],
+      name: (f) => f.look,
       blocksMove: () => true,
       blocksSight: () => true,
     }),

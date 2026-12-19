@@ -6,7 +6,7 @@
 import { crewSees, eyes, guardInView } from './sight.ts';
 import { forecast } from './step.ts';
 import type { Alarm, Dir, Fixture, Guard, MuseumMap, NpcKind, Point, State, Thief, ThiefKind } from './types.ts';
-import { fixtureDef } from './registry.ts';
+import { fixtureDef, fixtureName } from './registry.ts';
 import { allWatches, evidenceAt, sightMap, tileIndex } from './world.ts';
 
 /** A guard as the crew sees it: where it is and what it does, never its route. */
@@ -129,7 +129,7 @@ function visibleCovered(state: State): CoveredTile[] {
       const i = tileIndex(state.map, c.at);
       const f = state.fixtures.find((x) => x.id === c.fixture);
       if (seen.has(i) || out.has(i) || !f || !known.has(f.id)) continue;
-      const note = fixtureDef(f.kind).coverNote?.(f) ?? 'hidden by cover';
+      const note = fixtureDef(f.kind).coverNote?.(f) ?? `hidden by the ${fixtureName(f)}`;
       out.set(i, { at: { ...c.at }, by: w.by, fixture: f.id, note });
     }
   }

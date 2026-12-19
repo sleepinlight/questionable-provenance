@@ -118,7 +118,7 @@ test('a left click never runs a loud action: the Muscle smashes a case only by r
   await page.keyboard.press('1');
   const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 8, y: 14 }));
   await page.mouse.move(c.x, c.y);
-  await expect(page.locator('.heist-click')).toContainText('Click: nothing. Right-click: smash the case, loud.');
+  await expect(page.locator('.heist-click')).toHaveText('Display case, with the piece. Click: nothing. Right-click: smash, loud.');
   await page.screenshot({ path: 'screenshots/heist-loud-right-click.png' });
   await page.mouse.click(c.x, c.y);
   await settled(page);
@@ -126,6 +126,16 @@ test('a left click never runs a loud action: the Muscle smashes a case only by r
   await page.mouse.click(c.x, c.y, { button: 'right' });
   await settled(page);
   expect(await page.evaluate(() => window.heist!.replay())).toBe(`${before}_Msmash.a8-14`);
+});
+
+test('pointing at a known fixture out of reach names it and says why nothing happens', async ({ page }) => {
+  // Turn 1: the Safecracker is in the van, far from the lobby's north-east door.
+  await page.goto('/?seed=museum-1&crew=MSF&view=2d');
+  await settled(page);
+  await page.keyboard.press('2');
+  const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 17, y: 5 }));
+  await page.mouse.move(c.x, c.y);
+  await expect(page.locator('.heist-click')).toHaveText("Door. Out of Safecracker's reach this move (4 tiles).");
 });
 
 test('a subdued guard is dragged by right-clicking where the Muscle should end', async ({ page }) => {
@@ -137,7 +147,7 @@ test('a subdued guard is dragged by right-clicking where the Muscle should end',
   await page.keyboard.press('1');
   const c = await page.evaluate(() => window.flatView!.tileCenter({ x: 7, y: 11 }));
   await page.mouse.move(c.x, c.y);
-  await expect(page.locator('.heist-click')).toContainText('Right-click: drag the guard here');
+  await expect(page.locator('.heist-click')).toContainText('Right-click: drag here');
   await page.mouse.click(c.x, c.y, { button: 'right' });
   await settled(page);
   expect(await page.evaluate(() => window.heist!.replay())).toBe(`${before}_Mdrag.a7-13.pN`);

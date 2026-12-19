@@ -123,6 +123,8 @@ export interface FixtureDef<K extends FixtureKind = FixtureKind> {
   glyphs: Record<string, (draft: MuseumDraft, pos: Point) => Omit<FixtureOf<K>, 'id' | 'kind' | 'pos'>>;
   /** Character in the text rendering. */
   glyph(f: FixtureOf<K>): string;
+  /** What the player calls it, in lower case, such as "electronic door" or "bench". */
+  name(f: FixtureOf<K>): string;
   /** True if this fixture stops the mover entering its tile. */
   blocksMove?(state: State, f: FixtureOf<K>, mover: Mover): boolean;
   /** True if this fixture blocks sight through its tile. */
@@ -257,6 +259,11 @@ export function fixtureDef(kind: FixtureKind): FixtureDef {
   const f = fixtures.get(kind);
   if (!f) throw new Error(`unknown fixture ${kind}`);
   return f;
+}
+
+/** What the player calls this fixture, such as "electronic door", for the interface. */
+export function fixtureName(f: Fixture): string {
+  return fixtureDef(f.kind).name(f);
 }
 
 export function allFixtureDefs(): FixtureDef[] {

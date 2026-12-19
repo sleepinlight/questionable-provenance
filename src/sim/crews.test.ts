@@ -26,6 +26,7 @@ register({
       kind: 'cyclegate',
       glyphs: { '1': () => ({ open: false, cycles: true }), '2': () => ({ open: false, cycles: false }) },
       glyph: (f) => (f.open ? '/' : '1'),
+      name: () => 'test door',
       blocksMove: (_state, f) => !f.open,
     }),
   ],
