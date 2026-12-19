@@ -141,7 +141,16 @@ class CaseScreen {
     else if (target.closest('.case-suggest') && this.suggestion) this.picked = [...this.suggestion];
     else if (target.closest('.case-go')) return this.start();
     else return;
+    this.ask();
     this.render();
+  }
+
+  /** Asks the crews worker about the picked crew once every seat is filled, the first time this crew is picked. */
+  private ask(): void {
+    const key = crewKey(this.picked);
+    if (this.picked.length < this.seats || this.asked.has(key)) return;
+    this.asked.add(key);
+    this.crews.ask(this.picked);
   }
 
   /** Pointing at a thief shows only their answers on the plan; pointing at an obstacle rings it on the board. */
@@ -179,12 +188,7 @@ class CaseScreen {
   /** The picked crew's report: undefined until every seat is filled and the crews worker answers, null if it could not tell. */
   private report(): CrewReport | null | undefined {
     if (this.picked.length < this.seats) return undefined;
-    const key = crewKey(this.picked);
-    if (!this.asked.has(key)) {
-      this.asked.add(key);
-      this.crews.ask(this.picked);
-    }
-    return this.reports.get(key);
+    return this.reports.get(crewKey(this.picked));
   }
 
   /** Whether the picked crew can win: null until every seat is filled, 'checking' until the crews worker answers. */
