@@ -4,12 +4,14 @@
 //
 // observe() records what the crew has learned, in state, after every tile
 // anyone walks: rooms seen into, fixtures seen, where guards were last seen.
-// The rules never read those fields; playerView does.
+// A room seen into stays scoped out: its guards and night staff stay shown
+// while they are in it (scoped), so the move rule reads the rooms through
+// knownState too.
 
-import { chebyshev, dist2, same } from './grid.ts';
+import { add, chebyshev, DIRS, dist2, same } from './grid.ts';
 import { FOOTSTEP_RANGE, THIEF_SIGHT } from './tuning.ts';
 import type { Guard, Point, State } from './types.ts';
-import { sightLine, sightMap, terrainAt, tileIndex, type SightMap } from './world.ts';
+import { inBounds, sightLine, sightMap, terrainAt, tileIndex, type SightMap } from './world.ts';
 
 /** True if a thief at a would see b: within THIEF_SIGHT, by the shared line-of-sight rule, both ways. */
 export function crewSees(state: State, sight: SightMap, a: Point, b: Point): boolean {
@@ -24,22 +26,47 @@ export function eyes(state: State): Point[] {
 }
 
 /**
- * True if the crew sees this guard now. The grounds and street are always in
- * view, and every guard is while the crew watches the security monitors (3.10).
+ * True if the crew has scoped out this tile (3.10): it lies in a room a thief
+ * has seen into, or it is a doorway or other roomless tile beside one. Such a
+ * room stays shown for the rest of the heist, live, even with no thief left
+ * to see it (Andy).
+ */
+export function scoped(state: State, p: Point): boolean {
+  const { map } = state;
+  const room = map.roomOf[tileIndex(map, p)] ?? -1;
+  if (room >= 0) return state.surveyed.includes(room);
+  return DIRS.some((d) => {
+    const q = add(p, d);
+    return inBounds(map, q) && state.surveyed.includes(map.roomOf[tileIndex(map, q)] ?? -1);
+  });
+}
+
+/**
+ * True if the crew sees this guard or night staff member now: a thief sees
+ * them, or they stand where the crew has scoped out. The grounds and street
+ * are always in view, and every guard is while the crew watches the security
+ * monitors (3.10).
  */
 export function guardInView(state: State, grid: SightMap, g: Pick<Guard, 'pos'>, from = eyes(state)): boolean {
   if (state.monitors === state.turn) return true;
   const t = terrainAt(state.map, g.pos);
   if (t === 'ground' || t === 'street') return true;
-  return from.some((e) => crewSees(state, grid, e, g.pos));
+  return scoped(state, g.pos) || from.some((e) => crewSees(state, grid, e, g.pos));
 }
 
-/** Record what the crew sees now: rooms seen into, fixtures seen, and where each guard in view stands. */
-export function observe(state: State): void {
+/**
+ * Record what the crew sees now: rooms seen into, fixtures seen, and, unless
+ * guards is false, where each guard in view stands. Bots that skip crew sight
+ * (StepOptions.crewSight) pass false: the rules read rooms and fixtures, never
+ * the last-seen marks.
+ */
+export function observe(state: State, guards = true): void {
   const { map } = state;
+  const learning = state.surveyed.length < map.rooms.length || state.known.length < state.fixtures.length;
+  if (!learning && !guards) return;
   const grid = sightMap(state);
   const from = eyes(state);
-  if (state.surveyed.length < map.rooms.length || state.known.length < state.fixtures.length) {
+  if (learning) {
     const surveyed = new Set(state.surveyed);
     const known = new Set(state.known);
     // Only tiles that could teach the crew something: open tiles of rooms not
@@ -69,6 +96,7 @@ export function observe(state: State): void {
     state.surveyed = [...surveyed].sort((a, b) => a - b);
     state.known = state.fixtures.filter((f) => known.has(f.id)).map((f) => f.id);
   }
+  if (!guards) return;
   for (const g of state.guards) {
     if (!guardInView(state, grid, g, from)) continue;
     const mark = state.lastSeen.find((l) => l.guard === g.id);

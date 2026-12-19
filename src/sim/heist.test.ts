@@ -192,24 +192,32 @@ describe('determinism (section 10)', () => {
     }
   });
 
-  it('holds with a move stopped by a guard the crew had not seen (#141)', () => {
-    // The Forger at 14,6 in the lobby orders east, south, south, west; guard g1, hidden by the column at 14,7, stands at 14,8 and stops her at 15,8.
-    const before = 'qp1~museum-1~MSF~Fmove.pEEE_Fmove.pESSS_end_Fmove.pSSWW_end_Fmove.pW';
-    const s = play(before);
-    const blocked = step(s, { kind: 'move', thief: 'forger', path: ['E', 'S', 'S', 'W'] });
+  it('holds with a move stopped by something the crew had not seen (#141)', () => {
+    // Museum 1 with the lobby column at 17,7 left off the plan. The Forger at 17,4 orders south through
+    // the front door; the lobby comes into view as the door opens, and the column stops her at 17,6.
+    const museum = parseMuseum('museum-1', MUSEUM_1_TEXT.replace('\n---\n', '\noffplan 17,7\n---\n'));
+    const playOn = (text: string) => {
+      const r = decodeReplay(text);
+      let s = newState(museum, r.crew, r.seed);
+      for (const a of r.actions) s = step(s, a).state;
+      return s;
+    };
+    const before = 'qp1~museum-1~MSF~Fmove.pEEEE_Fmove.pSSS_end';
+    const blocked = step(playOn(before), { kind: 'move', thief: 'forger', path: ['S', 'S', 'S'] });
     expect(blocked.events.some((e) => e.type === 'moveBlocked')).toBe(true);
-    const replay = `${before}_Fmove.pESSW_end_Mmove.pE_end`;
-    expect(hashValue(play(replay))).toBe(hashValue(play(replay)));
-    expect(hashValue(play(`${before}_Fmove.pESSW`))).toBe(hashValue(blocked.state));
+    expect(blocked.state.crew.find((t) => t.kind === 'forger')!.pos).toEqual({ x: 17, y: 6 });
+    const replay = `${before}_Fmove.pSSS_end_Mmove.pE_end`;
+    expect(hashValue(playOn(replay))).toBe(hashValue(playOn(replay)));
+    expect(hashValue(playOn(`${before}_Fmove.pSSS`))).toBe(hashValue(blocked.state));
   });
 
-  it('plays every heist the same without crew sight, apart from rooms seen and guards last seen (#143)', () => {
+  it('plays every heist the same without crew sight, apart from where guards were last seen (#143)', () => {
     const lists = [MUSEUM_1_WIN, MUSEUM_1_FORGER_GHOST, MUSEUM_1_ALARM_ESCAPE].map(decodeReplay).map((r) => ({ crew: r.crew, actions: r.actions }));
     for (const seed of [1, 2, 3, 4, 5]) lists.push({ crew: ['muscle', 'safecracker', 'forger'], actions: randomHeist(seed, 30).actions });
     // Museum 1 with every door and the case left off the plan: the crew learns them on the way, and the rules read what it knows (#158).
     const hide = handMadeMuseum('museum-1').fixtures.filter((f) => f.kind === 'door' || f.kind === 'case').map((f) => `${f.pos.x},${f.pos.y}`);
     const offPlan = parseMuseum('museum-1', MUSEUM_1_TEXT.replace('\n---\n', `\noffplan ${hide.join(' ')}\n---\n`));
-    const rules = ({ surveyed, lastSeen, ...rest }: State) => hashValue(rest);
+    const rules = ({ lastSeen, ...rest }: State) => hashValue(rest);
     let stale = 0;
     let learned = 0;
     for (const museum of [handMadeMuseum('museum-1'), offPlan]) {
@@ -222,7 +230,7 @@ describe('determinism (section 10)', () => {
           blind = step(blind, a, { crewSight: false }).state;
           expect(rules(blind)).toBe(rules(seen));
         }
-        if (blind.surveyed.length < seen.surveyed.length) stale += 1;
+        if (hashValue(blind.lastSeen) !== hashValue(seen.lastSeen)) stale += 1;
         if (museum === offPlan && seen.known.length > before) learned += 1;
       }
     }

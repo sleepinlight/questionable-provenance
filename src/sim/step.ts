@@ -46,13 +46,12 @@ export function challengeFor(state: State, action: Action): Challenge | null {
 
 export interface StepOptions {
   /**
-   * False skips recording what the crew sees (observe, 3.10) once the crew
-   * knows every fixture. Rules read the fixtures the crew knows (a move's
-   * options and its check fall back on them, #158), so those stay exact; the
-   * rest of the record, rooms seen into and where guards were last seen, is
-   * read only by the player's view and travel orders. For bots that play from
-   * the full truth and show no one their state or events; screens never pass
-   * it. Default true.
+   * False skips recording where guards were last seen (observe, 3.10),
+   * which only the player's view and travel orders read. Rooms seen into and
+   * fixtures known are still recorded, because rules read them: a move is
+   * judged on the fixtures the crew knows and the guards in rooms it has
+   * scoped out (#158, #183). For bots that play from the full truth and show
+   * no one their state or events; screens never pass it. Default true.
    */
   crewSight?: boolean;
 }
@@ -226,7 +225,7 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
       }
       return;
     }
-    if (crewSight || state.known.length < state.fixtures.length) observe(state);
+    observe(state, crewSight);
     pullTriggers(state, emit, watches);
     const now: State['inView'] = [];
     for (const w of watches) {

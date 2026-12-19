@@ -23,6 +23,8 @@ async function clickTile(page: Page, tile: { x: number; y: number }): Promise<vo
 }
 
 test('the winning replay of museum 1 plays through the flat view and ends on won', async ({ page }) => {
+  // Guards in rooms the crew has scoped out walk on screen every security phase (#183): about 34 s here.
+  test.setTimeout(90_000);
   await page.goto('/?seed=museum-1&crew=MSF&view=2d');
   await expect(page.locator('.heist[data-turn="1"]')).toHaveCount(1);
   const pos = { M: { ...START.M! }, S: { ...START.S! } } as Record<string, { x: number; y: number }>;
