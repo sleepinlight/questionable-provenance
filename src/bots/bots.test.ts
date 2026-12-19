@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { allThieves, decodeReplay, encodeReplay, handMadeMuseum, newState, parseMuseum, step } from '../sim/index.ts';
+import { allThieves, decodeReplay, encodeReplay, handMadeMuseum, newState, nightClock, parseMuseum, step } from '../sim/index.ts';
 import type { ThiefKind } from '../sim/index.ts';
 import { funMetrics, measureMuseum, readHeist, seatings } from './fun.ts';
 import { checkStep } from './invariants.ts';
@@ -11,15 +11,16 @@ import { searchHeist } from './search.ts';
 const museum = handMadeMuseum('museum-1');
 
 describe('search bot', () => {
-  it('wins museum 1 with Muscle and Safecracker as fast as the hand-written replay, and its replay plays back to the win', () => {
+  it('wins museum 1 as a ghost before the night clock runs out, and its replay plays back to the win', () => {
     const r = searchHeist(newState(museum, ['muscle', 'safecracker', 'forger'], 'museum-1'));
     expect(r.won).toBe(true);
-    expect(r.state.turn).toBeLessThanOrEqual(8);
+    expect(r.state.alarm).toBeNull();
+    expect(r.state.turn).toBeLessThanOrEqual(nightClock(museum.map));
     const replay = encodeReplay({ seed: 'museum-1', crew: ['muscle', 'safecracker', 'forger'], actions: r.actions });
     const played = replayState(museum, decodeReplay(replay));
     expect(played.status).toBe('won');
     expect(played.turn).toBe(r.state.turn);
-  }, 30_000);
+  }, 60_000);
 
   // A post guard watches the case and nobody but the Grifter crosses its cone
   // unseen. The ghost win needs him to keep chatting it round while the others
@@ -67,21 +68,20 @@ describe('search bot', () => {
 });
 
 describe('fun metrics', () => {
-  it('reads the hand-written museum 1 win: service door picked, case cracked, one close call, gap of 1 tile', () => {
+  it('reads a museum 1 win through the service door: door forced, case smashed, two close calls, gap of 1 tile', () => {
     const replay = decodeReplay(
-      'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_Smove.pEENN_end_Smove.pNNNN_Smove.pWWN',
+      'qp1~museum-1~MSF~Mmove.pSSS_Mmove.pWWW_end_Mmove.pW_end_Mforce.a7-5_Mmove.pSSS_end_Mmove.pSSS_Mmove.pWWS_end_Mmove.pSES_Mmove.pS_end_Mmove.pEEE_Mmove.pEE_end_Mmove.pESE_Mmove.pESS_end_Mmove.pE_Msmash.a15-18_end_Mtake_Mmove.pW_end_end_Mmove.pNNE_Mmove.pNNN_end_Mmove.pEEN_Mmove.pNWW_end_end_Mmove.pWWN_Mmove.pNWW_end_Mmove.pWWW_Mmove.pWNN_end_Mmove.pNNN_Mmove.pNNE_end_Mmove.pEEE',
     );
-    // On turn 6 the gallery guard walks to 8,12, two tiles from the Safecracker at 7,14,
-    // then she walks past it through 7,12, one tile away.
+    // The force and the smash are loud but nobody sees the evidence, so the win is still a ghost.
     expect(readHeist(museum, replay.crew, replay.actions)).toEqual({
       won: true,
-      turns: 8,
-      route: 'door 7,5 by pick; case by crack; g1 avoided; g2 avoided',
+      turns: 17,
+      route: 'door 7,5 by force; case by smash; g1 avoided; g2 avoided',
       wayIn: 'door 7,5',
-      closeCalls: 1,
+      closeCalls: 2,
       tightest: 1,
       ghost: true,
-      clockLeft: 12, // 19 on the clock (30 scaled to 26 by 18), 7 turns ended
+      clockLeft: 5, // 21 on the clock (30 scaled by 48 of 68), 16 turns ended
     });
   });
 

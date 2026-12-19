@@ -15,17 +15,17 @@ import { allWatches, inVan, passable } from './world.ts';
 import { fixtureDef } from './registry.ts';
 import { add, chebyshev, DIRS } from './grid.ts';
 
-/** The hand-written win on museum 1: the Safecracker picks the service door, cracks the case and walks back. */
+/** A win on museum 1: the Safecracker comes in by the front door between the lobby guard's laps, cracks the case while the gallery guard is round the sculpture, and walks back the same way. */
 export const MUSEUM_1_WIN =
-  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_Smove.pEENN_end_Smove.pNNNN_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_end_Smove.pW_end_end_Smove.pNNEN_Smove.pNNEE_end_Smove.pNNEN_Smove.pNNNW_end_Smove.pNNNN_Smove.pNWWW_end_Smove.pW';
 
-/** A ghost win with the Forger: the Safecracker picks and cracks, the Forger crosses the gallery behind g2 and swaps. */
+/** A ghost win with the Forger: she takes the Safecracker's way in and swaps the piece for her fake. */
 export const MUSEUM_1_FORGER_GHOST =
-  'qp1~museum-1~FSM~Smove.pEEES_Smove.pSS_Fmove.pEEEE_Fmove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pSWWS_Fmove.pSSSS_Fmove.pSS_end_Smove.pSEES_Smove.pSS_Fmove.pWW_end_Scrack.a8-14_end_Smove.pSW_Fmove.pSSEE_Fmove.pSSS_end_Fswap_end_Fmove.pNNNW_Fmove.pWNNN_Smove.pNENN_Smove.pNWWN_end_Fmove.pEENN_Fmove.pNNNN_Smove.pNNEE_Smove.pNNNN_end_Fmove.pNWW';
+  'qp1~museum-1~MSF~Fmove.pEEEE_Fmove.pSSS_end_Fmove.pSSES_Fmove.pSSS_end_end_Fmove.pWSSW_Fmove.pWSS_end_Fmove.pSWSS_Fmove.pE_end_Fswap_end_end_end_Fmove.pW_end_end_Fmove.pNNEN_Fmove.pNNEE_end_Fmove.pNNEN_Fmove.pNNNW_end_Fmove.pNNNN_Fmove.pNWWW_end_Fmove.pW';
 
-/** The alarm starts and the crew still escapes: the Safecracker waits in the store with the piece until the night clock runs out, then walks out past the hunt. */
+/** The alarm starts and the crew still escapes: the Safecracker waits with the piece in the gallery's east corner until the night clock runs out, lets the hunt pass him on its way to the cabinet, then walks out through the lobby. */
 export const MUSEUM_1_ALARM_ESCAPE =
-  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_Smove.pW_Smove.pNNWW_end_Smove.pNNNE_Smove.pEEEE_end_Smove.pEEEE_Smove.pESSS_end_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pNNNW_Smove.pWWWW_end_Smove.pNNWN_Smove.pNNNE_end_Smove.pNNNN_Smove.pNWWW_end_Smove.pW';
 
 function play(text: string): State {
   const r = decodeReplay(text);
@@ -44,10 +44,10 @@ describe('museum 1', () => {
     expect(s.map.rooms.map((r) => r.name)).toEqual(['Store', 'Lobby', 'Long Gallery', 'Cabinet']);
   });
 
-  it('is won by the checked-in replay in 8 turns', () => {
+  it('is won by the checked-in replay in 14 turns', () => {
     const s = play(MUSEUM_1_WIN);
     expect(s.status).toBe('won');
-    expect(s.turn).toBe(8);
+    expect(s.turn).toBe(14);
   });
 
   it('is won with the alarm running: the night clock starts it while the piece is still inside, and nobody is arrested', () => {
@@ -68,7 +68,7 @@ describe('museum 1', () => {
   it('is won as a ghost by the Forger replay: the fake hangs in the case and the alarm never starts', () => {
     const s = play(MUSEUM_1_FORGER_GHOST);
     expect(s.status).toBe('won');
-    expect(s.turn).toBe(10);
+    expect(s.turn).toBe(14);
     expect(s.alarm).toBeNull();
     expect(s.target.holder).toBe('forger');
     expect(s.fixtures.find((f) => f.kind === 'case')).toMatchObject({ open: true, fake: true });
@@ -260,7 +260,7 @@ describe('crew size (section 4)', () => {
 
 describe('score (3.9)', () => {
   it('adds the ghost bonus to a win with no alarm', () => {
-    expect(score(play(MUSEUM_1_WIN))?.total).toBe(SCORE.loot.light - SCORE.perTurn * 8 + SCORE.ghost);
+    expect(score(play(MUSEUM_1_WIN))?.total).toBe(SCORE.loot.light - SCORE.perTurn * 14 + SCORE.ghost);
   });
 
   it('gives no ghost bonus once the alarm ran, and charges a thief outside the van as arrested', () => {
