@@ -1,0 +1,43 @@
+// Generated museum quick-easy-0 (SPEC.md 6.2), saved with the van spot the bot won from (#191).
+name The Quillmere Museum
+target light Tiles for a Kitchen in Saltmere | Greta Holloow | 1980 | Designed for a swimming baths that was never built.
+clock 29
+room a Long Corridor
+room b Rotunda
+room c Loading Dock
+room d Treasury
+room e Entrance Hall
+room f Security Office
+vent 17,12 5,7
+skylight 14,4 11,7
+wire 18,16 7,11
+guard g1 W 20,20 8,20
+guard g2 W 19,12 6,12
+---
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,##################,,,,,,
+,,,,#dddd#bbbbbbb#ccc#,,,,,,
+,,,,#dddd#bbbbbbb#ccc#,,,,,,
+,,,,#dddd#bbbbbbb#cccL,,,,,,
+,,,,#ddTd#bbbbbbb#ccc#,,,,,,
+,,,,#dddd#bbbbbbb#ccc#,,,,,,
+,,,,###E#######G###+##,,,,,,
+,,,,#aaaaaaaaaaaaaaaa#,,,,,,
+,,,,#aaaaaaaaaaaaaaaa#,,,,,,
+,,,,###########G###+##,,,,,,
+,,,,,,,,,,,#eeeee#fff#,,,,,,
+,,,,,,,,,,,#eeeIe#Sff#,,,,,,
+,,,,,,,,,,,#eeeee#fff#,,,,,,
+,,,,,,,,,,,###+#######,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,%%%,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,%%%,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+=============VVV============
+============================

@@ -1,0 +1,44 @@
+// Generated museum quick-hard-0 (SPEC.md 6.2), saved with the van spot the bot won from (#191).
+name The Vellgarth Museum
+target heavy Figure Waiting for the Vellmouth Bus | Marek Sallford | 1961 | Catalogued as unfinished by everyone except the artist.
+clock 20
+room a Main Corridor
+room b Atrium
+room c Loading Dock
+room d Treasury
+room e Lobby
+room f Security Office
+offplan 18,14 18,13 10,18 8,15 16,10
+laser lit 2 2 18,14 18,13
+vent 22,14 8,17
+skylight 15,21 15,17
+wire 19,9 8,15 18,14
+guard g1 W 22,5 10,5
+guard g2 W 21,13 7,13
+guard g3 W 17,9 15,9 15,11 17,11
+---
+============================
+===============VVV==========
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,%%%,,,,,,,,,,%%%,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,####+##,,,,,,,,,
+,,,,,,,,,,,,#eeeee######,,,,
+,,,,,,,,,,,,#eeeee#Sfff#,,,,
+,,,,,,,,,,,,#eeeIe#ffff#,,,,
+,,,,,,,,,,,,#eeeee#ffff#,,,,
+,,,,,##########G#####+##,,,,
+,,,,,#aaaaaaaaaaaaaaaaa#,,,,
+,,,,,#aaaaaaaaaaaaaaaaa#,,,,
+,,,,,###E#######G###+###,,,,
+,,,,,#dddd#bbbbbbb#cccc#,,,,
+,,,,,#dddd#bbbbbbb#ccccL,,,,
+,,,,,#ddTdLbbbbbbb#cccc#,,,,
+,,,,,#dddd#bbbbbbb#cccc#,,,,
+,,,,,###################,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,

@@ -1,0 +1,49 @@
+// Generated museum afternoon-hard-1 (SPEC.md 6.2), saved with the van spot the bot won from (#191).
+name The Vellford House
+target light 25 Turns | Odile Rookby | 1982 | Designed for a swimming baths that was never built.
+clock 24
+room a Long Corridor
+room b Great Hall
+room c Loading Dock
+room d Strong Room
+room e Lobby
+room f Security Office
+room g Gift Shop
+room h Education Room
+offplan 13,14 19,9 22,9
+laser lit 3 2 26,13 26,12
+skylight 19,22 22,16
+wire 25,9 26,13
+guard g1 W 27,4 15,4
+guard g2 W 28,12 8,12
+guard g3 W 20,17 16,17 16,19 20,19
+guard g4 W 23,8 18,8 18,10 23,10
+---
+===================================
+====================VVV============
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,%%%,,,,,,,,,,,,,,,,,,,%%%,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,###############+#########,,,,
+,,,,,,#hhhh#ggggg#eeeeee#fffff#,,,,
+,,,,,,#hhhh#gggggGeeeeee#fffff#,,,,
+,,,,,,#hhhh#ggggg#eIeeIe#Sffff#,,,,
+,,,,,,#hhhh#ggggg#eeeeee#fffff#,,,,
+,,,,,,###+############G####+###,,,,
+,,,,,,#aaaaaaaaaaaaaaaaaaaaaaa#,,,,
+,,,,,,#aaaaaaaaaaaaaaaaaaaaaaa#,,,,
+,,,,,,#######L###G##########+##,,,,
+,,,,,,,,,,,#ddd#bbbbbbb#cccccc#,,,,
+,,,,,,,,,,,#dTd#bbbbbbb#cccccc#,,,,
+,,,,,,,,,,,#ddd#bbbbbbb#cccccc#,,,,
+,,,,,,,,,,,#ddd#bHHHbbb#cccccc#,,,,
+,,,,,,,,,,,#ddd#bbbbbbb#ccccccL,,,,
+,,,,,,,,,,,#ddd#bbbbbbb#cccccc#,,,,
+,,,,,,,,,,,####################,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,

@@ -78,7 +78,7 @@ function hiddenTiles(museum: Museum): string[] {
       .filter((f) => f.kind === 'case' || f.kind === 'tall' || (f.kind === 'low' && f.look === 'island'))
       .map((f) => `${f.pos.x},${f.pos.y}`),
   );
-  const doors = new Set(museum.fixtures.filter((f) => f.kind === 'door').map((f) => `${f.pos.x},${f.pos.y}`));
+  const doors = new Set(museum.fixtures.filter((f) => f.kind === 'door' || f.kind === 'edoor').map((f) => `${f.pos.x},${f.pos.y}`));
   const hidden: string[] = [];
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {

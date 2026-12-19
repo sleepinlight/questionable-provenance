@@ -1,8 +1,10 @@
 // Seeds (SPEC.md 6.3): the daily heist, random museums and the hand-made
 // tutorials, and which museum a seed plays. Until the generator (#10) lands,
-// every seed that is not a hand-made id plays a hand-made museum chosen from
-// the seed, and the size and difficulty in a random seed are carried but not
-// used yet. #10 replaces museumFor with the generator call.
+// every seed that is not a museum id plays a museum file chosen from the
+// seed. A random seed picks among the saved generated museums of its size and
+// difficulty, named like "quick-hard-0", when there are any (#191); other
+// seeds, the daily one included, pick among every museum. #10 replaces
+// museumFor with the generator call.
 
 import { handMadeIds, handMadeMuseum, hashValue, type Museum } from '../sim/index.ts';
 
@@ -36,7 +38,10 @@ export function randomSeed(size: string, difficulty: string, random = Math.rando
 export function museumFor(seed: string): Museum | null {
   if (!/^[a-z0-9-]+$/i.test(seed)) return null;
   if (handMadeIds.includes(seed)) return handMadeMuseum(seed);
-  if (handMadeIds.length === 0) return null;
-  const pick = parseInt(hashValue(seed), 16) % handMadeIds.length;
-  return handMadeMuseum(handMadeIds[pick]!);
+  const preset = /^([a-z]+-[a-z]+-)[^-]+$/i.exec(seed)?.[1];
+  const matching = preset ? handMadeIds.filter((id) => id.startsWith(preset)) : [];
+  const ids = matching.length > 0 ? matching : handMadeIds;
+  if (ids.length === 0) return null;
+  const pick = parseInt(hashValue(seed), 16) % ids.length;
+  return handMadeMuseum(ids[pick]!);
 }
