@@ -8,14 +8,14 @@ export { crewSize, newState, parseMuseum, type Museum, type MuseumDraft } from '
 export { handMadeIds, handMadeMuseum } from './museums/index.ts';
 export { playerView, nextTurn, type PlayerView, type CoveredTile, type GuardSighting, type NpcSighting, type NextTurn } from './view.ts';
 export { moveOptions, reachOptions, type MoveOption, type ReachOption } from './preview.ts';
-export { actionChoices, type ActionChoice } from './choices.ts';
+export { abilityChoices, actionChoices, type AbilityChoice, type ActionChoice } from './choices.ts';
 export { canWin, crewCount, crewKey, crewReport, planAnswers, winningCrews, type CrewReport, type PlanAnswer } from './crews.ts';
 export { score, type Score } from './score.ts';
 export { renderText, type TextOptions } from './text.ts';
 export { encodeReplay, decodeReplay, REPLAY_VERSION, type Replay } from './replay.ts';
 export { hashValue } from './rng.ts';
 export { allThieves, allMechanics, thiefDef, actionDef, fixtureName, register } from './registry.ts';
-export type { Mechanic, ThiefDef, ActionDef, FixtureDef, Ctx, Mover, Watch, Noise } from './registry.ts';
+export type { AbilityDef, Mechanic, ThiefDef, ActionDef, FixtureDef, Ctx, Mover, Watch, Noise } from './registry.ts';
 export { allWatches, canEnter, concealedFrom, evidenceAt, inVan, passable, sees, pathTo, moveRange, terrainAt, inBounds } from './world.ts';
 export { nightClock, policeCountdown, exits } from './alarm.ts';
 export { travel, travelRoute, type TravelOrder, type TravelResult, type TravelStop } from './travel.ts';

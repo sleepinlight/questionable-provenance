@@ -30,14 +30,35 @@ declare module '../types.ts' {
   }
 }
 
-/** True while guards and cameras ignore this thief: the Grifter, not exposed, not carrying, before the alarm. */
+/**
+ * Why the Grifter's disguise is off now, or null while it works: the one home
+ * for these reasons. concealed asks it with the full state, the card through
+ * abilityChoices with the player's view, so it reads only fields both have.
+ * Whoever unmasked him may be a watcher the crew has not seen, so that reason
+ * names nobody.
+ */
+function disguiseOff(state: Pick<State, 'alarm' | 'target'>, thief: Thief): string | null {
+  if (thief.exposed) return 'his cover is blown for good.';
+  if (state.alarm) return 'the alarm is on.';
+  if (state.target.holder === thief.kind) return 'carrying the piece.';
+  return null;
+}
+
+/** True while guards and cameras ignore this thief: the Grifter, disguise on. */
 function disguised(state: State, thief: Thief): boolean {
-  return thief.kind === 'grifter' && !thief.exposed && !state.alarm && state.target.holder !== thief.kind;
+  return thief.kind === 'grifter' && disguiseOff(state, thief) === null;
 }
 
 register({
   id: 'grifter',
-  thief: { kind: 'grifter', letter: 'G', name: 'Grifter', move: MOVE.grifter, heavy: 'slow' },
+  thief: {
+    kind: 'grifter',
+    letter: 'G',
+    name: 'Grifter',
+    move: MOVE.grifter,
+    heavy: 'slow',
+    abilities: [{ key: 'disguise', label: 'Disguise', note: 'While disguised, guards and cameras ignore you.', off: disguiseOff }],
+  },
   actions: [
     {
       kind: 'chat',

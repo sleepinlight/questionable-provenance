@@ -9,7 +9,8 @@ import { decodeReplay } from './replay.ts';
 import { check, step } from './step.ts';
 import { end, move, put, run, setup } from './test-helpers.ts';
 import type { Point, SimEvent, State } from './types.ts';
-import { nextTurn } from './view.ts';
+import { nextTurn, playerView } from './view.ts';
+import { abilityChoices } from './choices.ts';
 
 /** A 11 by 6 room under a strip of street. The target's case is at 11,7. */
 const OPEN = [
@@ -50,17 +51,34 @@ describe('the disguise', () => {
   const corner = () => opened(put(put(setup(['guard g1 S 3,2'], OPEN, ['grifter', 'muscle', 'safecracker']), 'grifter', 10, 7), 'muscle', 10, 6));
 
   it('is off while he carries the target, and once seen carrying it, gone for good', () => {
+    const disguise = (s: State) => abilityChoices(s, 'grifter').find((a) => a.key === 'disguise')!.why;
+    expect(disguise(corner())).toBeNull();
+    const carrying = step(corner(), { kind: 'take', thief: 'grifter' }).state;
+    expect(disguise(carrying)).toBe('carrying the piece.');
     let r = run(corner(), [{ kind: 'take', thief: 'grifter' }, move('grifter', 'WW')]);
     expect(types(r.events)).toEqual(['targetTaken', 'moved', 'seen', 'unmasked', 'glimpsed', 'guardAlerted']);
     r = run(r.state, [end, move('grifter', 'EE'), { kind: 'hand', thief: 'grifter', at: at(10, 6) }]);
     expect(r.state.target.holder).toBe('muscle');
+    expect(disguise(r.state)).toBe('his cover is blown for good.');
     // Empty-handed, he is still seen: the guard's second sighting starts the alarm.
     r.state.crew[0]!.ap = 1;
     expect(step(r.state, move('grifter', 'WW')).state.alarm?.cause).toBe('second sighting');
   });
 
+  it('gives the card a reason that names nobody, even when the crew never saw who unmasked him', () => {
+    // Two rooms: the guard that unmasked him stands behind the wall, out of the crew's sight.
+    const ROOMS = ['=VVV=========', '#############', '#.....#.....#', '#.....#.....#', '#.....#.....#', '#.....#.....#', '#.....#....T#', '#############'];
+    const s = put(setup(['guard g7 S 9,2'], ROOMS, ['grifter', 'muscle', 'safecracker']), 'grifter', 2, 4);
+    s.crew[0]!.exposed = true;
+    expect(playerView(s).guards).toEqual([]);
+    const why = abilityChoices(s, 'grifter')[0]!.why;
+    expect(why).toBe('his cover is blown for good.');
+    expect(why).not.toMatch(/g7|guard|camera/);
+  });
+
   it('comes back after he carries the target unseen and hands it off', () => {
     const r = run(corner(), [{ kind: 'take', thief: 'grifter' }, { kind: 'hand', thief: 'grifter', at: at(10, 6) }, end, move('grifter', 'WW')]);
+    expect(abilityChoices(r.state, 'grifter')[0]!.why).toBeNull();
     expect(r.state.crew[0]).toMatchObject({ pos: at(8, 7) });
     expect(r.state.crew[0]!.exposed).toBeUndefined();
     expect(types(r.events)).not.toContain('seen');
@@ -71,6 +89,7 @@ describe('the disguise', () => {
     const r = step(s, move('muscle', 'N'));
     expect(r.state.alarm?.cause).toBe('close look');
     expect(r.state.inView).toContainEqual({ by: 'g1', thief: 'grifter' });
+    expect(abilityChoices(r.state, 'grifter')[0]!.why).toBe('the alarm is on.');
   });
 });
 
@@ -85,7 +104,11 @@ describe('chat', () => {
       { type: 'guardTurned', guard: 'g1', facing: 'N' },
     ]);
     expect(r.state.crew[0]!.ap).toBe(1);
+    expect(playerView(patrol()).guards[0]!.held).toBe(false);
+    expect(playerView(r.state).guards[0]!.held).toBe(true);
     const after = step(r.state, end);
+    // Its phase is over: the view no longer marks it held.
+    expect(playerView(after.state).guards[0]!.held).toBe(false);
     expect(guard(after.state)).toMatchObject({ pos: at(6, 4), facing: 'N', mode: 'patrol' });
     expect(types(after.events)).not.toContain('guardMoved');
     // The turn after, it is back on its rounds.
@@ -125,6 +148,7 @@ describe('chat', () => {
     s = step(s, chat(6, 4)).state;
     s = step(s, move('muscle', 'N')).state; // 1,6 is 2 ahead of g2 and 1 aside
     expect(s.alarm?.cause).toBe('close look');
+    expect(playerView(s).guards.find((g) => g.id === 'g1')!.held).toBe(false);
     const r = step(s, end);
     expect(guard(r.state).mode).toBe('hunt');
     expect(guard(r.state).pos).not.toEqual(at(6, 4));

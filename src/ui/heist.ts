@@ -732,6 +732,10 @@ function describe(e: SimEvent): string | null {
       return `${name(e.thief)} has the piece.`;
     case 'won':
       return 'The piece is in the van.';
+    case 'chatted':
+      return `${name(e.thief)} chats with guard ${e.guard}. It stays put this turn.`;
+    case 'unmasked':
+      return `${name(e.thief)} was seen with the piece. The disguise is gone for good.`;
     case 'knocked':
       // The noise line says it.
       return null;
