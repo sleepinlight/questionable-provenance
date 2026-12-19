@@ -12,7 +12,7 @@
 // The weights below are the bot's own, not rules, so they live here and not
 // in tuning.ts.
 
-import { DIRS, add, allWatches, concealedFrom, forecast, inBounds, legalActions, passable, same, step, terrainAt, thiefDef, walk } from '../sim/index.ts';
+import { DIRS, add, allWatches, concealedFrom, targetSealed, forecast, inBounds, legalActions, passable, same, step, terrainAt, thiefDef, walk } from '../sim/index.ts';
 import type { Action, Point, State, Thief, ThiefKind } from '../sim/index.ts';
 
 /** Extra distance a locked door costs, roughly a turn spent picking or forcing it. */
@@ -149,12 +149,6 @@ function unlocks(start: State, thief: Thief, exclude: readonly string[]): boolea
   });
 }
 
-/** True while the target lies in a case nobody has opened or smashed. */
-function sealed(state: State): boolean {
-  const at = state.target.at;
-  return !!at && state.fixtures.some((x) => x.kind === 'case' && same(x.pos, at) && !x.open && !x.smashed);
-}
-
 /** Distance fields to the target and to the van, cached by which doors are still locked. */
 class Scorer {
   private cache = new Map<string, Int32Array>();
@@ -184,13 +178,13 @@ class Scorer {
   /** True if this thief, alone beside the target, has an action that leaves it unsealed; with `quiet`, one that makes no noise. */
   private opens(start: State, thief: Thief, exclude: readonly string[], quiet: boolean): boolean {
     const at = start.target.at;
-    if (!at || !sealed(start)) return true;
+    if (!at || !targetSealed(start)) return true;
     return this.besideTarget(start, at).some((pos) => {
       const alone: State = { ...start, crew: [{ ...thief, pos }] };
       return legalActions(alone).some((a) => {
         if (a.kind === 'move' || a.kind === 'end' || exclude.includes(a.kind)) return false;
         const r = step(alone, a);
-        return !sealed(r.state) && !(quiet && r.events.some((e) => e.type === 'noise'));
+        return !targetSealed(r.state) && !(quiet && r.events.some((e) => e.type === 'noise'));
       });
     });
   }
@@ -232,7 +226,7 @@ class Scorer {
     }
     const toTarget = this.field(state, at!);
     const heavy = state.map.target.weight === 'heavy';
-    const closed = sealed(state);
+    const closed = targetSealed(state);
     const reachers = closed && state.crew.some((t) => this.openers.has(t.kind)) ? state.crew.filter((t) => this.openers.has(t.kind)) : state.crew;
     let best = 1 << 20;
     let lead: ThiefKind | null = null;
