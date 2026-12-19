@@ -13,7 +13,7 @@
 // in tuning.ts.
 
 import { DIRS, add, allWatches, concealedFrom, forecast, inBounds, legalActions, passable, same, step, terrainAt, thiefDef, walk } from '../sim/index.ts';
-import type { Action, Point, State } from '../sim/index.ts';
+import type { Action, Point, State, Thief, ThiefKind } from '../sim/index.ts';
 
 /** Extra distance a locked door costs, roughly a turn spent picking or forcing it. */
 const LOCKED_DOOR_COST = 4;
@@ -24,8 +24,16 @@ const TAKE_COST = 1;
 const EXPOSED_COST = 20;
 /** Score lost once the alarm runs: worth about this many tiles of walking. */
 const ALARM_COST = 60;
+/** Score lost per guard off its patrol: investigating, looking round or hunting. */
+const ALERT_COST = 15;
 /** Score lost per arrested thief. */
 const ARREST_COST = 40;
+/** Extra distance for a thief who can open the target's case only loudly, so a quiet opener goes first when the crew has one. */
+const LOUD_OPEN_COST = 4;
+/** Weight of each guard handler's distance to the target, so they close in behind whoever opens it. */
+const FOLLOW_WEIGHT = 0.25;
+/** A follower's distance beyond this counts as this, so one walled off by a locked door is not pulled at all. */
+const FAR = 40;
 /** Extra distance a tile with night staff on it costs: they walk on, but not soon (#156). */
 const STAFF_COST = 12;
 /** Score lost for each night staff member the crew stops in their tracks next security phase (#156). */
@@ -114,27 +122,86 @@ function distanceField(state: State, goals: Point[], openLocks: boolean): Int32A
   return field;
 }
 
+/** True if this thief, alone beside a guard, has an action aimed at that guard. */
+function handles(start: State, thief: Thief, exclude: readonly string[]): boolean {
+  return start.guards.some((g) =>
+    DIRS.map((d) => add(g.pos, d)).some((pos) => {
+      if (!inBounds(start.map, pos) || !passable(start, pos, { type: 'thief', kind: thief.kind })) return false;
+      const alone: State = { ...start, crew: [{ ...thief, pos }] };
+      return legalActions(alone).some((a) => !exclude.includes(a.kind) && a.at !== undefined && same(a.at, g.pos));
+    }),
+  );
+}
+
+/** True if this thief, alone beside a locked door, has an action that leaves it unlocked. */
+function unlocks(start: State, thief: Thief, exclude: readonly string[]): boolean {
+  return start.fixtures.some((f) => {
+    if (f.kind !== 'door' || !f.locked) return false;
+    return DIRS.map((d) => add(f.pos, d)).some((pos) => {
+      if (!inBounds(start.map, pos) || !passable(start, pos, { type: 'thief', kind: thief.kind })) return false;
+      const alone: State = { ...start, crew: [{ ...thief, pos }] };
+      return legalActions(alone).some((a) => {
+        if (a.kind === 'move' || a.kind === 'end' || exclude.includes(a.kind)) return false;
+        const door = step(alone, a).state.fixtures.find((x) => x.id === f.id);
+        return door?.kind === 'door' && !door.locked;
+      });
+    });
+  });
+}
+
+/** True while the target lies in a case nobody has opened or smashed. */
+function sealed(state: State): boolean {
+  const at = state.target.at;
+  return !!at && state.fixtures.some((x) => x.kind === 'case' && same(x.pos, at) && !x.open && !x.smashed);
+}
+
 /** Distance fields to the target and to the van, cached by which doors are still locked. */
 class Scorer {
   private cache = new Map<string, Int32Array>();
   private readonly openLocks: boolean;
   private readonly vans: Point[] = [];
+  /** Thieves who can open the target's case themselves, by trying each one's actions beside it. */
+  private readonly openers: Set<ThiefKind>;
+  /** Thieves who can open a locked door themselves: only their distances pass through locked doors. */
+  private readonly unlockers: Set<ThiefKind>;
+  /** Openers who can do it without a noise. */
+  private readonly quiet: Set<ThiefKind>;
+  /** Thieves with an action of their own to use on a guard beside them, such as a chat or a subdue. */
+  private readonly handlers: Set<ThiefKind>;
 
-  constructor(start: State) {
-    this.openLocks = start.crew.some((t) => t.kind === 'safecracker' || t.kind === 'muscle');
+  constructor(start: State, private readonly exclude: readonly string[]) {
+    this.unlockers = new Set(start.crew.filter((t) => unlocks(start, t, exclude)).map((t) => t.kind));
+    this.openLocks = this.unlockers.size > 0;
     const { map } = start;
     for (let i = 0; i < map.terrain.length; i++) {
       if (map.terrain[i] === 'van') this.vans.push({ x: i % map.width, y: Math.floor(i / map.width) });
     }
+    this.openers = new Set(start.crew.filter((t) => this.opens(start, t, exclude, false)).map((t) => t.kind));
+    this.quiet = new Set(start.crew.filter((t) => this.opens(start, t, exclude, true)).map((t) => t.kind));
+    this.handlers = new Set(start.crew.filter((t) => handles(start, t, exclude)).map((t) => t.kind));
   }
 
-  private field(state: State, to: 'van' | Point): Int32Array {
+  /** True if this thief, alone beside the target, has an action that leaves it unsealed; with `quiet`, one that makes no noise. */
+  private opens(start: State, thief: Thief, exclude: readonly string[], quiet: boolean): boolean {
+    const at = start.target.at;
+    if (!at || !sealed(start)) return true;
+    return this.besideTarget(start, at).some((pos) => {
+      const alone: State = { ...start, crew: [{ ...thief, pos }] };
+      return legalActions(alone).some((a) => {
+        if (a.kind === 'move' || a.kind === 'end' || exclude.includes(a.kind)) return false;
+        const r = step(alone, a);
+        return !sealed(r.state) && !(quiet && r.events.some((e) => e.type === 'noise'));
+      });
+    });
+  }
+
+  private field(state: State, to: 'van' | Point, openLocks = this.openLocks): Int32Array {
     const locked = state.fixtures.filter((f) => f.kind === 'door' && f.locked).map((f) => f.id).join();
     const staff = state.npcs.map((n) => `${n.pos.x},${n.pos.y}`).join();
-    const key = `${to === 'van' ? to : `${to.x},${to.y}`}|${locked}|${staff}`;
+    const key = `${to === 'van' ? to : `${to.x},${to.y}`}|${locked}|${staff}|${openLocks}`;
     let f = this.cache.get(key);
     if (!f) {
-      f = distanceField(state, to === 'van' ? this.vans : this.besideTarget(state, to), this.openLocks);
+      f = distanceField(state, to === 'van' ? this.vans : this.besideTarget(state, to), openLocks);
       this.cache.set(key, f);
     }
     return f;
@@ -165,28 +232,59 @@ class Scorer {
     }
     const toTarget = this.field(state, at!);
     const heavy = state.map.target.weight === 'heavy';
-    const sealed = state.fixtures.some((x) => x.kind === 'case' && same(x.pos, at!) && !x.open && !x.smashed);
+    const closed = sealed(state);
+    const reachers = closed && state.crew.some((t) => this.openers.has(t.kind)) ? state.crew.filter((t) => this.openers.has(t.kind)) : state.crew;
     let best = 1 << 20;
-    for (const t of state.crew) {
+    let lead: ThiefKind | null = null;
+    const open = this.field(state, at!, false);
+    for (const t of reachers) {
       if (heavy && thiefDef(t.kind).heavy === 'none') continue;
-      best = Math.min(best, toTarget[t.pos.y * w + t.pos.x]!);
+      const field = this.unlockers.has(t.kind) ? toTarget : open;
+      const d = field[t.pos.y * w + t.pos.x]! + (closed && !this.quiet.has(t.kind) ? LOUD_OPEN_COST : 0);
+      if (d < best) [best, lead] = [d, t.kind];
     }
     const fromTarget = Math.min(...this.besideTarget(state, at!).map((p) => toVan[p.y * w + p.x]!));
-    return best + (sealed ? CASE_COST : 0) + TAKE_COST + fromTarget;
+    // Thieves who handle guards follow, more slowly: the guards that matter stand near the target, such as a post a Grifter chats round.
+    // They follow only through open doors, so none waits on the tile a lock must be opened from.
+    let following = 0;
+    for (const t of state.crew) if (this.handlers.has(t.kind) && t.kind !== lead) following += Math.min(open[t.pos.y * w + t.pos.x]!, FAR);
+    return best + (closed ? CASE_COST : 0) + TAKE_COST + fromTarget + FOLLOW_WEIGHT * following;
   }
 
   /** Score of a state at the start of a turn. Higher is better. */
   score(state: State): number {
     if (state.status === 'won') return Infinity;
     if (state.status === 'lost') return -Infinity;
-    const watches = forecast(state);
-    const exposed = state.crew.filter((t) => watches.some((w) => !concealedFrom(state, t, w.by) && w.tiles.some((p) => same(p, t.pos)))).length;
-    return -this.remaining(state) - EXPOSED_COST * exposed - BLOCKING_COST * blocking(state, this.goal(state)) - this.trouble(state);
+    return -this.remaining(state) - EXPOSED_COST * this.exposed(state) - BLOCKING_COST * blocking(state, this.goal(state)) - this.trouble(state);
+  }
+
+  /**
+   * Thieves standing on tiles watched during the next security phase. A hold
+   * on a guard, such as a chat, lasts one phase, but the crew can renew it
+   * before the phase comes: so this is the fewest exposed after any one
+   * quiet action at a guard first, or after none.
+   */
+  private exposed(state: State): number {
+    const count = (s: State): number => {
+      const watches = forecast(s);
+      return s.crew.filter((t) => watches.some((w) => !concealedFrom(s, t, w.by) && w.tiles.some((p) => same(p, t.pos)))).length;
+    };
+    let fewest = count(state);
+    if (fewest === 0) return 0;
+    for (const a of legalActions(state)) {
+      if (a.kind === 'move' || a.kind === 'end' || !a.at || !this.handlers.has(a.thief!) || this.exclude.includes(a.kind)) continue;
+      if (!state.guards.some((g) => same(g.pos, a.at!))) continue;
+      const r = step(state, a);
+      if (r.state.status !== 'playing' || r.events.some((e) => e.type === 'noise') || r.state.alarm) continue;
+      fewest = Math.min(fewest, count(r.state));
+    }
+    return fewest;
   }
 
   /** What the alarm and arrests cost a state. */
   trouble(state: State): number {
-    return (state.alarm ? ALARM_COST : 0) + ARREST_COST * state.arrested.length;
+    const alerted = state.guards.filter((g) => g.mode !== 'patrol').length;
+    return (state.alarm ? ALARM_COST : 0) + ARREST_COST * state.arrested.length + ALERT_COST * alerted;
   }
 }
 
@@ -284,7 +382,7 @@ function planTurn(start: Node, scorer: Scorer, o: Required<SearchOptions>, count
 
 export function searchHeist(start: State, options: SearchOptions = {}): SearchResult {
   const o: Required<SearchOptions> = { beam: 16, turnBeam: 8, moves: 3, maxTurns: 40, exclude: [], ...options };
-  const scorer = new Scorer(start);
+  const scorer = new Scorer(start, o.exclude);
   const counter = { steps: 0 };
   const t0 = performance.now();
   let beam: Node[] = [{ state: start, actions: [], score: scorer.score(start) }];
