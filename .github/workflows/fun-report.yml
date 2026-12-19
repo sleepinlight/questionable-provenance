@@ -1,0 +1,119 @@
+name: Fun report
+
+# The full fun report (#195), one runner per museum. It never gates a merge:
+# every museum's checked-in win, replayed by npm test, is the merge gate for
+# winnability. It runs:
+# - every 3 hours on main, filing an issue for each museum with metrics out of
+#   range (`node tools/qp.mjs fun-issues` keeps it from filing the same ones twice);
+# - on a pull request that adds or changes a museum, for those museums;
+# - on a pull request labelled fun-report, for every museum, again on each push
+#   until the label is removed;
+# - by hand: Actions, Fun report, Run workflow, with museum ids or all.
+
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  workflow_dispatch:
+    inputs:
+      museums:
+        description: Museum ids separated by commas, such as museum-2,quick-easy-0, or all
+        default: all
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fun-report-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      museums: ${{ steps.pick.outputs.museums }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: pick
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          INPUT: ${{ inputs.museums }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          all=$(ls src/sim/museums/*.txt src/sim/museums/saved/*.txt | xargs -n1 basename | sed 's/\.txt$//')
+          if [ "$EVENT" = schedule ]; then ids=$all
+          elif [ "$EVENT" = workflow_dispatch ]; then
+            if [ "$INPUT" = all ]; then ids=$all; else ids=$(tr ',' '\n' <<< "$INPUT"); fi
+          elif [ "$ACTION" = labeled ] && [ "$LABEL" != fun-report ]; then ids=
+          elif [[ ",$LABELS," == *",fun-report,"* ]]; then ids=$all
+          else ids=$(git diff --name-only --diff-filter=AM "$BASE" HEAD -- 'src/sim/museums/*.txt' | xargs -rn1 basename | sed 's/\.txt$//')
+          fi
+          echo "museums=$(printf '%s\n' $ids | jq -Rsc 'split("\n") | map(select(length > 0))')" >> "$GITHUB_OUTPUT"
+
+  fun:
+    needs: pick
+    if: needs.pick.outputs.museums != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        museum: ${{ fromJSON(needs.pick.outputs.museums) }}
+    name: fun ${{ matrix.museum }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: Fun report
+        shell: bash
+        env:
+          MUSEUM: ${{ matrix.museum }}
+        run: |
+          mkdir -p findings
+          set +e
+          node tools/qp.mjs fun --museums "$MUSEUM" --findings "findings/$MUSEUM.json" | tee -a "$GITHUB_STEP_SUMMARY"
+          code=${PIPESTATUS[0]}
+          # 1: the bot won no crew. That is a finding, not a failure; npm test's checked-in wins gate merges.
+          [ "$code" -le 1 ]
+      - uses: actions/upload-artifact@v7
+        with:
+          name: findings-${{ matrix.museum }}
+          path: findings/
+
+  issues:
+    needs: [pick, fun]
+    if: always() && github.event_name == 'schedule' && needs.pick.result == 'success' && needs.pick.outputs.museums != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      # A museum whose job failed or timed out has no findings file; fun-issues files that as a finding.
+      - uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          pattern: findings-*
+          merge-multiple: true
+          path: findings
+      - name: File issues for findings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MUSEUMS: ${{ join(fromJSON(needs.pick.outputs.museums), ',') }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node tools/qp.mjs fun-issues findings "$MUSEUMS" "$RUN"

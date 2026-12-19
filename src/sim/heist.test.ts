@@ -15,18 +15,7 @@ import type { Point, State } from './types.ts';
 import { allWatches, inVan, passable } from './world.ts';
 import { fixtureDef } from './registry.ts';
 import { add, chebyshev, DIRS } from './grid.ts';
-
-/** A win on museum 1: the Safecracker comes in by the front door between the lobby guard's laps, cracks the case while the gallery guard is round the sculpture, and walks back the same way. */
-export const MUSEUM_1_WIN =
-  'qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_end_Smove.pW_end_end_Smove.pNNEN_Smove.pNNEE_end_Smove.pNNEN_Smove.pNNNW_end_Smove.pNNNN_Smove.pNWWW_end_Smove.pW';
-
-/** A ghost win with the Forger: she takes the Safecracker's way in and swaps the piece for her fake. */
-export const MUSEUM_1_FORGER_GHOST =
-  'qp1~museum-1~MSF~Fmove.pEEEE_Fmove.pSSS_end_Fmove.pSSES_Fmove.pSSS_end_end_Fmove.pWSSW_Fmove.pWSS_end_Fmove.pSWSS_Fmove.pE_end_Fswap_end_end_end_Fmove.pW_end_end_Fmove.pNNEN_Fmove.pNNEE_end_Fmove.pNNEN_Fmove.pNNNW_end_Fmove.pNNNN_Fmove.pNWWW_end_Fmove.pW';
-
-/** The alarm starts and the crew still escapes: the Safecracker waits with the piece in the gallery's east corner until the night clock runs out, lets the hunt pass him on its way to the cabinet, then walks out through the lobby. */
-export const MUSEUM_1_ALARM_ESCAPE =
-  'qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_Smove.pW_Smove.pNNWW_end_Smove.pNNNE_Smove.pEEEE_end_Smove.pEEEE_Smove.pESSS_end_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pNNNW_Smove.pWWWW_end_Smove.pNNWN_Smove.pNNNE_end_Smove.pNNNN_Smove.pNWWW_end_Smove.pW';
+import { MUSEUM_1_ALARM_ESCAPE, MUSEUM_1_FORGER_GHOST, MUSEUM_1_WIN } from './museums/wins.ts';
 
 function play(text: string): State {
   const r = decodeReplay(text);

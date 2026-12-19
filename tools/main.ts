@@ -9,10 +9,14 @@
 //                                             the search bot plays one heist and prints its replay
 //   tournament [--museums a,b] [--crews MSF,SMF] [--turns N]
 //                                             the search bot over every museum and crew, as a table
-//   fun [--museums a,b] [--searches N] [--heists N] [--turns N] [--workers N]
+//   fun [--museums a,b | all] [--searches N] [--heists N] [--turns N] [--workers N] [--findings file.json]
 //                                             fun metrics per museum against their healthy ranges, as Markdown;
-//                                             exits 1 if a museum cannot be won. Plays on one worker thread per
-//                                             CPU; --workers 1 plays in this thread, with the same report
+//                                             the hand-made museums unless --museums names others, or all for
+//                                             every hand-made and saved museum. Exits 1 if the bot wins no crew.
+//                                             --findings writes each museum's out-of-range metrics as JSON. Plays
+//                                             on one worker thread per CPU; --workers 1 plays in this thread
+//   fun-issues <findings dir> <museum,...> <run url>
+//                                             files GitHub issues for the scheduled fun report's findings (#195)
 //
 // A museum is a hand-made id such as museum-1 or a path to a museum .txt file.
 // A crew is thief letters, such as MSF.
@@ -20,7 +24,8 @@
 import { availableParallelism } from 'node:os';
 import { basename } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { fileFunIssues } from './fun-issues.ts';
 import { funMetrics, fuzz, inProcess, INVARIANTS, measureMuseum, replaySteps, searchHeist, type BotRunner, type FunOptions } from '../src/bots/index.ts';
 import {
   allThieves,
@@ -240,18 +245,28 @@ function workerRunner(size: number): BotRunner & { close: () => Promise<unknown>
 }
 
 async function cmdFun(args: Args, out: (s: string) => void): Promise<number> {
-  const museums = (args.flags.get('museums')?.split(',') ?? [...handMadeIds, ...savedIds]).map(loadMuseum);
+  // The full report takes minutes per museum, so by default it covers the hand-made museums only (#195).
+  const named = args.flags.get('museums');
+  const museums = (named === 'all' ? [...handMadeIds, ...savedIds] : (named?.split(',') ?? [...handMadeIds])).map(loadMuseum);
   const options = { maxSearches: num(args, 'searches', 60), randomHeists: num(args, 'heists', 600), randomTurns: num(args, 'turns', 30) };
   const workers = num(args, 'workers', availableParallelism());
   const run: BotRunner & { close?: () => Promise<unknown> } = workers > 1 ? workerRunner(workers) : inProcess;
   try {
-    return await funReport(museums, options, run, out);
+    return await funReport(museums, options, run, out, args.flags.get('findings'));
   } finally {
     await run.close?.();
   }
 }
 
-async function funReport(museums: Museum[], options: FunOptions, run: BotRunner, out: (s: string) => void): Promise<number> {
+/** What a fun report found out of range in one museum, for the scheduled run that files issues (#195). */
+interface Findings {
+  museum: string;
+  name: string;
+  outOfRange: { metric: string; value: string; range: string }[];
+}
+
+async function funReport(museums: Museum[], options: FunOptions, run: BotRunner, out: (s: string) => void, findingsPath?: string): Promise<number> {
+  const findings: Findings[] = [];
   const t0 = performance.now();
   out('# Fun metrics');
   out('');
@@ -264,6 +279,7 @@ async function funReport(museums: Museum[], options: FunOptions, run: BotRunner,
     const rows = funMetrics(m);
     if (rows.find((r) => r.metric === 'Winnable')!.verdict !== 'healthy') unwinnable += 1;
     const flagged = rows.filter((r) => r.verdict === 'out of range').map((r) => r.metric);
+    findings.push({ museum: museum.map.id, name: museum.map.name, outOfRange: rows.filter((r) => r.verdict === 'out of range').map(({ metric, value, range }) => ({ metric, value, range })) });
     out('');
     out(`## ${museum.map.id}: ${museum.map.name}`);
     out('');
@@ -286,6 +302,7 @@ async function funReport(museums: Museum[], options: FunOptions, run: BotRunner,
   }
   out('');
   out(`${museums.length} museums in ${((performance.now() - t0) / 1000).toFixed(0)} s.`);
+  if (findingsPath) writeFileSync(findingsPath, JSON.stringify(findings, null, 2));
   return unwinnable > 0 ? 1 : 0;
 }
 
@@ -296,6 +313,7 @@ const COMMANDS: Record<string, (args: Args, out: (s: string) => void) => number 
   search: cmdSearch,
   tournament: cmdTournament,
   fun: cmdFun,
+  'fun-issues': (args, out) => fileFunIssues(args.positional, out),
 };
 
 export async function main(argv: string[], out: (s: string) => void = (s) => console.log(s)): Promise<number> {
