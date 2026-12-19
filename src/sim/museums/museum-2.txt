@@ -1,0 +1,49 @@
+// Tutorial 2: cameras, lasers and evidence. Both doors from the street are
+// locked at night. The Safecracker picks one quietly; the Muscle forces one,
+// which is loud and leaves a forced door, evidence for any guard or camera
+// that sees it. The front door opens into a colonnade, where a camera sweeps
+// between the columns and the columns decide which tiles each sweep reaches:
+// the crew times it, the Hacker loops it from the terminal, or the Grifter
+// walks past it. The service door opens into the loading bay, which has no
+// camera. Both lead into the long gallery, split by a partition spine from the
+// west wall. A laser closes the gap in the spine, the only short way south:
+// the Acrobat walks through it, the Hacker switches it off, anyone else times
+// it. The long way round is the east end, where a guard walks the north lane.
+// A second guard stands over the picture in the print room: the Muscle
+// subdues him from behind, or the Grifter chats him round.
+name The Verrall Collection
+target light Horizon, Pell Island | Pim Orrett | 1964 | Enamel on board. Painted with a ruler the artist claimed to have won at cards.
+room l Colonnade
+room s Loading Bay
+room g Long Gallery
+room c Print Room
+camera 3,10 E N
+laser lit 2 1 12,14 13,14 14,14
+wire 14,6 3,10 12,14
+guard g1 E 17,12 21,12
+guard g2 S 13,19
+---
+============================
+==============VVV===========
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,%%%,,,,,,,,,,,,,,,,%%%,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,#########L#######L######,,
+,,#lllllllllllDl#ssssssss#,,
+,,#lllIllIllIlll#ssssssss#,,
+,,#lllllllllllll#ssssssss#,,
+,,#lllIllIllIlll#ssssssss#,,
+,,#Cllllllllllll#ssssssss#,,
+,,#######G#######+########,,
+,,#gggggggggggggggggggggg#,,
+,,#gggggggggggggggggggggg#,,
+,,#HHHHHHHHHgggHHHHHHHHgg#,,
+,,#gggggggggggggggggggggg#,,
+,,#gggggggggggggggggggggg#,,
+,,#########+##############,,
+,,#########ccccc##########,,
+,,#########ccccc##########,,
+,,#########ccccc##########,,
+,,#########ccTcc##########,,
+,,########################,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,
