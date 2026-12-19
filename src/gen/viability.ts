@@ -21,7 +21,6 @@
 
 import {
   add,
-  allMechanics,
   allThieves,
   allWatches,
   cleanWorks,
@@ -29,9 +28,7 @@ import {
   crewKey,
   crewSize,
   DIRS,
-  evidenceAt,
   exits,
-  check,
   inBounds,
   newState,
   passable,
@@ -89,26 +86,16 @@ export function viability(museum: Museum, names: ReadonlyMap<string, string> = n
   }
   const watchers = new Set([...watchedBy.values()].flatMap((x) => [...x]));
   const ignores = new Map(kinds.map((k) => [k, new Set([...watchers].filter((by) => concealedFrom(base, { kind: k, pos: base.crew[0]!.pos, ap: 2 }, by)))]));
-  const works = cleanWorks(base);
+  const all = cleanWorks(base);
+  // Answers that change a fixture; the hops below take the ones that only move the thief.
+  const works = all.filter((w): w is CleanWork & { fixture: string } => w.fixture !== null);
 
-  // Quiet moves past walls with a thief's own action, from a fixture's tile: a vent, a climb point, a skylight.
+  // Quiet moves past walls with a thief's own action (cleanWorks): a vent, a climb point, a skylight.
   const hops = new Map<ThiefKind, Hop[]>(kinds.map((k) => [k, []]));
-  const own = allMechanics().flatMap((m) => m.actions ?? []);
-  for (const k of kinds) {
-    const mine = own.filter((a) => a.thieves?.includes(k) && a.noise === undefined);
-    for (const f of base.fixtures) {
-      if (mine.length === 0 || !passable(base, f.pos, { type: 'thief', kind: k })) continue;
-      const probe: State = { ...base, crew: [{ kind: k, pos: { ...f.pos }, ap: 2 }] };
-      const evidence = evidenceAt(probe).length;
-      for (const def of mine) {
-        for (const a of def.options(probe, probe.crew[0]!)) {
-          if (a.path || check(probe, a) !== null) continue;
-          const next = step(probe, a).state;
-          const to = next.crew.find((t) => t.kind === k)?.pos;
-          if (next.status === 'playing' && to && !same(to, f.pos) && evidenceAt(next).length <= evidence) hops.get(k)!.push({ from: index(f.pos), to: index(to), kind: f.kind });
-        }
-      }
-    }
+  for (const w of all) {
+    if (same(w.to, w.from)) continue;
+    const kind = base.fixtures.find((f) => same(f.pos, w.from))?.kind ?? w.label;
+    hops.get(w.thief)!.push({ from: index(w.from), to: index(w.to), kind });
   }
 
   const outside = (i: number) => OUTSIDE_TERRAIN.has(terrainAt(map, point(i)));
@@ -177,7 +164,7 @@ export function viability(museum: Museum, names: ReadonlyMap<string, string> = n
     const cleared = new Set<string>();
     for (;;) {
       const reach = new Map(trio.map((k) => [k, reachFor(k, cleared, only)]));
-      const fresh = works.filter((w: CleanWork) => !cleared.has(w.fixture) && trio.includes(w.thief) && reach.get(w.thief)!.has(index(w.from)));
+      const fresh = works.filter((w) => !cleared.has(w.fixture) && trio.includes(w.thief) && reach.get(w.thief)!.has(index(w.from)));
       if (fresh.length === 0) {
         if (sealed.some((id) => !cleared.has(id))) return false;
         // A heavy target needs a thief who can carry it at all: anyone but the Muscle carries it slowly, which is quiet and leaves no evidence.
