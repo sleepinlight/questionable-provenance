@@ -46,3 +46,23 @@ export function museumFor(seed: string): Museum | null {
   const pick = parseInt(hashValue(seed), 16) % ids.length;
   return handMadeMuseum(ids[pick]!);
 }
+
+export interface SavedMuseum {
+  id: string;
+  name: string;
+  size: (typeof SIZES)[number];
+  difficulty: (typeof DIFFICULTIES)[number];
+}
+
+/** The saved generated museums the title screen lists (#193), with the size and difficulty their seed names, smallest and easiest first. */
+export function savedMuseums(): SavedMuseum[] {
+  const rank = (m: SavedMuseum) => SIZES.indexOf(m.size) * DIFFICULTIES.length + DIFFICULTIES.indexOf(m.difficulty);
+  return savedIds
+    .flatMap((id) => {
+      const [sizeTag, difficulty] = id.split('-');
+      const size = SIZES.find((s) => s.replace(/\s+/g, '') === sizeTag);
+      const level = DIFFICULTIES.find((d) => d === difficulty);
+      return size && level ? [{ id, name: handMadeMuseum(id).map.name, size, difficulty: level }] : [];
+    })
+    .sort((a, b) => rank(a) - rank(b));
+}

@@ -140,3 +140,16 @@
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
+
+/* A saved museum: its name, then its size and difficulty at the right (#193). */
+.title-museum {
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.title-museum em {
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--note);
+}
