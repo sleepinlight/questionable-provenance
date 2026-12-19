@@ -461,6 +461,8 @@ describe('the night clock (3.2)', () => {
     expect(s.clock).toBe(nightClock(s.map));
     expect(nightClock({ ...s.map, width: 40, height: 28 })).toBe(30);
     expect(policeCountdown({ ...s.map, width: 40, height: 28 })).toBe(10);
+    // A museum may set its own count, as a saved generated museum's difficulty does.
+    expect(setup(['clock 23'], OPEN).clock).toBe(23);
     const start = s.clock;
     for (let i = 1; i < start; i++) s = step(s, end).state;
     expect(s.clock).toBe(1);
@@ -680,5 +682,15 @@ describe('travel orders (3.2)', () => {
     }
     const door = setup([], ['=VVV======', '#####+####', '#........T', '##########']);
     expect(travel(door, [{ thief: 'safecracker', to: at(5, 2) }]).stop).toBe('blocked');
+  });
+
+  it('plans on what the crew knows: it walks toward a column left off the plan instead of round it, and stops when it shows', () => {
+    // Two corridors join the ends; the short one hides a column the crew has not seen (#10).
+    const grid = ['=VVV=================', '#####################', '#...........I.......#', '#.#################.#', '#...................#', '#T###################'];
+    const s = put(setup(['offplan 12,2'], grid), 'safecracker', 1, 2);
+    const r = travel(s, [{ thief: 'safecracker', to: at(19, 2) }]);
+    expect(r.actions[0]).toEqual({ kind: 'move', thief: 'safecracker', path: ['E', 'E', 'E', 'E'] });
+    expect(r.stop).toBe('revealed');
+    expect(playerView(r.states.at(-1)!).fixtures.map((f) => f.id)).toContain('tall-12-2');
   });
 });

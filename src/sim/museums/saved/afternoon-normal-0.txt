@@ -1,0 +1,47 @@
+// Generated museum afternoon-normal-0 (SPEC.md 6.2), saved with the van spot the bot won from (#191).
+name The Lormere House
+target light Survey of a Small Hill near Pell Island | Edda Vaneett | 1982 | Originally a sketch for a door handle.
+clock 28
+room a Long Corridor
+room b Rotunda
+room c Loading Dock
+room d Treasury
+room e Plant Room
+room f Lobby
+room g Security Office
+room h Tea Room
+offplan 23,12 12,17
+vent 28,8 22,9
+skylight 28,5 27,8
+wire 8,18 25,8
+guard g1 E 8,22 20,22
+guard g2 E 8,14 27,14
+guard g3 E 13,7 15,7 15,9 13,9
+---
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,####################,,,,,,,,,,
+,,,,,,#ccc#bbbbbbb#dddddd#####,,,,,,
+,,,,,,#ccc#bbbbbbb#dddddd#eee#,,,,,,
+,,,,,,#ccc#bbbQbbb#ddTdddEeee#,,,,,,
+,,,,,,Lccc#bbbbbbb#dddddd#eee#,,,,,,
+,,,,,,#ccc#bbbbbbb#dddddd#eee#,,,,,,
+,,,,,,#ccc#bbbbbbb#dddddd#eee#,,,,,,
+,,,,,,##+####G#########L###+##,,,,,,
+,,,,,,#aaaaaaaaaaaaaaaaaaaaaa#,,,,,,
+,,,,,,#aaaaaaaaaaaaaaaaaaaaaa#,,,,,,
+,,,,,,##+###G#################,,,,,,
+,,,,,,#ggg#fffff#hhhhhhh#,,,,,,,,,,,
+,,,,,,#ggg#fIfffGhhhhhhh#,,,,,,,,,,,
+,,,,,,#gSg#fffff#hhhhhhh#,,,,,,,,,,,
+,,,,,,#####fffff#hhhhhhh#,,,,,,,,,,,
+,,,,,,,,,,####+##########,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,%%%,,,,,,,,,,,,,,,%%%,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+===VVV==============================
+====================================

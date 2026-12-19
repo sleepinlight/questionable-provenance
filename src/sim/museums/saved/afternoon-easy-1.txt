@@ -1,0 +1,45 @@
+// Generated museum afternoon-easy-1 (SPEC.md 6.2), saved with the van spot the bot won from (#191).
+name The Duncombe Gallery
+target light Tiles for a Kitchen in Little Dorran | Mabel Quillton | 1976 | Bought at auction by a man who believed he was bidding on a chair.
+clock 31
+room a Gallery Walk
+room b Great Hall
+room c Loading Dock
+room d Vault
+room e Entrance Hall
+room f Security Office
+room g Members Room
+room h First Aid Room
+offplan 19,15
+laser lit 2 3 23,11 23,12
+vent 18,6 12,6
+skylight 18,3 18,8
+wire 25,16 15,7 23,11
+guard g1 W 24,20 12,20
+guard g2 W 26,12 6,12
+---
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,####################,,,,,,
+,,,,,,,,,#ddddd#bbbbbbb#cccc#,,,,,,
+,,,,,,,,,#ddddd#bbbbbbb#cccc#,,,,,,
+,,,,,,,,,#dTdddEbbbbbbb#cccc#,,,,,,
+,,,,,,,,,#ddddd#bbbbbbb#ccccL,,,,,,
+,,,,,,,,,#ddddd#bbbbbbb#cccc#,,,,,,
+,,,,#########L#######G###+###,,,,,,
+,,,,#aaaaaaaaaaaaaaaaaaaaaaa#,,,,,,
+,,,,#aaaaaaaaaaaaaaaaaaaaaaa#,,,,,,
+,,,,####+##########G######+##,,,,,,
+,,,,#hhhhhhh#ggg#eeeeeee#fff#,,,,,,
+,,,,#hhhhhhh#ggg+eeIeeIe#fff#,,,,,,
+,,,,#hhhhhhh#ggg#eeeeeee#Sff#,,,,,,
+,,,,#########ggg#eeeeeee#fff#,,,,,,
+,,,,,,,,,,,,######+##########,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+,,,,,,%%%,,,,,,,,,,,,,,,,%%%,,,,,,,
+,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+=================VVV===============
+===================================

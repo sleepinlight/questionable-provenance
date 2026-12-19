@@ -7,6 +7,7 @@
 //   target light Title | Artist | Year | Catalogue note
 //   room a Lobby
 //   offplan 7,5 12,9                     (fixtures left off the crew's plan, 3.10)
+//   clock 26                             (turns on the night clock; default scales with size, 3.2)
 //   guard g1 facing E route 3,4 9,4      (keywords from mechanics)
 //   ---
 //   ==VV====
@@ -108,6 +109,11 @@ export function parseMuseum(id: string, text: string): Museum {
       roomLetters.set(letter, draft.map.rooms.length);
       draft.map.rooms.push({ id: draft.map.rooms.length, name: name.join(' ') });
     } else if (word === 'offplan') offPlan.push(...rest.map(parsePoint));
+    else if (word === 'clock') {
+      const turns = Number(args);
+      if (!Number.isInteger(turns) || turns < 1) throw new Error(`clock needs a whole number of turns, not ${args}`);
+      draft.map.clock = turns;
+    }
     else if (keywords.has(word)) deferred.push(line.trim());
     else throw new Error(`unknown museum keyword ${word}`);
   }
