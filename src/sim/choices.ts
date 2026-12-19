@@ -36,12 +36,12 @@ export interface ActionChoice {
   own: boolean;
   /** Skills cannot be used while carrying loot (3.8). */
   skill: boolean;
-  /** Legal instances the crew can know about now. Empty with no state. */
-  actions: Action[];
-  /** AP each of actions costs, in the same order. Instances can differ, such as the target's case and another case. */
-  costs: number[];
-  /** The mini-game each instance opens (3.11), in the same order as actions, or null for none. Its note is the card's wiring line. */
-  challenges: (Challenge | null)[];
+  /**
+   * Legal instances the crew can know about now, each with its AP cost (instances can differ, such as the
+   * target's case and another case) and the mini-game it opens (3.11), or null for none; the challenge's
+   * note is the card's wiring line. Empty with no state.
+   */
+  actions: { action: Action; cost: number; challenge: Challenge | null }[];
   /** Instances the crew knows of that only AP or carrying the piece stop now, with their cost and why (#162). */
   blocked: { action: Action; cost: number; why: string }[];
   /** Why there is none now, or null when there is one or there is no heist. */
@@ -92,9 +92,7 @@ export function actionChoices(state: State | null, kind: ThiefKind): ActionChoic
         noise: def.noise ?? null,
         own: def.thieves !== undefined,
         skill: def.skill,
-        actions,
-        costs: actions.map((a) => actionCost(def, state!, a)),
-        challenges: state ? actions.map((a) => challengeFor(state, a)) : [],
+        actions: actions.map((a) => ({ action: a, cost: actionCost(def, state!, a), challenge: challengeFor(state!, a) })),
         blocked,
         why: state && thief && actions.length === 0 ? why(state, thief.ap, kind, def, cost) : null,
       };
@@ -236,8 +234,7 @@ function plan(state: State, kind: ThiefKind): Plan | null {
   for (const c of choices) {
     if (c.kind === 'move') continue;
     const def = actionDef(c.kind)!;
-    for (const [i, action] of c.actions.entries()) {
-      const cost = c.costs[i]!;
+    for (const { action, cost } of c.actions) {
       const where = lands(known, thief, action, cost, false);
       const found = { action, text: label(c, cost, where.there), loud: c.noise !== null, skill: c.skill };
       if (action.path) {

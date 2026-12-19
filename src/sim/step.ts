@@ -35,7 +35,7 @@ export function check(state: State, action: Action): string | null {
 /**
  * The mini-game a legal action opens now (3.11), or null. It reads the full
  * state, so it is for the rules, bots and tools only; screens and the info
- * card read ActionChoice.challenges, which covers only what the crew knows.
+ * card read the challenge on each of ActionChoice.actions, which covers only what the crew knows.
  */
 export function challengeFor(state: State, action: Action): Challenge | null {
   if (action.kind === 'end' || action.thief === undefined) return null;

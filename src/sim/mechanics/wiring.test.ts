@@ -93,8 +93,7 @@ describe('mini-games (3.11)', () => {
 
   it('shows each instance\'s mini-game on the action choices, with the card line', () => {
     const c = actionChoices(heist(), 'safecracker').find((x) => x.kind === 'crack')!;
-    expect(c.challenges).toHaveLength(c.actions.length);
-    expect(c.challenges[0]).toMatchObject({ game: 'dial', note: 'Wired: third fumble trips the alarm.' });
+    expect(c.actions[0]!.challenge).toMatchObject({ game: 'dial', note: 'Wired: third fumble trips the alarm.' });
   });
 
   it('records fumbles in the replay, and replays a trip to the same state', () => {
