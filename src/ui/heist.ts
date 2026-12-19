@@ -523,7 +523,7 @@ class Heist {
     // it leaves out anything aimed at a guard or fixture the crew has not seen.
     const offered = actionChoices(state, sel.kind)
       .filter((c) => c.kind !== 'move')
-      .flatMap((c) => c.actions.map((action) => ({ action, name: c.label, loud: c.noise !== null, cost: c.cost, skill: c.skill, here: false })));
+      .flatMap((c) => c.actions.map((action, i) => ({ action, name: c.label, loud: c.noise !== null, cost: c.costs[i]!, skill: c.skill, here: false })));
     for (const found of offered) {
       const { action } = found;
       if (action.path) {

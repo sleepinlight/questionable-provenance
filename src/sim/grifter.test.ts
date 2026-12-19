@@ -133,11 +133,11 @@ describe('chat', () => {
 
 /**
  * The Grifter test room's ghost win: the Grifter walks past the post guard and
- * chats it round to face him, south and away from the case, twice, while the Safecracker cracks the case,
- * takes the piece and walks it out behind the guard's back.
+ * chats it round to face him, south and away from the case, three times, while the Safecracker cracks the case
+ * (her whole turn), takes the piece and walks it out behind the guard's back.
  */
 export const GRIFTER_TEST_GHOST =
-  'qp1~grifter-test~GSM~Gmove.pSSWW_Gmove.pSSSE_Smove.pSSWW_Smove.pWSSS_end_Gmove.pEEEE_Gmove.pESE_Smove.pE_end_Gchat.a7-5_Smove.pENEE_Smove.pEEE_end_Gchat.a7-5_Scrack.a8-4_Stake_end_Smove.pWWWW_Smove.pWSW_end_Smove.pWNNN_Smove.pEENN';
+  'qp1~grifter-test~GSM~Gmove.pSSWW_Gmove.pSSSE_Smove.pSSWW_Smove.pWSSS_end_Gmove.pEEEE_Gmove.pESE_Smove.pE_end_Gchat.a7-5_Smove.pENEE_Smove.pEEE_end_Gchat.a7-5_Scrack.a8-4_end_Gchat.a7-5_Stake_Smove.pWWWW_end_Smove.pWSW_Smove.pWNNN_end_Smove.pEENN';
 
 describe('the Grifter test room', () => {
   const play = (text: string) => {
@@ -155,7 +155,7 @@ describe('the Grifter test room', () => {
 
   it('is won by the checked-in replay with no alarm and nobody seen', () => {
     const { state, events } = play(GRIFTER_TEST_GHOST);
-    expect(state).toMatchObject({ status: 'won', turn: 6, alarm: null });
+    expect(state).toMatchObject({ status: 'won', turn: 7, alarm: null });
     expect(types(events)).not.toContain('seen');
   });
 

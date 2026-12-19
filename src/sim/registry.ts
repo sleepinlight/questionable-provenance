@@ -94,6 +94,8 @@ export interface ActionDef {
   needs?: string;
   /** AP spent. */
   cost: number;
+  /** AP spent on this instance, when it depends on what the action is aimed at. Absent: cost. */
+  costOf?(state: State, action: Action): number;
   /** Paid again every turn to keep its effect going, such as the Hacker's camera loop. */
   perTurn?: boolean;
   /** Skills cannot be used while carrying loot (3.8). */
@@ -253,6 +255,11 @@ export function allActions(): readonly ActionDef[] {
 
 export function actionDef(kind: string): ActionDef | undefined {
   return allActions().find((a) => a.kind === kind);
+}
+
+/** AP this action costs in this state. */
+export function actionCost(def: ActionDef, state: State, action: Action): number {
+  return def.costOf?.(state, action) ?? def.cost;
 }
 
 export function fixtureDef(kind: FixtureKind): FixtureDef {
