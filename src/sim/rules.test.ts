@@ -625,10 +625,10 @@ describe('what a click on a tile does, as the crew knows it (#141, #162)', () =>
 
   it('says why the thief cannot afford what she could do here, and keeps the loud fallback on the right', () => {
     // The Safecracker next to the target's case with 1 AP: opening it takes 2.
-    const r = decodeReplay('qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Smove.pSE');
+    const r = decodeReplay('qp1~museum-1~SMF~end_Smove.pEEEE_Smove.pEESS_end_end_Smove.pSSSW_end_Smove.pSSSS_Smove.pESSW_end_Smove.pWSSS_Smove.pWSSE_end_Smove.pES');
     let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
     for (const a of r.actions) s = step(s, a).state;
-    const a = tileAnswer(s, 'safecracker', { x: 8, y: 14 });
+    const a = tileAnswer(s, 'safecracker', { x: 15, y: 18 });
     expect(a.left).toBeNull();
     expect(a.blocked).toEqual(['Open case: needs 2 AP, 1 left.']);
     expect(a.right).toMatchObject({ kind: 'act', text: 'smash, loud', loud: true });
@@ -646,7 +646,7 @@ describe('what a click on a tile does, as the crew knows it (#141, #162)', () =>
 
   it('says why a skill cannot be done even when another click takes the slot (#162 playtest)', () => {
     // The Safecracker beside museum 1's locked door at 7,5 with 1 AP: peek is the click, pick needs 2 AP.
-    const r = decodeReplay('qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Sknock');
+    const r = decodeReplay('qp1~museum-1~MSF~Smove.pSWWW_Smove.pWWSS_end_Sknock');
     let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
     for (const a of r.actions) s = step(s, a).state;
     const a = tileAnswer(s, 'safecracker', { x: 7, y: 5 });

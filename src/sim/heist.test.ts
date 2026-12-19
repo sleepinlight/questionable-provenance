@@ -192,15 +192,14 @@ describe('determinism (section 10)', () => {
   });
 
   it('holds with a move stopped by a guard the crew had not seen (#141)', () => {
-    // The Forger at 17,4 orders four tiles south; guard g1, out of sight at 17,8, stops her at 17,7.
-    const before =
-      'qp1~museum-1~MSF~Mmove.pNWW_Smove.pWWW_Smove.pE_Mmove.pESS_Fmove.pEEE_Fmove.pEESS_end_Mmove.pNN_Mmove.pSS_Fmove.pNE_Fmove.pE_Smove.pNEEE_Smove.pSSWW_end_Fmove.pESS_Mmove.pW_Fmove.pEEEE_Mmove.pNE_Smove.pEE_Smove.pEES_end';
+    // The Forger at 14,6 in the lobby orders east, south, south, west; guard g1, hidden by the column at 14,7, stands at 14,8 and stops her at 15,8.
+    const before = 'qp1~museum-1~MSF~Fmove.pEEE_Fmove.pESSS_end_Fmove.pSSWW_end_Fmove.pW';
     const s = play(before);
-    const blocked = step(s, { kind: 'move', thief: 'forger', path: ['S', 'S', 'S', 'S'] });
+    const blocked = step(s, { kind: 'move', thief: 'forger', path: ['E', 'S', 'S', 'W'] });
     expect(blocked.events.some((e) => e.type === 'moveBlocked')).toBe(true);
-    const replay = `${before}_Fmove.pSSSS_end_Mmove.pE_end`;
+    const replay = `${before}_Fmove.pESSW_end_Mmove.pE_end`;
     expect(hashValue(play(replay))).toBe(hashValue(play(replay)));
-    expect(hashValue(play(`${before}_Fmove.pSSSS`))).toBe(hashValue(blocked.state));
+    expect(hashValue(play(`${before}_Fmove.pESSW`))).toBe(hashValue(blocked.state));
   });
 });
 
@@ -231,8 +230,12 @@ describe('text rendering', () => {
     const s = newState(handMadeMuseum('museum-1'), ['muscle', 'safecracker', 'forger'], 'museum-1');
     const rows = renderText(s, { rulers: false }).split('\n');
     expect(rows[0]).toMatch(/^The Halloran Annexe · turn 1 · playing/);
-    expect(rows[2]).toBe('===MSF====================');
-    expect(rows[9]).toBe(',,#.....+........^....#,,,');
+    expect(rows[2]).toBe('===========MSF=============');
+    // The lobby guard walks east between the columns, which cut his cone.
+    expect(rows[8]).toBe(',,#.P...#..I**I..I..I...#,,');
+    expect(rows[9]).toBe(',,#.....+.>*****........#,,');
+    // Benches block no sight: the gallery guard's cone runs over them.
+    expect(rows[16]).toBe(',,#......*BB*...BB......#,,');
     expect(rows.join('\n')).toContain('*');
   });
 });
