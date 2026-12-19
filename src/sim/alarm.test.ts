@@ -461,6 +461,8 @@ describe('the night clock (3.2)', () => {
     expect(s.clock).toBe(nightClock(s.map));
     expect(nightClock({ ...s.map, width: 40, height: 28 })).toBe(30);
     expect(policeCountdown({ ...s.map, width: 40, height: 28 })).toBe(10);
+    // A museum may set its own count, as a saved generated museum's difficulty does.
+    expect(setup(['clock 23'], OPEN).clock).toBe(23);
     const start = s.clock;
     for (let i = 1; i < start; i++) s = step(s, end).state;
     expect(s.clock).toBe(1);

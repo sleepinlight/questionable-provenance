@@ -43,6 +43,8 @@ export interface MuseumMap {
   target: TargetInfo;
   /** Where the target starts. Hunting guards sweep toward it (3.6). */
   targetAt: Point;
+  /** Turns on the night clock when the museum sets them, such as a saved generated museum's difficulty (3.2); absent, the clock scales with map size. */
+  clock?: number;
 }
 
 export interface TargetInfo {
