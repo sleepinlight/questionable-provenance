@@ -137,6 +137,25 @@ describe('determinism (section 10)', () => {
     expect(hashValue(play(replay))).toBe(hashValue(play(replay)));
     expect(hashValue(play(`${before}_Fmove.pSSSS`))).toBe(hashValue(blocked.state));
   });
+
+  it('plays every heist the same without crew sight, apart from what the crew knows (#143)', () => {
+    const lists = [MUSEUM_1_WIN, MUSEUM_1_FORGER_GHOST, MUSEUM_1_ALARM_ESCAPE].map(decodeReplay).map((r) => ({ crew: r.crew, actions: r.actions }));
+    for (const seed of [1, 2, 3, 4, 5]) lists.push({ crew: ['muscle', 'safecracker', 'forger'], actions: randomHeist(seed, 30).actions });
+    const rules = ({ known, surveyed, lastSeen, ...rest }: State) => hashValue(rest);
+    let stale = 0;
+    for (const { crew, actions } of lists) {
+      let seen = newState(handMadeMuseum('museum-1'), crew, 'museum-1');
+      let blind = seen;
+      for (const a of actions) {
+        seen = step(seen, a).state;
+        blind = step(blind, a, { crewSight: false }).state;
+        expect(rules(blind)).toBe(rules(seen));
+      }
+      if (blind.surveyed.length < seen.surveyed.length) stale += 1;
+    }
+    // The option does skip the crew's sight: the blind runs see into fewer rooms.
+    expect(stale).toBeGreaterThan(0);
+  });
 });
 
 describe('random play invariants', () => {
