@@ -161,6 +161,8 @@ export interface FixtureDef<K extends FixtureKind = FixtureKind> {
   coverNote?(f: FixtureOf<K>): string;
   /** A thief next to it can peek through it while it is shut (3.10): doors, mechanical or electronic. */
   peekable?: boolean;
+  /** Terrain, not an obstacle (3.1): room features. The plan never lists it as something to answer. */
+  terrain?: boolean;
   /** True if the target on this fixture's tile cannot be taken yet. */
   sealsTarget?(state: State, f: FixtureOf<K>): boolean;
 }

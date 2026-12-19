@@ -21,6 +21,7 @@ register({
       glyphs: { ':': () => ({}) },
       glyph: () => ':',
       name: () => 'rope barrier',
+      terrain: true,
       blocksMove: (_s, _f, mover) => !(mover.type === 'thief' && thiefDef(mover.kind).acrobatic),
     }),
   ],

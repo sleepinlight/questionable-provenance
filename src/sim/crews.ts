@@ -41,6 +41,7 @@ export function planAnswers(state: State): PlanAnswer[] {
   const plan: State = { ...state, guards: [], npcs: [], fixtures: state.fixtures.filter((f) => known.has(f.id)) };
   const out: PlanAnswer[] = [];
   for (const f of plan.fixtures) {
+    if (fixtureDef(f.kind).terrain) continue;
     const answers = allThieves().flatMap((t) => {
       const label = cleanAnswer(plan, f, t.kind);
       return label ? [{ thief: t.kind, label }] : [];
