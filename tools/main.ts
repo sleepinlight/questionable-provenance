@@ -13,8 +13,12 @@
 //                                             fun metrics per museum against their healthy ranges, as Markdown;
 //                                             exits 1 if a museum cannot be won. Plays on one worker thread per
 //                                             CPU; --workers 1 plays in this thread, with the same report
+//   gen [--museums N] [--confirm N] [--sizes quick,afternoon] [--difficulties easy,hard] [--prefix s] [--workers N]
+//                                             the generator report: N museums per size and difficulty, the
+//                                             search bot on the first --confirm of each; exits 1 on a disagreement
 //
-// A museum is a hand-made id such as museum-1 or a path to a museum .txt file.
+// A museum is a hand-made id such as museum-1, a path to a museum .txt file,
+// or any other seed, which plays the generated museum (src/gen).
 // A crew is thief letters, such as MSF.
 
 import { availableParallelism } from 'node:os';
@@ -22,13 +26,14 @@ import { basename } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import { readFileSync } from 'node:fs';
 import { funMetrics, fuzz, inProcess, INVARIANTS, measureMuseum, replaySteps, searchHeist, type BotRunner, type FunOptions } from '../src/bots/index.ts';
+import { DIFFICULTIES, museumFor, SIZES, type DifficultyName, type SizeName } from '../src/gen/index.ts';
+import { genReport } from './gen-report.ts';
 import {
   allThieves,
   crewSize,
   decodeReplay,
   encodeReplay,
   handMadeIds,
-  handMadeMuseum,
   newState,
   parseMuseum,
   renderText,
@@ -58,11 +63,12 @@ function num(args: Args, name: string, fallback: number): number {
   return n;
 }
 
-/** A hand-made museum by id, or a museum file by path; its id is the file name. */
+/** A museum file by path, its id the file name; otherwise the museum the seed plays: hand-made by id, or generated. */
 export function loadMuseum(ref: string): Museum {
-  if (handMadeIds.includes(ref)) return handMadeMuseum(ref);
   if (ref.endsWith('.txt')) return parseMuseum(basename(ref, '.txt'), readFileSync(ref, 'utf8'));
-  throw new Error(`no museum ${ref}: use one of ${handMadeIds.join(', ')} or a .txt path`);
+  const museum = museumFor(ref);
+  if (!museum) throw new Error(`no museum ${ref}: use a hand-made id (${handMadeIds.join(', ')}), a seed of letters, digits and -, or a .txt path`);
+  return museum;
 }
 
 export function parseCrew(letters: string): ThiefKind[] {
@@ -288,6 +294,36 @@ async function funReport(museums: Museum[], options: FunOptions, run: BotRunner,
   return unwinnable > 0 ? 1 : 0;
 }
 
+async function cmdGen(args: Args, out: (s: string) => void): Promise<number> {
+  const pick = <T extends string>(name: string, all: readonly T[]): T[] => {
+    const v = args.flags.get(name);
+    if (!v) return [...all];
+    return v.split(',').map((x) => {
+      const found = all.find((a) => a.replace(/\s+/g, '') === x.replace(/\s+/g, ''));
+      if (!found) throw new Error(`--${name} takes ${all.join(', ')}`);
+      return found;
+    });
+  };
+  const museums = num(args, 'museums', 300);
+  const workers = num(args, 'workers', availableParallelism());
+  const run: BotRunner & { close?: () => Promise<unknown> } = workers > 1 ? workerRunner(workers) : inProcess;
+  try {
+    return await genReport(
+      {
+        museums,
+        confirm: Math.min(museums, args.flags.get('confirm') === '0' ? 0 : num(args, 'confirm', museums)),
+        sizes: pick<SizeName>('sizes', SIZES),
+        difficulties: pick<DifficultyName>('difficulties', DIFFICULTIES),
+        prefix: args.flags.get('prefix') ?? '',
+        search: (start) => run.search(start, {}),
+      },
+      out,
+    );
+  } finally {
+    await run.close?.();
+  }
+}
+
 const COMMANDS: Record<string, (args: Args, out: (s: string) => void) => number | Promise<number>> = {
   replay: cmdReplay,
   text: cmdText,
@@ -295,6 +331,7 @@ const COMMANDS: Record<string, (args: Args, out: (s: string) => void) => number 
   search: cmdSearch,
   tournament: cmdTournament,
   fun: cmdFun,
+  gen: cmdGen,
 };
 
 export async function main(argv: string[], out: (s: string) => void = (s) => console.log(s)): Promise<number> {
