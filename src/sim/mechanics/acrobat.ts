@@ -61,7 +61,7 @@ register({
     hop(
       {
         kind: 'crawl',
-        label: 'Vent',
+        label: 'Crawl',
         note: 'Crawl through the duct to another vent opening on it.',
         needs: 'stand on a vent opening.',
       },

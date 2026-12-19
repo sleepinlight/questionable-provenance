@@ -28,6 +28,7 @@ register({
       kind: 'bell',
       glyphs: { '@': () => ({ rung: false }) },
       glyph: (f) => (f.rung ? '!' : '@'),
+      name: () => 'bell',
       blocksMove: () => true,
     }),
   ],
@@ -79,7 +80,7 @@ describe('the mechanics registry', () => {
   });
 
   it('refuses a second claim on a map character, action or letter', () => {
-    expect(() => register({ id: 'zz-dup-glyph', fixtures: [fixture({ kind: 'bell', glyphs: { '@': () => ({ rung: false }) }, glyph: () => '@' })] })).toThrow(/character @/);
+    expect(() => register({ id: 'zz-dup-glyph', fixtures: [fixture({ kind: 'bell', glyphs: { '@': () => ({ rung: false }) }, glyph: () => '@', name: () => 'bell' })] })).toThrow(/character @/);
     expect(() => register({ id: 'zz-dup-action', actions: [{ kind: 'move', label: 'Move', note: '', cost: 1, skill: false, check: () => null, apply: () => {}, options: () => [] }] })).toThrow(/action move/);
     expect(() => register({ id: 'zz-dup-letter', thief: { kind: 'other', letter: 'M', name: 'Other', move: 4, heavy: 'slow' } })).toThrow(/letter M/);
   });

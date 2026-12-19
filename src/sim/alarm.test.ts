@@ -31,7 +31,7 @@ declare module './types.ts' {
 // A fixed camera, map character K facing east. It blocks moves like furniture.
 register({
   id: 'zz-test-camera',
-  fixtures: [fixture({ kind: 'testcam', glyphs: { K: () => ({ facing: 'E' as Dir }) }, glyph: () => 'K', blocksMove: () => true })],
+  fixtures: [fixture({ kind: 'testcam', glyphs: { K: () => ({ facing: 'E' as Dir }) }, glyph: () => 'K', name: () => 'test camera', blocksMove: () => true })],
   watches: (state) =>
     state.fixtures.flatMap((f) => (f.kind === 'testcam' ? [{ by: f.id, tiles: visibleCone(state, f.pos, f.facing, CAMERA_SIGHT) }] : [])),
 });
@@ -39,7 +39,7 @@ register({
 // A chime, map character J, that makes a small noise every security phase: a noise source that is not the crew.
 register({
   id: 'zz-test-chime',
-  fixtures: [fixture({ kind: 'testchime', glyphs: { J: () => ({}) }, glyph: () => 'J', blocksMove: () => true })],
+  fixtures: [fixture({ kind: 'testchime', glyphs: { J: () => ({}) }, glyph: () => 'J', name: () => 'chime', blocksMove: () => true })],
   securityPhase(ctx) {
     for (const f of ctx.state.fixtures) if (f.kind === 'testchime') ctx.noise({ at: { ...f.pos }, radius: 1, cause: 'chime' });
   },
@@ -87,7 +87,7 @@ function alarmed(header: string[] = ['guard g1 E 2,4']): State {
 // A tripwire, map character W, that anyone can walk onto: a new alarm trigger added as one registered entry.
 register({
   id: 'zz-test-tripwire',
-  fixtures: [fixture({ kind: 'testwire', glyphs: { W: () => ({}) }, glyph: () => 'W' })],
+  fixtures: [fixture({ kind: 'testwire', glyphs: { W: () => ({}) }, glyph: () => 'W', name: () => 'wire' })],
   alarmTrigger(state) {
     const wire = state.fixtures.find((f) => f.kind === 'testwire' && state.crew.some((t) => t.pos.x === f.pos.x && t.pos.y === f.pos.y));
     return wire ? { cause: 'tripwire', by: null, at: { ...wire.pos } } : null;
@@ -97,7 +97,7 @@ register({
 // Cover, map character Y: anyone may stand on it, and nobody sees whoever does.
 register({
   id: 'zz-test-cover',
-  fixtures: [fixture({ kind: 'testcover', glyphs: { Y: () => ({}) }, glyph: () => 'Y', covers: () => true })],
+  fixtures: [fixture({ kind: 'testcover', glyphs: { Y: () => ({}) }, glyph: () => 'Y', name: () => 'cover', covers: () => true })],
 });
 
 describe('cover (one line-of-sight rule for every viewer)', () => {
@@ -296,14 +296,17 @@ describe('evidence (3.5)', () => {
   }
 
   it('an empty case starts the alarm when a guard sees it', () => {
-    let s = put(behindGuard(), 'safecracker', 10, 7);
-    s = run(s, [crack, take('safecracker'), end]).state; // not yet: the guard turns south at the end
+    // The Safecracker's crack takes her whole turn (#86), so the Muscle lifts the piece.
+    let s = put(put(behindGuard(), 'safecracker', 10, 7), 'muscle', 11, 6);
+    s = run(s, [crack, take('muscle'), end]).state; // not yet: the guard turns south at the end
     expect(s.alarm).toMatchObject({ cause: 'evidence' });
   });
 
   it('an open case with the target still in it is not evidence', () => {
     let s = put(put(behindGuard(), 'safecracker', 10, 7), 'muscle', 2, 2);
-    s = run(s, [crack, move('safecracker', 'WWWW'), end]).state;
+    // The crack takes the Safecracker's whole turn (#86); she is moved off by hand.
+    s = put(run(s, [crack]).state, 'safecracker', 6, 7);
+    s = step(s, end).state;
     expect(guard(s).facing).toBe('S');
     expect(s.alarm).toBeNull();
   });
@@ -443,12 +446,12 @@ describe('the alarm, hunting and arrests (3.6, 3.7)', () => {
 
   it('is won when the holder reaches the van with the alarm running', () => {
     const yard = ['=VVV====', ',,,,,,,,', ',,,,,,T,'];
-    let s = put(setup(['guard g1 W 7,1'], yard), 'safecracker', 5, 2);
-    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: at(6, 2) }, take('safecracker')]).state;
+    // The crack takes the Safecracker's whole turn (#86), so the Muscle takes the piece.
+    let s = put(put(setup(['guard g1 W 7,1'], yard), 'safecracker', 5, 2), 'muscle', 7, 2);
+    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: at(6, 2) }, take('muscle')]).state;
     expect(s.alarm?.cause).toBe('close look');
-    s.crew[1]!.ap = 2;
-    put(s, 'safecracker', 3, 1);
-    expect(step(s, move('safecracker', 'N')).state.status).toBe('won');
+    put(s, 'muscle', 3, 1);
+    expect(step(s, move('muscle', 'N')).state.status).toBe('won');
   });
 });
 
@@ -472,7 +475,7 @@ describe('the night clock (3.2)', () => {
 describe('hand-off (3.8) and the Forger (section 4)', () => {
   it('hands the target to an adjacent thief for 1 AP, even while carrying', () => {
     let s = put(put(setup([], OPEN), 'safecracker', 10, 7), 'muscle', 10, 6);
-    s = run(s, [crack, take('safecracker')]).state;
+    s = run(s, [crack, end, take('safecracker')]).state;
     expect(check(s, { kind: 'hand', thief: 'muscle', at: at(10, 7) })).toMatch(/not holding/);
     s.crew[1]!.ap = 1;
     const r = step(s, { kind: 'hand', thief: 'safecracker', at: at(10, 6) });
@@ -484,7 +487,7 @@ describe('hand-off (3.8) and the Forger (section 4)', () => {
   it('wins when handed to a thief in the van', () => {
     const yard = ['=VVV====', ',,,,,,,,', ',,,,,,T,'];
     let s = put(setup([], yard), 'safecracker', 5, 2);
-    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: at(6, 2) }, take('safecracker'), end]).state;
+    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: at(6, 2) }, end, take('safecracker'), end]).state;
     put(put(s, 'safecracker', 3, 1), 'muscle', 3, 0);
     const r = step(s, { kind: 'hand', thief: 'safecracker', at: at(3, 0) });
     expect(r.state.status).toBe('won');

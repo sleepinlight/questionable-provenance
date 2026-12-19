@@ -89,6 +89,13 @@ export interface BoardOverlay {
   actions: { tile: Point; label: string }[];
 
   /**
+   * The margin note for the hovered tile, from the sim: what a click there
+   * does, why nothing works, or why the tile is hidden from the watchers in
+   * view (3.3). Null for nothing to say. Views print it as it is.
+   */
+  note: string | null;
+
+  /**
    * The next-turn toggle (SPEC.md 3.3): every tile watched at any point in
    * the next security phase and each visible guard's path, or null while the
    * toggle is off. The tiles watched now are always in PlayerView.watched.
