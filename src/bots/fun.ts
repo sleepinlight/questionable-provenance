@@ -117,7 +117,7 @@ export interface MuseumFun {
   noGuards: number | null;
   searches: number;
   luck: { heists: number; won: number };
-  /** The wins replayed with clumsy hands (3.11): how many still win, and how many of those stay ghosts. Absent when not measured. */
+  /** The wins replayed with clumsy hands (3.11): how many still win. Absent when not measured. */
   clumsy?: Clumsy;
 }
 
@@ -128,8 +128,6 @@ export interface Clumsy {
   wired: number;
   /** Still won with every wired mini-game fumbled one past what it forgives. */
   kept: number;
-  /** Of those, wins with no alarm. */
-  ghosts: number;
 }
 
 /**
@@ -137,7 +135,7 @@ export interface Clumsy {
  * (3.11), so each trips the alarm. The plan is played as written: it stops
  * when an action is no longer legal, as a person's plan would fail.
  */
-export function clumsyHeist(museum: Museum, crew: ThiefKind[], actions: Action[]): { won: boolean; ghost: boolean; wired: boolean } {
+export function clumsyHeist(museum: Museum, crew: ThiefKind[], actions: Action[]): { won: boolean; wired: boolean } {
   let state = newState(museum, crew, museum.map.id);
   let wired = false;
   for (const a of actions) {
@@ -148,16 +146,15 @@ export function clumsyHeist(museum: Museum, crew: ThiefKind[], actions: Action[]
     if (check(state, action) !== null) break;
     state = step(state, action).state;
   }
-  return { won: state.status === 'won', ghost: state.alarm === null, wired };
+  return { won: state.status === 'won', wired };
 }
 
 function measureClumsy(museum: Museum, wins: Win[]): Clumsy {
-  const out: Clumsy = { wins: wins.length, wired: 0, kept: 0, ghosts: 0 };
+  const out: Clumsy = { wins: wins.length, wired: 0, kept: 0 };
   for (const w of wins) {
     const r = clumsyHeist(museum, w.crew, w.actions);
     if (r.wired) out.wired += 1;
     if (r.won) out.kept += 1;
-    if (r.won && r.ghost) out.ghosts += 1;
   }
   return out;
 }
@@ -389,12 +386,12 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
   // 3.11: wired mini-games are where clumsy hands cost something. The bots play
   // clean hands, so this replays their wins with every wired mini-game
   // fumbled into a trip; real fumbles come from recorded playtests.
-  const k = m.clumsy ?? { wins: 0, wired: 0, kept: 0, ghosts: 0 };
+  const k = m.clumsy ?? { wins: 0, wired: 0, kept: 0 };
   rows.push(
     row(
       'Clumsy hands',
       !m.clumsy ? 'not measured' : k.wins
-        ? `${k.kept} of ${k.wins} wins kept (${pct(k.kept, k.wins)}), ${k.ghosts} of them ghosts (${pct(k.ghosts, k.kept)}); ${k.wired} touch a wired mini-game`
+        ? `${k.kept} of ${k.wins} wins kept (${pct(k.kept, k.wins)}); ${k.wired} touch a wired mini-game`
         : 'no wins to read',
       'wins kept: range not yet set in Fun metrics',
       null,
