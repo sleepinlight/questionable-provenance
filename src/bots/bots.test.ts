@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { allThieves, decodeReplay, encodeReplay, handMadeMuseum, newState, parseMuseum, step } from '../sim/index.ts';
 import type { ThiefKind } from '../sim/index.ts';
@@ -18,6 +19,19 @@ describe('search bot', () => {
     const played = replayState(museum, decodeReplay(replay));
     expect(played.status).toBe('won');
     expect(played.turn).toBe(r.state.turn);
+  }, 30_000);
+
+  // A post guard watches the case and nobody but the Grifter crosses its cone
+  // unseen. The ghost win needs him to keep chatting it round while the others
+  // reach the case behind its back (#102).
+  it('wins the Grifter test room as a ghost by chatting the guard round', () => {
+    const room = parseMuseum('grifter-test', readFileSync(new URL('../sim/test-museums/grifter-test.txt', import.meta.url), 'utf8'));
+    const crew: ThiefKind[] = ['grifter', 'safecracker', 'muscle'];
+    const r = searchHeist(newState(room, crew, 'grifter-test'));
+    expect(r.won).toBe(true);
+    expect(r.state.alarm).toBeNull();
+    expect(r.actions.some((a) => a.kind === 'chat')).toBe(true);
+    expect(replayState(room, decodeReplay(encodeReplay({ seed: 'grifter-test', crew, actions: r.actions }))).status).toBe('won');
   }, 30_000);
 
   // #154's test museum, but the cleaner walks the whole one-tile corridor to
