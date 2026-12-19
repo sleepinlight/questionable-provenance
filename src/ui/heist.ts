@@ -15,6 +15,7 @@ import {
   check,
   decodeReplay,
   encodeReplay,
+  fixtureName,
   inVan,
   moveOptions,
   reachOptions,
@@ -324,6 +325,9 @@ class Heist {
     if (button === 'left' && travelRoute(state, sel.kind, tile)) {
       return { kind: 'travel', thief: sel.kind, text: `travel there over several turns; the rest wait. Stops when anything new shows` };
     }
+    // A known fixture with nothing to do here, such as a terminal: the hint names it (clickNote) instead of
+    // judging whether the thief could stand there, which only the full state could tell.
+    if (playerView(state).fixtures.some((f) => same(f.pos, tile))) return { kind: 'none', why: '' };
     if (sel.ap < 1) return { kind: 'none', why: `${name(sel.kind)} has no AP left. End the turn or pick another thief.` };
     return { kind: 'none', why: `Out of ${name(sel.kind)}'s reach this move (${thiefDef(sel.kind).move} tiles).` };
   }
@@ -495,9 +499,10 @@ class Heist {
     const sel = this.selectedThief();
     if (!sel || state.status !== 'playing') return [];
     if (this.choiceCache?.state === state && this.choiceCache.thief === sel.kind) return this.choiceCache.choices;
-    type Found = { action: Action; loud: boolean; cost: number; skill: boolean; what: string };
-    const label = ({ action, loud, cost, skill, what }: Found): TileAction => {
-      const parts = [what ? `${action.kind} ${what}` : action.kind];
+    type Found = { action: Action; name: string; loud: boolean; cost: number; skill: boolean; here: boolean };
+    const label = ({ action, name, loud, cost, skill, here }: Found): TileAction => {
+      // What it acts on is named once, on the hint's first line (tileName).
+      const parts = [`${name.charAt(0).toLowerCase()}${name.slice(1)}${here ? ' here' : ''}`];
       if (cost !== 1) parts.push(`${cost} AP`);
       // A skill is a thief's quiet answer; say so, as loud answers say they are loud.
       if (loud) parts.push('loud');
@@ -515,21 +520,18 @@ class Heist {
     // it leaves out anything aimed at a guard or fixture the crew has not seen.
     const offered = actionChoices(state, sel.kind)
       .filter((c) => c.kind !== 'move')
-      .flatMap((c) => c.actions.map((action) => ({ action, loud: c.noise !== null, cost: c.cost, skill: c.skill })));
-    for (const { action, loud, cost, skill } of offered) {
-      // A dry run says where it acts and what on. step() is pure.
-      const { state: after, events } = step(state, action);
+      .flatMap((c) => c.actions.map((action, i) => ({ action, name: c.label, loud: c.noise !== null, cost: c.costs[i]!, skill: c.skill, here: false })));
+    for (const found of offered) {
+      const { action } = found;
       if (action.path) {
         const tile = walk(sel.pos, action.path).at(-1) ?? sel.pos;
         const e = entry(tile);
-        const what = action.at ? actedOn(state, action.at, sel.pos, events) : '';
-        if (!e.walked || action.path.length < (e.walked.action.path?.length ?? 0)) e.walked = { action, loud, cost, skill, what: `${what} here`.trim() };
+        if (!e.walked || action.path.length < (e.walked.action.path?.length ?? 0)) e.walked = { ...found, here: true };
         continue;
       }
-      const tile = action.at ?? events.map((e) => ('at' in e ? e.at : null)).find((p) => p) ?? sel.pos;
-      // An action that takes the thief onto the tile, such as climbing or crawling, goes there.
-      const arrives = !same(tile, sel.pos) && after.crew.some((t) => t.kind === sel.kind && same(t.pos, tile));
-      entry(tile).actions.push({ action, loud, cost, skill, what: arrives ? 'there' : actedOn(state, tile, sel.pos, events) });
+      // A dry run says where an action without a tile acts, such as taking the piece. step() is pure.
+      const tile = action.at ?? step(state, action).events.map((e) => ('at' in e ? e.at : null)).find((p) => p) ?? sel.pos;
+      entry(tile).actions.push(found);
     }
     const reach = new Set(this.moves().map((o) => `${o.to.x},${o.to.y}`));
     const choices = [...byTile.values()].map(({ tile, actions, walked }) => {
@@ -555,6 +557,7 @@ class Heist {
     const forecast = this.forecast && state.status === 'playing' ? nextTurn(state) : null;
     if (!playing) return { selected: this.selected, reachable: [], path: null, actions: [], nextTurn: forecast, hover: null };
     const sel = this.selectedThief();
+    const view = playerView(state);
     const cost = sel ? this.moveCost(sel.kind) : undefined;
     const options = this.moves();
     const hovered = this.hover && options.find((o) => same(o.to, this.hover!));
@@ -573,7 +576,7 @@ class Heist {
             : null,
       actions: this.choices().map((c) => ({
         tile: c.tile,
-        label: [c.left && `click: ${c.left.label}`, c.right && `right-click: ${c.right.label}`].filter(Boolean).join('\n'),
+        label: [tileName(view, c.tile), c.left && `click: ${c.left.label}`, c.right && `right-click: ${c.right.label}`].filter(Boolean).join('\n'),
       })),
       nextTurn: forecast,
       hover: this.hover,
@@ -669,10 +672,11 @@ class Heist {
     }
     const left = this.clickAt(this.hover, 'left');
     const right = this.clickAt(this.hover, 'right');
-    const lines: string[] = [];
+    const here = tileName(playerView(state), this.hover);
+    const lines: string[] = here ? [`${here}.`] : [];
     if (left.kind === 'select') lines.push(`Click: select ${name(left.thief)}.`);
     else if (left.kind === 'act' || left.kind === 'travel') lines.push(`Click: ${left.text}.`);
-    else lines.push(left.why);
+    else if (left.why) lines.push(left.why);
     if (right.kind === 'act') lines.push(`Right-click: ${right.text}.`);
     return lines.join(' ');
   }
@@ -725,6 +729,10 @@ function describe(e: SimEvent): string | null {
       return `${name(e.thief)} has the piece.`;
     case 'won':
       return 'The piece is in the van.';
+    case 'chatted':
+      return `${name(e.thief)} chats with guard ${e.guard}. It stays put this turn.`;
+    case 'unmasked':
+      return `${name(e.thief)} was seen with the piece. The disguise is gone for good.`;
     case 'knocked':
       // The noise line says it.
       return null;
@@ -790,16 +798,19 @@ function lostText(v: PlayerView, events: readonly SimEvent[]): string {
   return v.crew.length === 0 ? 'The whole crew was arrested.' : 'Arrested with the piece.';
 }
 
-/** What an action on this tile acts on, for its label: "the piece", "the door", "the guard", or nothing where the thief stands. */
-function actedOn(state: State, tile: Point, own: Point, events: readonly SimEvent[]): string {
-  if (events.some((e) => e.type === 'targetTaken')) return 'the piece';
-  // An action at the thief's own tile, such as a knock, is not aimed at what she stands on.
-  if (same(tile, own)) return '';
-  // A guard standing (or lying) in a doorway is what is acted on, not the door.
-  if (state.guards.some((g) => same(g.pos, tile))) return 'the guard';
-  const fixture = state.fixtures.find((f) => same(f.pos, tile));
-  if (fixture) return `the ${fixture.kind}`;
-  return 'there';
+/**
+ * What the crew knows is on a tile, for the first line of its hint: a guard in
+ * sight (standing or lying in a doorway, it is what a click acts on), a
+ * fixture by the name the simulation gives it, or the piece. Null for a bare tile.
+ */
+function tileName(view: PlayerView, tile: Point): string | null {
+  const guard = view.guards.find((g) => same(g.pos, tile));
+  if (guard) return `Guard ${guard.id}${guard.subdued ? ', subdued' : ''}`;
+  const piece = view.target.at !== null && same(view.target.at, tile);
+  const fixture = view.fixtures.find((f) => same(f.pos, tile));
+  if (!fixture) return piece ? 'The piece' : null;
+  const what = fixtureName(fixture);
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)}${piece ? ', with the piece' : ''}`;
 }
 
 function name(kind: ThiefKind): string {

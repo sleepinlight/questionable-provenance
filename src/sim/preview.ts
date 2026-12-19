@@ -68,6 +68,7 @@ export function reachOptions(state: State, kind: ThiefKind): ReachOption[] {
   if (!thief) return [];
   const known = knownState(state);
   const watched = watchedNow(known);
+  // Reach assumes a move costs the same everywhere: move has no costOf.
   const cost = actionDef('move')!.cost;
   const best = new Map<number, ReachOption>();
   let starts: ReachOption[] = [{ to: thief.pos, moves: 0, first: [], exposed: 0 }];

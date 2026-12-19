@@ -6,11 +6,11 @@
 import { crewSees, eyes, guardInView } from './sight.ts';
 import { forecast } from './step.ts';
 import type { Alarm, Dir, Fixture, Guard, MuseumMap, NpcKind, Point, State, Thief, ThiefKind } from './types.ts';
-import { fixtureDef } from './registry.ts';
-import { allWatches, evidenceAt, sightMap, tileIndex } from './world.ts';
+import { fixtureDef, fixtureName } from './registry.ts';
+import { allWatches, evidenceAt, heldFacing, sightMap, tileIndex } from './world.ts';
 
-/** A guard as the crew sees it: where it is and what it does, never its route. */
-export type GuardSighting = Pick<Guard, 'id' | 'pos' | 'facing' | 'mode' | 'investigate' | 'subdued' | 'doubted'>;
+/** A guard as the crew sees it: where it is and what it does, never its route. held: a mechanic keeps it in place this security phase, such as the Grifter's chat. */
+export type GuardSighting = Pick<Guard, 'id' | 'pos' | 'facing' | 'mode' | 'investigate' | 'subdued' | 'doubted'> & { held: boolean };
 
 /** Night staff as the crew sees them: who, where and which way they face. */
 export interface NpcSighting {
@@ -84,14 +84,15 @@ export function playerView(state: State): PlayerView {
   const from = eyes(state);
   const seen = knownState(state, grid, from);
   const guards = seen.guards
-    .map(({ id, pos, facing, mode, investigate, subdued, doubted }) => ({
-      id,
-      pos: { ...pos },
-      facing,
-      mode,
-      investigate: investigate && { ...investigate },
-      subdued,
-      doubted,
+    .map((g) => ({
+      id: g.id,
+      pos: { ...g.pos },
+      facing: g.facing,
+      mode: g.mode,
+      investigate: g.investigate && { ...g.investigate },
+      subdued: g.subdued,
+      doubted: g.doubted,
+      held: !g.subdued && heldFacing(state, g) !== null,
     }));
   const shown = new Set(guards.map((g) => g.id));
   return {
@@ -135,7 +136,7 @@ function visibleCovered(state: State): CoveredTile[] {
       const i = tileIndex(state.map, c.at);
       const f = state.fixtures.find((x) => x.id === c.fixture);
       if (seen.has(i) || out.has(i) || !f || !known.has(f.id)) continue;
-      const note = fixtureDef(f.kind).coverNote?.(f) ?? 'hidden by cover';
+      const note = fixtureDef(f.kind).coverNote?.(f) ?? `hidden by the ${fixtureName(f)}`;
       out.set(i, { at: { ...c.at }, by: w.by, fixture: f.id, note });
     }
   }
