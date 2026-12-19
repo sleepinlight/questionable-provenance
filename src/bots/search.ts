@@ -12,7 +12,7 @@
 // The weights below are the bot's own, not rules, so they live here and not
 // in tuning.ts.
 
-import { DIRS, add, allWatches, concealedFrom, targetSealed, forecast, inBounds, legalActions, passable, same, step, terrainAt, thiefDef, walk } from '../sim/index.ts';
+import { DIRS, add, allWatches, cleanWorks, concealedFrom, targetSealed, forecast, inBounds, legalActions, passable, same, step, terrainAt, thiefDef, walk } from '../sim/index.ts';
 import type { Action, Point, State, Thief, ThiefKind } from '../sim/index.ts';
 
 /** Extra distance a locked door costs, roughly a turn spent picking or forcing it. */
@@ -87,14 +87,21 @@ function stateKey(s: State): string {
   return JSON.stringify([s.turn, s.crew, s.guards, s.fixtures, s.target]);
 }
 
-/** Distances in tiles to the nearest goal tile for a thief, through locked doors at a price. */
-function distanceField(state: State, goals: Point[], openLocks: boolean): Int32Array {
+/**
+ * Distances in tiles to the nearest goal tile for a thief, through locked
+ * doors at a price, through fixtures a crew member opens from elsewhere
+ * (`remote`, such as an electronic door worked from a terminal) at the same
+ * price, and along this thief's own hops past walls (`hops`: from each
+ * landing tile back to where the hop starts), such as a vent.
+ */
+function distanceField(state: State, goals: Point[], openLocks: boolean, remote: ReadonlySet<string> = new Set(), hops?: ReadonlyMap<number, number[]>): Int32Array {
   const { map } = state;
   const field = new Int32Array(map.width * map.height).fill(1 << 20);
   const mover = { type: 'thief', kind: state.crew[0]!.kind } as const;
   const staff = new Set(state.npcs.map((n) => n.pos.y * map.width + n.pos.x));
   const cost = (p: Point): number | null => {
     if (passable(state, p, mover)) return staff.has(p.y * map.width + p.x) ? 1 + STAFF_COST : 1;
+    if (state.fixtures.some((f) => remote.has(f.id) && same(f.pos, p))) return 1 + LOCKED_DOOR_COST;
     const lockedDoor = state.fixtures.some((f) => f.kind === 'door' && f.locked && same(f.pos, p));
     return lockedDoor && openLocks && terrainAt(map, p) === 'floor' ? 1 + LOCKED_DOOR_COST : null;
   };
@@ -117,6 +124,12 @@ function distanceField(state: State, goals: Point[], openLocks: boolean): Int32A
         if (d + c < field[i]!) {
           field[i] = d + c;
           (buckets[d + c] ??= []).push(q);
+        }
+      }
+      for (const i of hops?.get(p.y * map.width + p.x) ?? []) {
+        if (d + 1 < field[i]!) {
+          field[i] = d + 1;
+          (buckets[d + 1] ??= []).push({ x: i % map.width, y: Math.floor(i / map.width) });
         }
       }
     }
@@ -164,6 +177,10 @@ class Scorer {
   private readonly quiet: Set<ThiefKind>;
   /** Thieves with an action of their own to use on a guard beside them, such as a chat or a subdue. */
   private readonly handlers: Set<ThiefKind>;
+  /** Fixtures a crew member opens from elsewhere, such as an electronic door from a terminal: who and from where. */
+  private readonly remote = new Map<string, { thief: ThiefKind; from: Point }[]>();
+  /** Each thief's own hops past walls, such as a vent: from each landing tile back to where the hop starts. */
+  private readonly hops = new Map<ThiefKind, Map<number, number[]>>();
 
   constructor(start: State, private readonly exclude: readonly string[]) {
     this.unlockers = new Set(start.crew.filter((t) => unlocks(start, t, exclude)).map((t) => t.kind));
@@ -175,6 +192,25 @@ class Scorer {
     this.openers = new Set(start.crew.filter((t) => this.opens(start, t, exclude, false)).map((t) => t.kind));
     this.quiet = new Set(start.crew.filter((t) => this.opens(start, t, exclude, true)).map((t) => t.kind));
     this.handlers = new Set(start.crew.filter((t) => handles(start, t, exclude)).map((t) => t.kind));
+    // What the crew opens from a distance and its hops past walls, from the rules' clean answers.
+    const plan: State = { ...start, guards: [], npcs: [] };
+    for (const w of cleanWorks(plan)) {
+      const thief = start.crew.find((t) => t.kind === w.thief);
+      if (!thief || exclude.includes(w.action.kind)) continue;
+      const tile = (p: Point) => p.y * map.width + p.x;
+      if (!same(w.to, w.from)) {
+        const back = this.hops.get(w.thief) ?? new Map<number, number[]>();
+        back.set(tile(w.to), [...(back.get(tile(w.to)) ?? []), tile(w.from)]);
+        this.hops.set(w.thief, back);
+      }
+      const f = w.fixture === null ? undefined : plan.fixtures.find((x) => x.id === w.fixture);
+      // Worked from beside it, such as a picked lock: the thief walks to it, as the fields already allow.
+      if (!f || Math.abs(w.from.x - f.pos.x) + Math.abs(w.from.y - f.pos.y) <= 1) continue;
+      // Only what it opens: the tile stops someone in the crew before and lets them through after.
+      const after = step({ ...plan, crew: [{ ...thief, pos: { ...w.from } }] }, w.action, BOT_STEP).state;
+      const opens = start.crew.some((t) => !passable(plan, f.pos, { type: 'thief', kind: t.kind }) && passable(after, f.pos, { type: 'thief', kind: t.kind }));
+      if (opens) this.remote.set(f.id, [...(this.remote.get(f.id) ?? []), { thief: w.thief, from: { ...w.from } }]);
+    }
   }
 
   /** True if this thief, alone beside the target, has an action that leaves it unsealed; with `quiet`, one that makes no noise. */
@@ -191,16 +227,66 @@ class Scorer {
     });
   }
 
-  private field(state: State, to: 'van' | Point, openLocks = this.openLocks): Int32Array {
+  /**
+   * Distances to the van or beside the target, for `kind` with its own hops
+   * when given. With `remote`, fixtures a crew member opens from elsewhere
+   * pass at a price; without, only as they stand.
+   */
+  private field(state: State, to: 'van' | Point, openLocks = this.openLocks, kind?: ThiefKind, remote = true): Int32Array {
+    return this.cached(state, to === 'van' ? 'van' : `${to.x},${to.y}`, () => (to === 'van' ? this.vans : this.besideTarget(state, to)), openLocks, kind, remote);
+  }
+
+  /** Distances to one tile, such as where a thief works a terminal. */
+  private toward(state: State, p: Point, kind: ThiefKind): Int32Array {
+    return this.cached(state, `at ${p.x},${p.y}`, () => [p], false, kind, true);
+  }
+
+  private cached(state: State, goal: string, goals: () => Point[], openLocks: boolean, kind: ThiefKind | undefined, remote: boolean): Int32Array {
     const locked = state.fixtures.filter((f) => f.kind === 'door' && f.locked).map((f) => f.id).join();
     const staff = state.npcs.map((n) => `${n.pos.x},${n.pos.y}`).join();
-    const key = `${to === 'van' ? to : `${to.x},${to.y}`}|${locked}|${staff}|${openLocks}`;
+    const mover = { type: 'thief', kind: state.crew[0]!.kind } as const;
+    const shut = [...this.remote.keys()].filter((id) => !passable(state, state.fixtures.find((f) => f.id === id)!.pos, mover)).join();
+    const hops = kind && this.hops.has(kind) ? kind : '';
+    const key = `${goal}|${locked}|${staff}|${openLocks}|${hops}|${remote}|${shut}`;
     let f = this.cache.get(key);
     if (!f) {
-      f = distanceField(state, to === 'van' ? this.vans : this.besideTarget(state, to), openLocks);
+      f = distanceField(state, goals(), openLocks, remote ? new Set(this.remote.keys()) : new Set(), hops ? this.hops.get(hops) : undefined);
       this.cache.set(key, f);
     }
     return f;
+  }
+
+  /**
+   * Steps the crew must spend before this thief can walk its field from
+   * tile i: when the way needs something opened from elsewhere, the walk of
+   * whoever opens it to where they work it, the nearest such first. Zero
+   * when the way is open without.
+   */
+  private opening(state: State, kind: ThiefKind, i: number, to: 'van' | Point, openLocks: boolean): number {
+    if (this.remote.size === 0 || this.field(state, to, openLocks, kind, false)[i]! < 1 << 20) return 0;
+    return Math.min(1 << 20, ...this.workers(state).map((w) => w.steps));
+  }
+
+  /** For each fixture opened from elsewhere that is shut now, each crew member who can open it and how far they are from where they work it. */
+  private workers(state: State): { thief: ThiefKind; from: Point; steps: number }[] {
+    const w = state.map.width;
+    const mover = { type: 'thief', kind: state.crew[0]!.kind } as const;
+    const out: { thief: ThiefKind; from: Point; steps: number }[] = [];
+    for (const [id, ways] of this.remote) {
+      const f = state.fixtures.find((x) => x.id === id);
+      if (!f || passable(state, f.pos, mover)) continue;
+      for (const way of ways) {
+        const t = state.crew.find((c) => c.kind === way.thief);
+        if (t) out.push({ ...way, steps: this.toward(state, way.from, t.kind)[t.pos.y * w + t.pos.x]! });
+      }
+    }
+    return out;
+  }
+
+  /** Where this thief should head to open something for the crew, as a field, or null. */
+  aim(state: State, kind: ThiefKind): Int32Array | null {
+    const mine = this.workers(state).filter((x) => x.thief === kind).sort((a, b) => a.steps - b.steps)[0];
+    return mine ? this.toward(state, mine.from, kind) : null;
   }
 
   private besideTarget(state: State, at: Point): Point[] {
@@ -208,13 +294,13 @@ class Scorer {
     return DIRS.map((d) => add(at, d)).filter((p) => inBounds(state.map, p) && passable(state, p, mover));
   }
 
-  /** Field a thief walks down now: to the target, or to the van once anyone holds it. */
-  goal(state: State): Int32Array {
-    return state.target.at ? this.field(state, state.target.at) : this.field(state, 'van');
+  /** Field a thief walks down now: to the target, or to the van once anyone holds it. With `kind`, along that thief's own hops too. */
+  goal(state: State, kind?: ThiefKind): Int32Array {
+    return state.target.at ? this.field(state, state.target.at, this.openLocks, kind) : this.field(state, 'van', this.openLocks, kind);
   }
 
-  van(state: State): Int32Array {
-    return this.field(state, 'van');
+  van(state: State, kind?: ThiefKind): Int32Array {
+    return this.field(state, 'van', this.openLocks, kind);
   }
 
   /** Estimated tiles and actions left to win. Lower is better. */
@@ -224,9 +310,9 @@ class Scorer {
     const { holder, at } = state.target;
     if (holder) {
       const t = state.crew.find((c) => c.kind === holder)!;
-      return toVan[t.pos.y * w + t.pos.x]!;
+      const i = t.pos.y * w + t.pos.x;
+      return this.field(state, 'van', this.openLocks, holder)[i]! + this.opening(state, holder, i, 'van', this.openLocks);
     }
-    const toTarget = this.field(state, at!);
     const heavy = state.map.target.weight === 'heavy';
     const closed = targetSealed(state);
     const reachers = closed && state.crew.some((t) => this.openers.has(t.kind)) ? state.crew.filter((t) => this.openers.has(t.kind)) : state.crew;
@@ -235,11 +321,13 @@ class Scorer {
     const open = this.field(state, at!, false);
     for (const t of reachers) {
       if (heavy && thiefDef(t.kind).heavy === 'none') continue;
-      const field = this.unlockers.has(t.kind) ? toTarget : open;
-      const d = field[t.pos.y * w + t.pos.x]! + (closed && !this.quiet.has(t.kind) ? LOUD_OPEN_COST : 0);
+      const locks = this.unlockers.has(t.kind) && this.openLocks;
+      const i = t.pos.y * w + t.pos.x;
+      const d = this.field(state, at!, locks, t.kind)[i]! + this.opening(state, t.kind, i, at!, locks) + (closed && !this.quiet.has(t.kind) ? LOUD_OPEN_COST : 0);
       if (d < best) [best, lead] = [d, t.kind];
     }
-    const fromTarget = Math.min(...this.besideTarget(state, at!).map((p) => toVan[p.y * w + p.x]!));
+    const back = lead ? this.van(state, lead) : toVan;
+    const fromTarget = Math.min(...this.besideTarget(state, at!).map((p) => back[p.y * w + p.x]!));
     // Thieves who handle guards follow, more slowly: the guards that matter stand near the target, such as a post a Grifter chats round.
     // They follow only through open doors, so none waits on the tile a lock must be opened from.
     let following = 0;
@@ -311,8 +399,6 @@ function blocking(state: State, goal: Int32Array): number {
 function candidates(state: State, scorer: Scorer, moves: number, from: number, exclude: readonly string[]): Action[] {
   const allowed = new Set(state.crew.slice(from).map((t) => t.kind));
   const w = state.map.width;
-  const goal = scorer.goal(state);
-  const van = scorer.van(state);
   const watches = allWatches(state);
   // Tiles each thief would be seen on: watchers that ignore a thief (a disguise) do not count for it.
   const watchedFor = new Map<string, Set<number>>();
@@ -335,10 +421,15 @@ function candidates(state: State, scorer: Scorer, moves: number, from: number, e
     const end = tiles.at(-1)!;
     byThief.set(a.thief!, [...(byThief.get(a.thief!) ?? []), { action: a, end: end.y * w + end.x }]);
   }
-  for (const list of byThief.values()) {
+  for (const [kind, list] of byThief) {
+    const goal = scorer.goal(state, kind as ThiefKind);
+    const van = scorer.van(state, kind as ThiefKind);
     const toGoal = [...list].sort((x, y) => goal[x.end]! - goal[y.end]!).slice(0, moves);
     const toVan = [...list].sort((x, y) => van[x.end]! - van[y.end]!).slice(0, moves);
-    for (const m of new Set([...toGoal, ...toVan])) out.push(m.action);
+    // A thief who opens something for the crew from elsewhere, such as the Hacker at a terminal, also heads there.
+    const aim = scorer.aim(state, kind as ThiefKind);
+    const toWork = aim ? [...list].sort((x, y) => aim[x.end]! - aim[y.end]!).slice(0, moves) : [];
+    for (const m of new Set([...toGoal, ...toVan, ...toWork])) out.push(m.action);
   }
   return out;
 }

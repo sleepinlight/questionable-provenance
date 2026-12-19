@@ -22,7 +22,7 @@ import { crewSize, newState, type Museum } from './museum.ts';
 import { allActions, allMechanics, allThieves, fixtureDef, type Mover } from './registry.ts';
 import { check, step } from './step.ts';
 import { AP_PER_TURN, CAN_WIN_SEARCH_LIMIT } from './tuning.ts';
-import type { Fixture, Point, State, ThiefKind } from './types.ts';
+import type { Action, Fixture, Point, State, ThiefKind } from './types.ts';
 import { allWatches, evidenceAt, inBounds, inVan, passable, tileIndex } from './world.ts';
 
 /** One obstacle on the plan and the thieves with a clean answer to it. */
@@ -85,6 +85,8 @@ export interface CleanWork {
   thief: ThiefKind;
   /** The action's label, such as "Pick lock". */
   label: string;
+  /** The action itself, played from `from`. */
+  action: Action;
   from: Point;
   to: Point;
 }
@@ -118,7 +120,7 @@ export function cleanWorks(plan: State): CleanWork[] {
           const next = step(probe, action).state;
           if (next.status !== 'playing' || evidenceAt(next).length > evidence) continue;
           const to = { ...(next.crew.find((c) => c.kind === t.kind)?.pos ?? p) };
-          const work = { thief: t.kind, label: def.label, from: { ...p }, to };
+          const work = { thief: t.kind, label: def.label, action, from: { ...p }, to };
           const changed = next.fixtures.filter((f) => JSON.stringify(f) !== before.get(f.id));
           for (const f of changed) out.push({ fixture: f.id, ...work });
           if (changed.length === 0 && !same(to, p)) out.push({ fixture: null, ...work });
