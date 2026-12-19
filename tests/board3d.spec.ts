@@ -185,6 +185,26 @@ test('the alarm changes the palette and shows the police countdown', async ({ pa
   await page.screenshot({ path: 'screenshots/heist-alarm.png' });
 });
 
+// Museum 1 one end-turn before guard g1, hunting under the alarm, catches the
+// Forger while the Muscle and the Safecracker wait in the van (#182).
+const FORGER_CAUGHT = 'qp1~museum-1~MSF~end_Fmove.pEEEE_end_Fmove.pSSSS_Fmove.pSESS';
+
+test('an arrest shows a pop-up naming the thief before they leave the board', async ({ page }) => {
+  await page.goto(`/?replay=${FORGER_CAUGHT}`);
+  await page.waitForFunction(() => !!window.board3d);
+  await settled(page);
+  await page.getByRole('button', { name: /End turn/i }).click();
+  const card = page.locator('.board3d-arrest');
+  await expect(card).toHaveText(/Arrested!\s*The Forger has been removed from play\./);
+  // The arrest plays inside the step: the screen is still busy, so the thief is still drawn.
+  await expect(page.locator('.heist')).toHaveAttribute('data-busy', 'true');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'screenshots/board3d-arrest.png' });
+  await settled(page);
+  await expect(card).toHaveCount(0);
+  await expect(page.locator('.heist-arrested')).toHaveText('Arrested: Forger');
+});
+
 test('the night clock shows from the first turn', async ({ page }) => {
   await page.goto('/?seed=museum-1&crew=MSF');
   await expect(page.locator('.heist-clock')).toHaveText('Day shift in 21');

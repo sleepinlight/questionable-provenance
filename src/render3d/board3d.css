@@ -40,3 +40,52 @@
 .board3d-note[hidden] {
   display: none;
 }
+
+/* An arrest (SPEC.md 3.6): a paper card over the thief, stamped in alarm red.
+   Arrests only happen under the alarm, so red is in its place. */
+.board3d-arrest {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px 12px;
+  background: var(--board-card);
+  color: var(--board-card-ink);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  font: italic 17px var(--board-hand);
+  white-space: nowrap;
+}
+
+.board3d-arrest b {
+  padding: 2px 10px;
+  border: 3px double var(--board-alarm);
+  color: var(--board-alarm);
+  font: 700 20px var(--board-mono);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transform: rotate(-4deg);
+  animation: board3d-stamp 0.28s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+
+/* The stamp lands: in large and faint, down to size. */
+@keyframes board3d-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-4deg) scale(1.8);
+  }
+}
+
+/* The card's tail points down at the thief. */
+.board3d-arrest::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  border: 9px solid transparent;
+  border-top-color: var(--board-card);
+  transform: translateX(-50%);
+}
