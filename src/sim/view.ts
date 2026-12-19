@@ -3,6 +3,7 @@
 // into, fixtures on the plan or seen, guards and night staff only while a thief can see them,
 // a marker where each guard was last seen, and footstep ripples.
 
+import { same } from './grid.ts';
 import { crewSees, eyes, guardInView } from './sight.ts';
 import { forecast } from './step.ts';
 import type { Alarm, Dir, Fixture, Guard, MuseumMap, NpcKind, Point, State, Thief, ThiefKind } from './types.ts';
@@ -77,6 +78,20 @@ export function knownState(state: State, grid = sightMap(state), from = eyes(sta
     npcs: state.npcs.filter((n) => guardInView(state, grid, n, from)),
     fixtures: state.fixtures.filter((f) => known.has(f.id)),
   };
+}
+
+/**
+ * What the crew knows stands on a tile, by name: a guard or night staff in
+ * sight, or a fixture on the plan or seen. Null when they know of nothing
+ * there. The hover hint and a blocked move both name things this way.
+ */
+export function knownAt(view: PlayerView, tile: Point): string | null {
+  const guard = view.guards.find((g) => same(g.pos, tile));
+  if (guard) return `guard ${guard.id}${guard.subdued ? ', subdued' : ''}`;
+  const npc = view.npcs.find((n) => same(n.pos, tile));
+  if (npc) return `night staff ${npc.id}`;
+  const fixture = view.fixtures.find((f) => same(f.pos, tile));
+  return fixture ? fixtureName(fixture) : null;
 }
 
 export function playerView(state: State): PlayerView {

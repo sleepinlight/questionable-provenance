@@ -4,9 +4,8 @@
 // alarm.test.ts.
 
 import { describe, expect, it } from 'vitest';
-import { actionChoices } from './choices.ts';
 import { moveOptions, reachOptions } from './preview.ts';
-import { tileAnswer } from './choices.ts';
+import { actionChoices, actionTiles, tileAnswer } from './choices.ts';
 import { decodeReplay } from './replay.ts';
 import { handMadeMuseum } from './museums/index.ts';
 import { newState } from './museum.ts';
@@ -540,7 +539,7 @@ describe('move previews (3.3)', () => {
     const muscle = r.state.crew.find((t) => t.kind === 'muscle')!;
     expect(muscle.pos).toEqual({ x: 7, y: 4 });
     expect(muscle.ap).toBe(1);
-    expect(r.events).toContainEqual({ type: 'moveBlocked', thief: 'muscle', at: { x: 7, y: 4 } });
+    expect(r.events).toContainEqual({ type: 'moveBlocked', thief: 'muscle', at: { x: 7, y: 4 }, by: 'Guard g1' });
     expect(playerView(r.state).guards.map((g) => g.id)).toEqual(['g1']);
     // Once the crew knows the guard is there, the same order is refused, as any known blocker is.
     expect(check(r.state, move('muscle', 'EEE'))).toMatch(/cannot enter/);
@@ -631,8 +630,28 @@ describe('what a click on a tile does, as the crew knows it (#141, #162)', () =>
     for (const a of r.actions) s = step(s, a).state;
     const a = tileAnswer(s, 'safecracker', { x: 8, y: 14 });
     expect(a.left).toBeNull();
-    expect(a.why).toBe('Open case: needs 2 AP, 1 left.');
+    expect(a.blocked).toEqual(['Open case: needs 2 AP, 1 left.']);
     expect(a.right).toMatchObject({ kind: 'act', text: 'smash, loud', loud: true });
     expect(a.note).toBe('Display case, with the piece\nright-click: smash, loud\nOpen case: needs 2 AP, 1 left.');
+  });
+
+  it('names a skill the piece stops, without trying it, when the thief carries the piece (code review of #158)', () => {
+    const s = put(setup([], ['=VVV========', '############', '#....L.....#', '#.........T#', '############'], ['safecracker', 'muscle', 'forger']), 'safecracker', 4, 2);
+    s.target = { at: null, holder: 'safecracker' };
+    // Peeking is no skill, so it stays the click; picking is listed as stopped by the piece, and nothing throws.
+    expect(tileAnswer(s, 'safecracker', { x: 5, y: 2 }).left).toMatchObject({ kind: 'act', text: 'peek' });
+    expect(actionChoices(s, 'safecracker').find((c) => c.kind === 'pick')?.blocked.map((b) => b.why)).toEqual(['not while carrying the piece.']);
+    expect(actionTiles(s, 'safecracker').some((t) => t.tile.x === 5 && t.tile.y === 2)).toBe(true);
+  });
+
+  it('says why a skill cannot be done even when another click takes the slot (#162 playtest)', () => {
+    // The Safecracker beside museum 1's locked door at 7,5 with 1 AP: peek is the click, pick needs 2 AP.
+    const r = decodeReplay('qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Sknock');
+    let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
+    for (const a of r.actions) s = step(s, a).state;
+    const a = tileAnswer(s, 'safecracker', { x: 7, y: 5 });
+    expect(a.left).toMatchObject({ kind: 'act', text: 'peek' });
+    expect(a.blocked).toEqual(['Pick lock: needs 2 AP, 1 left.']);
+    expect(a.note).toContain('Pick lock: needs 2 AP, 1 left.');
   });
 });

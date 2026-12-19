@@ -1,7 +1,9 @@
 // The random bot and the fuzz (SPEC.md section 10): random legal play with
-// every invariant in invariants.ts checked after every step.
+// every invariant in invariants.ts checked after every step. It also plays,
+// now and then, the moves a player is offered on what the crew knows, so the
+// fuzz reaches moves stopped by something unseen (#141).
 
-import { DIRS, add, decodeReplay, encodeReplay, inBounds, legalActions, newState, nightClock, passable, policeCountdown, same, step, walk } from '../sim/index.ts';
+import { DIRS, add, decodeReplay, encodeReplay, inBounds, legalActions, moveOptions, newState, nightClock, passable, policeCountdown, same, step, walk } from '../sim/index.ts';
 import type { Action, Museum, Point, State, ThiefKind } from '../sim/index.ts';
 import { checkOffered, checkStep, stateHash, type Violation } from './invariants.ts';
 import { replayState } from './replay.ts';
@@ -23,6 +25,17 @@ const END_CHANCE = 0.15;
 const KNOCK_CHANCE = 0.05;
 /** Chance a random move is the one ending nearest the target, or the van once the target is held. */
 const DRIFT_CHANCE = 0.5;
+/** Chance a step plays a move the player is offered on what the crew knows but the full truth refuses, when there is one. */
+const FOG_CHANCE = 0.3;
+
+/** Moves the player is offered (moveOptions, on what the crew knows) that the full truth does not offer. */
+function foggedMoves(state: State, legal: Action[]): Action[] {
+  const have = new Set(legal.map((a) => JSON.stringify(a)));
+  return state.crew
+    .filter((t) => t.ap > 0)
+    .flatMap((t) => moveOptions(state, t.kind).map((o): Action => ({ kind: 'move', thief: t.kind, path: o.path })))
+    .filter((a) => !have.has(JSON.stringify(a)));
+}
 
 /** Walking distance from every tile to the nearest goal, treating locked doors as open. */
 function distances(state: State, goals: Point[]): Map<string, number> {
@@ -114,7 +127,9 @@ export function fuzzHeist(museum: Museum, crew: ThiefKind[], seed: number, maxTu
   const actions: Action[] = [];
   const replay = () => encodeReplay({ seed: id, crew, actions });
   while (state.status === 'playing' && state.turn <= maxTurns) {
-    const action = pickRandom(state, legalActions(state), random);
+    const legal = legalActions(state);
+    const fogged = random() < FOG_CHANCE ? foggedMoves(state, legal) : [];
+    const action = fogged.length > 0 ? fogged[Math.floor(random() * fogged.length)]! : pickRandom(state, legal, random);
     actions.push(action);
     const offered = checkOffered(state, action);
     if (offered.length > 0) return { state, actions, violations: offered, replay: replay() };

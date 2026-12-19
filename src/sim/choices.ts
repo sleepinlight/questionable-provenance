@@ -15,11 +15,11 @@
 
 import { manhattan, same, walk } from './grid.ts';
 import { moveOptions, reachOptions } from './preview.ts';
-import { actionCost, actionDef, allActions, fixtureName, thiefDef, type ActionDef } from './registry.ts';
+import { actionCost, actionDef, allActions, thiefDef, type ActionDef } from './registry.ts';
 import { check, step } from './step.ts';
 import { travelRoute } from './travel.ts';
 import type { Action, Dir, Point, State, Thief, ThiefKind } from './types.ts';
-import { knownState, playerView, type PlayerView } from './view.ts';
+import { knownAt, knownState, playerView, type PlayerView } from './view.ts';
 import { moveRange } from './world.ts';
 
 export interface ActionChoice {
@@ -78,7 +78,7 @@ export function actionChoices(state: State | null, kind: ThiefKind): ActionChoic
                 const c = actionCost(def, state, a);
                 const reason = stoppedBy(state, thief.ap, kind, def, c);
                 // Listed only when nothing else stops it, so a reason never stands in for one the crew cannot know.
-                return reason && check(unhindered(state, kind, c, def.skill), a) === null ? [{ action: a, cost: c, why: reason }] : [];
+                return reason && check(unhindered(knownState(state), kind, c, def.skill), a) === null ? [{ action: a, cost: c, why: reason }] : [];
               })
           : [];
       return {
@@ -159,8 +159,10 @@ export interface TileAnswer {
   name: string | null;
   left: TileClick | null;
   right: TileClick | null;
-  /** Why a left click does nothing, when left is null: an action the thief cannot afford (#162), no AP, or out of reach. */
+  /** Why a left click does nothing, when left is null and no action here is blocked: no AP, out of reach, or only a loud action. */
   why: string | null;
+  /** Actions here the thief cannot do now, each with why, such as "Pick lock: needs 2 AP, 1 left." (#162), whatever the clicks do. */
+  blocked: string[];
   /**
    * The margin note for the board: on a tile with an action, its name and
    * what each click does; else why nothing works there; else why the tile is
@@ -169,9 +171,17 @@ export interface TileAnswer {
   note: string | null;
 }
 
-/** What pointing at or clicking this tile does for this thief now. */
-export function tileAnswer(state: State, kind: ThiefKind, tile: Point): TileAnswer {
-  return answer(plan(state, kind), tile);
+/**
+ * What pointing at or clicking this tile does for this thief now. With no
+ * thief selected (kind null) nothing is clickable, and the note is only why
+ * the tile is hidden from the watchers in view (3.3), if it is.
+ */
+export function tileAnswer(state: State, kind: ThiefKind | null, tile: Point): TileAnswer {
+  const p = kind ? plan(state, kind) : null;
+  if (p) return answer(p, tile);
+  const view = playerView(state);
+  const note = view.covered.find((c) => same(c.at, tile))?.note ?? null;
+  return { tile, name: tileName(view, tile), left: null, right: null, why: null, blocked: [], note };
 }
 
 /** Every tile where a click does something other than move, with its answer: the board's action marks. */
@@ -225,14 +235,14 @@ function plan(state: State, kind: ThiefKind): Plan | null {
     const def = actionDef(c.kind)!;
     for (const [i, action] of c.actions.entries()) {
       const cost = c.costs[i]!;
-      const where = lands(known, thief, action, cost);
+      const where = lands(known, thief, action, cost, false);
       const found = { action, text: label(c, cost, where.there), loud: c.noise !== null, skill: c.skill };
       if (action.path) {
         const e = entry(where.tile);
         if (!e.walked || action.path.length < (e.walked.action.path?.length ?? 0)) e.walked = found;
       } else entry(where.tile).actions.push(found);
     }
-    for (const b of c.blocked) entry(lands(known, thief, b.action, b.cost).tile).blocked.push(`${def.label}: ${b.why}`);
+    for (const b of c.blocked) entry(lands(known, thief, b.action, b.cost, c.skill).tile).blocked.push(`${def.label}: ${b.why}`);
   }
   const moveCost = choices.find((c) => c.kind === 'move')?.cost ?? actionDef('move')!.cost;
   return { state, thief, view, known, acts, moveCost };
@@ -243,10 +253,11 @@ function plan(state: State, kind: ThiefKind): Plan | null {
  * of its path, or where a dry run on what the crew knows says it acted, such
  * as taking the piece. step() is pure.
  */
-function lands(known: State, thief: Thief, action: Action, cost: number): { tile: Point; there: boolean } {
+function lands(known: State, thief: Thief, action: Action, cost: number, skill: boolean): { tile: Point; there: boolean } {
   if (action.path) return { tile: walk(thief.pos, action.path).at(-1) ?? thief.pos, there: true };
-  const r = step(unhindered(known, thief.kind, cost, false), action);
-  const tile = action.at ?? r.events.map((e) => (e as { at?: Point }).at).find((p) => p) ?? thief.pos;
+  // The same state blocked instances were judged on (unhindered), so a skill the piece stops runs here too.
+  const r = step(unhindered(known, thief.kind, cost, skill), action);
+  const tile = action.at ?? r.events.map((e) => ('at' in e ? (e.at as Point) : null)).find((p) => p) ?? thief.pos;
   const after = r.state.crew.find((t) => t.kind === thief.kind)?.pos;
   return { tile, there: !!after && !same(after, thief.pos) && same(after, tile) };
 }
@@ -265,8 +276,7 @@ const act = (f: Found): TileClick => ({ kind: 'act', action: f.action, text: f.t
 
 const crossing = (exposed: number) => `${exposed} watched tile${exposed > 1 ? 's' : ''}: you will be seen`;
 
-function answer(p: Plan | null, tile: Point): TileAnswer {
-  if (!p) return { tile, name: null, left: null, right: null, why: null, note: null };
+function answer(p: Plan, tile: Point): TileAnswer {
   const { state, thief, view, known } = p;
   const kind = thief.kind;
   const name = tileName(view, tile);
@@ -311,9 +321,9 @@ function answer(p: Plan | null, tile: Point): TileAnswer {
   }
 
   let why: string | null = null;
-  if (!left) {
-    if (e?.blocked.length) why = e.blocked.join(' ');
-    else if (rightAct?.loud) why = 'Click: nothing.';
+  const blocked = e?.blocked ?? [];
+  if (!left && blocked.length === 0) {
+    if (rightAct?.loud) why = 'Click: nothing.';
     else if (thief.ap < p.moveCost) why = `${thiefDef(kind).name} has no AP left. End the turn or pick another thief.`;
     // A known guard, fixture or the piece within a move's tiles, such as a terminal beside the Hacker, is only
     // named: whether anyone could stand there only the full state could tell. Farther, it is out of reach whatever
@@ -325,22 +335,14 @@ function answer(p: Plan | null, tile: Point): TileAnswer {
   const right = rightAct && act(rightAct);
   const clicks = [left?.kind === 'act' && !left.walk && `click: ${left.text}`, right && `right-click: ${right.text}`].filter(Boolean);
   const cover = view.covered.find((c) => same(c.at, tile))?.note ?? null;
-  const blocked = left ? [] : (e?.blocked ?? []);
   const note = clicks.length > 0 || blocked.length > 0 ? [name, ...clicks, ...blocked].filter(Boolean).join('\n') : cover;
-  return { tile, name, left, right, why, note };
+  return { tile, name, left, right, why, blocked, note };
 }
 
-/**
- * What the crew knows is on a tile: a guard in sight (standing or lying in a
- * doorway, it is what a click acts on), a fixture by the name the simulation
- * gives it, or the piece. Null for a bare tile.
- */
+/** What the crew knows is on a tile, for the first line of its hint, with the piece when it lies there. Null for a bare tile. */
 function tileName(view: PlayerView, tile: Point): string | null {
-  const guard = view.guards.find((g) => same(g.pos, tile));
-  if (guard) return `Guard ${guard.id}${guard.subdued ? ', subdued' : ''}`;
+  const what = knownAt(view, tile);
   const piece = view.target.at !== null && same(view.target.at, tile);
-  const fixture = view.fixtures.find((f) => same(f.pos, tile));
-  if (!fixture) return piece ? 'The piece' : null;
-  const what = fixtureName(fixture);
+  if (!what) return piece ? 'The piece' : null;
   return `${what.charAt(0).toUpperCase()}${what.slice(1)}${piece ? ', with the piece' : ''}`;
 }
