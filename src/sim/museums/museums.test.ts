@@ -19,6 +19,10 @@ export const MUSEUM_2_FRONT =
 export const MUSEUM_2_SERVICE =
   'qp1~museum-2~GMS~Smove.pEEES_Smove.pSS_end_Gmove.pEEEE_Gmove.pESS_Mmove.pEEE_Mmove.pSSS_Spick.a19-5_end_Gmove.pSSSS_Gmove.pSSSW_Mmove.pESS_Mmove.pSSS_end_Gmove.pWSSE_Gmove.pSEEE_Mmove.pSWW_end_Gmove.pEESS_Gmove.pSWWW_Mmove.pS_Msubdue.a17-12_end_Gmove.pWWWW_Gmove.pWWWW_Mmove.pSEE_Mmove.pEEE_end_Gmove.pWSSE_Gmove.pSSE_Mmove.pESS_Mmove.pSSW_end_Mmove.pWWW_Mmove.pWWW_end_Mmove.pWWW_Mmove.pWWS_end_Mmove.pSEE_Msubdue.a13-19_end_Gsmash.a13-21_Gtake_end_Gmove.pNNWW_Gmove.pNNNE_end_Gmove.pEEEE_Gmove.pEEEE_end_Gmove.pEEEN_Gmove.pNNWW_end_Gmove.pWWWW_Gmove.pNNNN_end_Gmove.pNNEE_Gmove.pNNNN_end_Gmove.pNWWW';
 
+/** Museum 2 without the Muscle: the Safecracker picks the front door, the Hacker cuts the laser from the colonnade terminal while the Safecracker and the Grifter cross the gallery, the Grifter smashes the case and the Safecracker carries the piece out after the night clock runs out. */
+export const MUSEUM_2_NO_MUSCLE =
+  'qp1~museum-2~SGH~Smove.pSSSW_Smove.pWW_Gmove.pSSSW_Gmove.pWW_end_Spick.a11-5_Gmove.pWSSS_Gmove.pSSSW_end_Gmove.pWSSE_Gmove.pEES_end_end_Smove.pSSSS_end_Gmove.pSSSW_Gmove.pSSEE_Hmove.pSSSW_Hmove.pWWWW_end_Gmove.pESSS_Gmove.pNW_Hmove.pSSEE_Hcut.a12-14_end_Smove.pSSW_end_Hcut.a12-14_end_Smove.pWSSE_Smove.pEESS_Hcut.a12-14_end_Smove.pSSWS_Smove.pSEE_end_end_end_end_end_end_end_end_end_end_end_end_Gmove.pWS_end_Gsmash.a13-21_Hcut.a12-14_end_Smove.pSS_Stake_end_Smove.pNNWW_Smove.pNNNE_end_Smove.pNNNW_Smove.pWWN_end_Smove.pNENN_Smove.pNNEN_end_Smove.pNNNN_Smove.pEEE';
+
 function play(text: string): State {
   const r = decodeReplay(text);
   let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
@@ -26,25 +30,18 @@ function play(text: string): State {
   return s;
 }
 
-/** The museum's start with every door unlocked, so only walls and fixtures that never move stand in the way. */
-function unlocked(id: string): State {
-  const s = newState(handMadeMuseum(id), ['muscle', 'safecracker', 'forger'], id);
-  for (const f of s.fixtures) {
-    if (f.kind === 'door') f.locked = false;
-    if (f.kind === 'edoor') f.resting = false;
-  }
-  return s;
-}
+const start = (id: string): State => newState(handMadeMuseum(id), ['muscle', 'safecracker', 'forger'], id);
 
-/** Tiles a mover reaches from `from`, walking through every door. */
+/** Tiles a mover reaches from `from`, through every door, locked or not. */
 function reach(s: State, mover: Mover, from: Point): Set<string> {
   const key = (p: Point) => `${p.x},${p.y}`;
+  const door = (p: Point) => s.fixtures.some((f) => same(f.pos, p) && fixtureDef(f.kind).peekable);
   const seen = new Set([key(from)]);
   const queue = [from];
   for (let p = queue.shift(); p; p = queue.shift()) {
     for (const d of DIRS) {
       const q = add(p, d);
-      if (seen.has(key(q)) || !passable(s, q, mover)) continue;
+      if (seen.has(key(q)) || !(passable(s, q, mover) || door(q))) continue;
       seen.add(key(q));
       queue.push(q);
     }
@@ -54,14 +51,14 @@ function reach(s: State, mover: Mover, from: Point): Set<string> {
 
 describe('every hand-made museum keeps the Room features fairness rules', () => {
   it.each(handMadeIds)('%s has no room feature next to a door', (id) => {
-    const s = unlocked(id);
+    const s = start(id);
     const doors = s.fixtures.filter((f) => fixtureDef(f.kind).peekable);
     const crowding = s.fixtures.filter((f) => fixtureDef(f.kind).terrain && doors.some((d) => DIRS.some((dir) => same(add(d.pos, dir), f.pos))));
     expect(crowding.map((f) => f.id)).toEqual([]);
   });
 
   it.each(handMadeIds)('%s lets thieves and guards reach every floor tile', (id) => {
-    const s = unlocked(id);
+    const s = start(id);
     const street = s.crew[0]!.pos;
     const thief: Mover = { type: 'thief', kind: 'muscle' };
     // Guards never step on the van, so they start from the street beside it.
@@ -81,6 +78,13 @@ describe('every hand-made museum keeps the Room features fairness rules', () => 
 });
 
 describe('museum 2', () => {
+  it('is won without the Muscle, through the Hacker cutting the laser', () => {
+    const r = decodeReplay(MUSEUM_2_NO_MUSCLE);
+    expect(r.crew).not.toContain('muscle');
+    expect(r.actions.some((a) => a.kind === 'cut')).toBe(true);
+    expect(play(MUSEUM_2_NO_MUSCLE).status).toBe('won');
+  });
+
   it('is won without the alarm through the front door, past the colonnade camera', () => {
     const s = play(MUSEUM_2_FRONT);
     expect([s.status, s.turn, s.alarm]).toEqual(['won', 15, null]);
