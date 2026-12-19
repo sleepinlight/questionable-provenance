@@ -8,11 +8,11 @@
 // built yet (roster.ts). Without a state, as on the crew-pick screen, nothing
 // is shown as blocked.
 
-import { actionChoices, actionDef, moveRange, tuning, type ActionChoice, type State, type ThiefKind } from '../sim/index.ts';
+import { abilityChoices, actionChoices, actionDef, moveRange, tuning, type AbilityChoice, type ActionChoice, type State, type ThiefKind } from '../sim/index.ts';
 import { thiefColour } from '../look/index.ts';
 import { icon, WARN, WAVE, type IconName } from './icons.ts';
 import { portrait } from './portrait.ts';
-import { ACTION_ICONS, CREW, FALLBACK_ICON, type PlannedSkill } from './roster.ts';
+import { ABILITY_ICONS, ACTION_ICONS, CREW, FALLBACK_ICON, type PlannedSkill } from './roster.ts';
 import './crew.css';
 
 const { AP_PER_TURN, MOVE } = tuning;
@@ -56,18 +56,23 @@ function fromPlanned(p: PlannedSkill, state: State | null): Tile {
   return { key: p.kind ?? p.label, icon: p.icon, label: p.label, note: p.note, cost: p.cost, perTurn: p.perTurn ?? false, passive: p.kind === null, noise: null, why };
 }
 
+function fromAbility(a: AbilityChoice): Tile {
+  return { key: a.key, icon: ABILITY_ICONS[a.key] ?? FALLBACK_ICON, label: a.label, note: a.note, cost: 0, perTurn: false, passive: true, noise: null, why: a.why };
+}
+
 function tilesFor(kind: ThiefKind, state: State | null): { skills: Tile[]; anyone: Tile[] } {
   const choices = actionChoices(state, kind);
+  const abilities = abilityChoices(state, kind).map(fromAbility);
   // A planned skill whose kind the simulation now registers is listed from the simulation instead.
   const planned = (CREW[kind]?.planned ?? []).filter((p) => p.kind === null || !actionDef(p.kind));
   return {
-    skills: [...choices.filter((c) => c.own).map(fromChoice), ...planned.map((p) => fromPlanned(p, state))],
+    skills: [...choices.filter((c) => c.own).map(fromChoice), ...abilities, ...planned.map((p) => fromPlanned(p, state))],
     anyone: choices.filter((c) => !c.own).map(fromChoice),
   };
 }
 
 function costText(t: Tile): string {
-  if (t.passive) return 'Always on';
+  if (t.passive) return t.why ? 'Off' : 'Always on';
   if (t.perTurn) return `${t.cost} AP every turn`;
   return `${t.cost} AP`;
 }

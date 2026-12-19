@@ -15,15 +15,15 @@ import { inVan, passable } from './world.ts';
 
 /** The hand-written win on museum 1: the Safecracker picks the service door, cracks the case and walks back. */
 export const MUSEUM_1_WIN =
-  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_Smove.pEENN_end_Smove.pNNNN_Smove.pWWN';
 
 /** A ghost win with the Forger: the Safecracker picks and cracks, the Forger crosses the gallery behind g2 and swaps. */
 export const MUSEUM_1_FORGER_GHOST =
-  'qp1~museum-1~FSM~Smove.pEEES_Smove.pSS_Fmove.pEEEE_Fmove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pSWWS_Fmove.pSSSS_Fmove.pSS_end_Smove.pSEES_Smove.pSS_Fmove.pWW_end_Scrack.a8-14_Smove.pSW_end_Fmove.pSSEE_Fmove.pSSS_end_Fswap_end_Fmove.pNNNW_Fmove.pWNNN_Smove.pNENN_Smove.pNWWN_end_Fmove.pEENN_Fmove.pNNNN_Smove.pNNEE_Smove.pNNNN_end_Fmove.pNWW';
+  'qp1~museum-1~FSM~Smove.pEEES_Smove.pSS_Fmove.pEEEE_Fmove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pSWWS_Fmove.pSSSS_Fmove.pSS_end_Smove.pSEES_Smove.pSS_Fmove.pWW_end_Scrack.a8-14_end_Smove.pSW_Fmove.pSSEE_Fmove.pSSS_end_Fswap_end_Fmove.pNNNW_Fmove.pWNNN_Smove.pNENN_Smove.pNWWN_end_Fmove.pEENN_Fmove.pNNNN_Smove.pNNEE_Smove.pNNNN_end_Fmove.pNWW';
 
 /** The alarm starts and the crew still escapes: the Safecracker waits in the store with the piece until the night clock runs out, then walks out past the hunt. */
 export const MUSEUM_1_ALARM_ESCAPE =
-  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
 
 function play(text: string): State {
   const r = decodeReplay(text);
@@ -124,6 +124,18 @@ describe('determinism (section 10)', () => {
       expect(hashValue(play(replay))).toBe(hashValue(state));
       expect(hashValue(play(replay))).toBe(hashValue(play(replay)));
     }
+  });
+
+  it('holds with a move stopped by a guard the crew had not seen (#141)', () => {
+    // The Forger at 17,4 orders four tiles south; guard g1, out of sight at 17,8, stops her at 17,7.
+    const before =
+      'qp1~museum-1~MSF~Mmove.pNWW_Smove.pWWW_Smove.pE_Mmove.pESS_Fmove.pEEE_Fmove.pEESS_end_Mmove.pNN_Mmove.pSS_Fmove.pNE_Fmove.pE_Smove.pNEEE_Smove.pSSWW_end_Fmove.pESS_Mmove.pW_Fmove.pEEEE_Mmove.pNE_Smove.pEE_Smove.pEES_end';
+    const s = play(before);
+    const blocked = step(s, { kind: 'move', thief: 'forger', path: ['S', 'S', 'S', 'S'] });
+    expect(blocked.events.some((e) => e.type === 'moveBlocked')).toBe(true);
+    const replay = `${before}_Fmove.pSSSS_end_Mmove.pE_end`;
+    expect(hashValue(play(replay))).toBe(hashValue(play(replay)));
+    expect(hashValue(play(`${before}_Fmove.pSSSS`))).toBe(hashValue(blocked.state));
   });
 });
 

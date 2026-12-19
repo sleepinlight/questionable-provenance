@@ -8,7 +8,7 @@
 
 import { adjacent, same } from '../grid.ts';
 import { fixture, register } from '../registry.ts';
-import { ACTION_AP, NOISE } from '../tuning.ts';
+import { ACTION_AP, NOISE, TARGET_WIRED } from '../tuning.ts';
 import type { Point, State, ThiefKind } from '../types.ts';
 import { fixtureOf } from '../world.ts';
 
@@ -26,6 +26,11 @@ declare module '../types.ts' {
     caseOpened: { thief: ThiefKind; at: Point };
     caseSmashed: { thief: ThiefKind; at: Point };
   }
+}
+
+/** True if the target lies on tile p now: the case there holds it. The one answer for its cost (#159) and its wiring (3.11). */
+export function holdsTarget(state: State, p: Point): boolean {
+  return state.target.at !== null && same(state.target.at, p);
 }
 
 /** Check shared by opening and smashing: a closed case next to the thief. */
@@ -57,13 +62,15 @@ register({
         },
       },
       glyph: (f) => (f.smashed ? 'X' : f.open ? 'O' : 'C'),
+      name: () => 'display case',
       blocksMove: () => true,
       sealsTarget: (_state, f) => !f.open && !f.smashed,
+      alarmWired: (state, f) => TARGET_WIRED && holdsTarget(state, f.pos),
     }),
   ],
   evidence: (state) =>
     state.fixtures
-      .filter((f) => f.kind === 'case' && (f.smashed || (f.open && !f.fake && !(state.target.at && same(state.target.at, f.pos)))))
+      .filter((f) => f.kind === 'case' && (f.smashed || (f.open && !f.fake && !holdsTarget(state, f.pos))))
       .map((f) => ({ ...f.pos })),
   actions: [
     {

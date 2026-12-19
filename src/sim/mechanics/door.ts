@@ -90,6 +90,7 @@ register({
         L: () => ({ locked: true, forced: false, gallery: false, open: false, flung: false }),
       },
       glyph: (f) => (f.locked ? 'L' : f.forced ? 'F' : f.open ? '/' : f.gallery ? 'G' : '+'),
+      name: (f) => (f.locked ? 'locked door' : f.gallery ? 'gallery door' : 'door'),
       blocksMove: (_state, f) => f.locked,
       blocksSight: (state, f) => !doorOpen(state, f.pos),
       peekable: true,

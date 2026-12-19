@@ -25,6 +25,8 @@ export const HEAVY_CARRY_MOVE = 2;
 export const DRAG_MOVE = 2;
 /** Safecracker's lock pick takes the whole turn (section 4). */
 export const PICK_AP = 2;
+/** Safecracker opening the case that holds the target takes the whole turn (section 4). */
+export const CRACK_TARGET_AP = 2;
 /** Forger's swap (section 4). */
 export const SWAP_AP = 2;
 
@@ -94,3 +96,14 @@ export const SCORE = {
  * judging. Chosen.
  */
 export const CAN_WIN_SEARCH_LIMIT = 400;
+
+/** Mini-games (3.11): fumbles a wired fixture forgives in one attempt; the next one trips the alarm. The same on every difficulty. */
+export const FUMBLES_FORGIVEN = 2;
+/**
+ * Mini-game level (3.11): 1 easy, 2 normal, 3 hard. What a level means in
+ * pixels and milliseconds lives with each game in src/ui/minigames/. Every
+ * museum plays at normal until difficulty presets arrive (#75).
+ */
+export const MINIGAME_LEVEL = 2;
+/** The target's display case, and so taking it and swapping it, is wired on normal and hard (3.11). */
+export const TARGET_WIRED = true;

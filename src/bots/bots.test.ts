@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeReplay, encodeReplay, handMadeMuseum, newState, parseMuseum, step, type ThiefKind } from '../sim/index.ts';
 import { funMetrics, measureMuseum, readHeist, seatings, type BotRunner } from './fun.ts';
@@ -17,6 +18,19 @@ describe('search bot', () => {
     const played = replayState(museum, decodeReplay(replay));
     expect(played.status).toBe('won');
     expect(played.turn).toBe(r.state.turn);
+  }, 30_000);
+
+  // A post guard watches the case and nobody but the Grifter crosses its cone
+  // unseen. The ghost win needs him to keep chatting it round while the others
+  // reach the case behind its back (#102).
+  it('wins the Grifter test room as a ghost by chatting the guard round', () => {
+    const room = parseMuseum('grifter-test', readFileSync(new URL('../sim/test-museums/grifter-test.txt', import.meta.url), 'utf8'));
+    const crew: ThiefKind[] = ['grifter', 'safecracker', 'muscle'];
+    const r = searchHeist(newState(room, crew, 'grifter-test'));
+    expect(r.won).toBe(true);
+    expect(r.state.alarm).toBeNull();
+    expect(r.actions.some((a) => a.kind === 'chat')).toBe(true);
+    expect(replayState(room, decodeReplay(encodeReplay({ seed: 'grifter-test', crew, actions: r.actions }))).status).toBe('won');
   }, 30_000);
 
   // #154's test museum, but the cleaner walks the whole one-tile corridor to
@@ -54,7 +68,7 @@ describe('search bot', () => {
 describe('fun metrics', () => {
   it('reads the hand-written museum 1 win: service door picked, case cracked, one close call, gap of 1 tile', () => {
     const replay = decodeReplay(
-      'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN',
+      'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_Smove.pEENN_end_Smove.pNNNN_Smove.pWWN',
     );
     // On turn 6 the gallery guard walks to 8,12, two tiles from the Safecracker at 7,14,
     // then she walks past it through 7,12, one tile away.

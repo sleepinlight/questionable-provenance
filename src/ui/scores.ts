@@ -1,7 +1,7 @@
 // Best scores per team per museum seed (SPEC.md 3.9), in local storage. A
 // team is its thieves as a set (crewKey), so the same three in any order share a best.
 
-import { crewKey } from './crews.ts';
+import { crewKey } from '../sim/index.ts';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 

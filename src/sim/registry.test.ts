@@ -28,6 +28,7 @@ register({
       kind: 'bell',
       glyphs: { '@': () => ({ rung: false }) },
       glyph: (f) => (f.rung ? '!' : '@'),
+      name: () => 'bell',
       blocksMove: () => true,
     }),
   ],
@@ -71,7 +72,7 @@ describe('the mechanics registry', () => {
     const s = setup([], ['VV=====', '@,,,,,T'], ['bellringer', 'muscle']);
     const ring = actionChoices(s, 'bellringer').find((c) => c.kind === 'ring')!;
     expect(ring).toMatchObject({ label: 'Ring', cost: 1, own: true, noise: null, why: null });
-    expect(ring.actions).toEqual([{ kind: 'ring', thief: 'bellringer', at: { x: 0, y: 1 } }]);
+    expect(ring.actions.map((a) => a.action)).toEqual([{ kind: 'ring', thief: 'bellringer', at: { x: 0, y: 1 } }]);
     expect(actionChoices(s, 'muscle').some((c) => c.kind === 'ring')).toBe(false);
     const away = step(s, { kind: 'move', thief: 'bellringer', path: ['E', 'E', 'S'] }).state;
     expect(actionChoices(away, 'bellringer').find((c) => c.kind === 'ring')).toMatchObject({ actions: [], why: 'nothing here to use it on.' });
@@ -79,7 +80,7 @@ describe('the mechanics registry', () => {
   });
 
   it('refuses a second claim on a map character, action or letter', () => {
-    expect(() => register({ id: 'zz-dup-glyph', fixtures: [fixture({ kind: 'bell', glyphs: { '@': () => ({ rung: false }) }, glyph: () => '@' })] })).toThrow(/character @/);
+    expect(() => register({ id: 'zz-dup-glyph', fixtures: [fixture({ kind: 'bell', glyphs: { '@': () => ({ rung: false }) }, glyph: () => '@', name: () => 'bell' })] })).toThrow(/character @/);
     expect(() => register({ id: 'zz-dup-action', actions: [{ kind: 'move', label: 'Move', note: '', cost: 1, skill: false, check: () => null, apply: () => {}, options: () => [] }] })).toThrow(/action move/);
     expect(() => register({ id: 'zz-dup-letter', thief: { kind: 'other', letter: 'M', name: 'Other', move: 4, heavy: 'slow' } })).toThrow(/letter M/);
   });

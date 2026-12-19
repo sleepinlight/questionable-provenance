@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 // (tests/heist.spec.ts), clicked through this view tile by tile, with a
 // screenshot per turn.
 const MUSEUM_1_WIN =
-  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_Smove.pEENN_end_Smove.pNNNN_Smove.pWWN';
 
 const CARD: Record<string, string> = { M: 'muscle', S: 'safecracker' };
 const DELTA: Record<string, [number, number]> = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
@@ -146,7 +146,7 @@ test('a replay in the URL loads in the 3D view', async ({ page }) => {
 
 // The alarm-escape replay (src/sim/heist.test.ts) one move short of the van:
 // the alarm runs, so the palette turns red and the police countdown shows.
-const ALARM_RUNNING = 'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_Stake_end_Smove.pNNWW_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end';
+const ALARM_RUNNING = 'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end';
 
 test('the alarm changes the palette and shows the police countdown', async ({ page }) => {
   await page.goto(`/?replay=${ALARM_RUNNING}`);

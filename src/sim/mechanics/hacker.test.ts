@@ -61,7 +61,7 @@ describe('the Hacker at a terminal (section 4)', () => {
     s = put(s, 'hacker', 2, 2);
     expect(legalActions(s)).toContainEqual(loop);
     const choice = actionChoices(s, 'hacker').find((c) => c.kind === 'loop')!;
-    expect(choice).toMatchObject({ cost: 1, perTurn: true, own: true, actions: [loop] });
+    expect(choice).toMatchObject({ cost: 1, perTurn: true, own: true, actions: [{ action: loop, cost: 1, challenge: null }] });
     expect(check(s, { ...loop, thief: 'safecracker' })).toMatch(/Safecracker cannot loop/);
     s = step(s, loop).state;
     expect(watched(s, { x: 4, y: 6 })).toBe(false);
@@ -216,14 +216,15 @@ describe('the museum format', () => {
 /**
  * The test museum's clean win: the Hacker sits at the lobby terminal and
  * loops the camera each turn while the Safecracker walks through the gallery
- * door, opens the case, takes the piece and walks back out.
+ * door, opens the case (her whole turn), takes the piece and walks back out.
  */
 export const HACKER_WIN =
   'qp1~hacker~HSM~Hmove.pSESS_Hloop.a5-5_Smove.pSSSS_Smove.pSEEE_end_' +
   'Hloop.a5-5_Smove.pSSWW_Smove.pSW_end_' +
-  'Hloop.a5-5_Scrack.a4-10_Stake_end_' +
-  'Hloop.a5-5_Smove.pNEEE_Smove.pNNWW_end_' +
-  'Hloop.a5-5_Smove.pWNNN_Smove.pNN';
+  'Hloop.a5-5_Scrack.a4-10_end_' +
+  'Hloop.a5-5_Stake_Smove.pNEEE_end_' +
+  'Hloop.a5-5_Smove.pNNWW_Smove.pWNNN_end_' +
+  'Hloop.a5-5_Smove.pNN';
 
 describe('the Hacker test museum', () => {
   const museum = parseMuseum('hacker', HACKER);
@@ -266,7 +267,8 @@ describe('the Hacker test museum', () => {
  */
 export const LASER_CUT_WIN =
   'qp1~laser-cut~HSM~Hmove.pSESS_Smove.pSSSS_Smove.pEEES_end_' +
-  'Hcut.a9-8_Smove.pSSS_Scrack.a7-10_end_' +
+  'Hcut.a9-8_Smove.pSSS_end_' +
+  'Hcut.a9-8_Scrack.a7-10_end_' +
   'Hcut.a9-8_Stake_Smove.pNNN_end_' +
   'Smove.pNWWW_Smove.pNNNN';
 
@@ -283,7 +285,7 @@ describe('the Hacker switches off a laser line (#100)', () => {
   it('switches off every tile of the line, though only one tile is wired, for 1 AP every turn', () => {
     let s = ready();
     expect(canEnter(s, BEAM, sc)).toBe(false);
-    expect(actionChoices(s, 'hacker').find((c) => c.kind === 'cut')).toMatchObject({ cost: 1, perTurn: true, actions: [cut] });
+    expect(actionChoices(s, 'hacker').find((c) => c.kind === 'cut')).toMatchObject({ cost: 1, perTurn: true, actions: [{ action: cut }] });
     s = step(s, cut).state;
     expect(beam(s).every((f) => f.kind === 'laser' && laserCut(f) && f.hacked === 1)).toBe(true);
     expect(canEnter(s, BEAM, sc)).toBe(true);

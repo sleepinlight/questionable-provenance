@@ -5,6 +5,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { moveOptions, reachOptions } from './preview.ts';
+import { actionChoices, actionTiles, tileAnswer } from './choices.ts';
+import { decodeReplay } from './replay.ts';
+import { handMadeMuseum } from './museums/index.ts';
+import { newState } from './museum.ts';
 import { check, legalActions, step } from './step.ts';
 import { end, move, put, run, setup } from './test-helpers.ts';
 import type { Point, State, ThiefKind } from './types.ts';
@@ -239,19 +243,51 @@ describe('noise (3.4)', () => {
 });
 
 describe('display case and the target (section 5, 3.7, 3.8)', () => {
+  const crewAp = (s: State, kind: ThiefKind) => s.crew.find((t) => t.kind === kind)!.ap;
+
   it('seals the target until opened, and nobody stands on it', () => {
     const s = put(setup([], OPEN), 'safecracker', 10, 7);
     expect(check(s, { kind: 'take', thief: 'safecracker' })).toMatch(/sealed/);
     expect(check(s, move('safecracker', 'E'))).toMatch(/cannot enter/);
   });
 
-  it('opens silently for the Safecracker (1 AP), and only for the Safecracker', () => {
+  it('opens silently for the Safecracker, and only for the Safecracker; the target is taken next turn', () => {
     const s = put(put(setup([], OPEN), 'safecracker', 10, 7), 'muscle', 11, 6);
     expect(check(s, { kind: 'crack', thief: 'muscle', at: { x: 11, y: 7 } })).toMatch(/Muscle cannot crack/);
-    const r = run(s, [{ kind: 'crack', thief: 'safecracker', at: { x: 11, y: 7 } }, { kind: 'take', thief: 'safecracker' }]);
-    expect(r.events.map((e) => e.type)).toEqual(['caseOpened', 'targetTaken']);
+    const r = run(s, [{ kind: 'crack', thief: 'safecracker', at: { x: 11, y: 7 } }, end, { kind: 'take', thief: 'safecracker' }]);
+    expect(r.events.filter((e) => e.type === 'caseOpened' || e.type === 'targetTaken').map((e) => e.type)).toEqual(['caseOpened', 'targetTaken']);
     expect(r.state.target).toEqual({ at: null, holder: 'safecracker' });
     expect(check(r.state, { kind: 'take', thief: 'muscle' })).toMatch(/already taken/);
+  });
+
+  it("takes the Safecracker's whole turn on the target's case, and 1 AP on any other case (#86)", () => {
+    const s = put(setup([], OPEN), 'safecracker', 10, 7);
+    // A second, empty case at 9,7: museums have no glyph for one yet, so it is added directly.
+    s.fixtures.push({ id: 'case-9-7', kind: 'case', pos: { x: 9, y: 7 }, open: false, smashed: false, fake: false });
+    s.known.push('case-9-7');
+    const target = { kind: 'crack', thief: 'safecracker' as const, at: { x: 11, y: 7 } };
+    const other = { kind: 'crack', thief: 'safecracker' as const, at: { x: 9, y: 7 } };
+    expect(crewAp(step(s, target).state, 'safecracker')).toBe(0);
+    expect(crewAp(step(s, other).state, 'safecracker')).toBe(1);
+    // With 1 AP left, the other case still opens and the target's case does not.
+    const one = step(s, move('safecracker', 'N')).state;
+    put(one, 'safecracker', 10, 7);
+    expect(check(one, other)).toBeNull();
+    expect(check(one, target)).toBe('crack needs 2 AP, 1 left');
+    // Next to both cases, each instance reports its own cost, and the card's summary is the cheaper.
+    const choice = actionChoices(s, 'safecracker').find((c) => c.kind === 'crack')!;
+    const costAt = (x: number) => choice.actions.find((a) => a.action.at!.x === x)?.cost;
+    expect([costAt(11), costAt(9), choice.cost]).toEqual([2, 1, 1]);
+  });
+
+  it("shows the info card 2 AP at the target's case and 1 AP elsewhere, with the reason when short (#86)", () => {
+    const crack = (s: State) => actionChoices(s, 'safecracker').find((c) => c.kind === 'crack')!;
+    const s = put(setup([], OPEN), 'safecracker', 10, 7);
+    expect(crack(s)).toMatchObject({ cost: 2, why: null, actions: [{ action: { at: { x: 11, y: 7 } }, cost: 2 }] });
+    const one = put(step(s, move('safecracker', 'N')).state, 'safecracker', 10, 7);
+    expect(crack(one)).toMatchObject({ cost: 2, actions: [], why: 'needs 2 AP, 1 left.' });
+    expect(crack(put(setup([], OPEN), 'safecracker', 5, 5))).toMatchObject({ cost: 1, actions: [] });
+    expect(actionChoices(null, 'safecracker').find((c) => c.kind === 'crack')!.cost).toBe(1);
   });
 
   it('smashes loudly for anyone: noise 5', () => {
@@ -270,7 +306,7 @@ describe('display case and the target (section 5, 3.7, 3.8)', () => {
   it('wins the moment its holder reaches the van, ignoring the rest of the move', () => {
     const yard = ['=VVV====', ',,,,,,,,', ',,,,,,T,'];
     let s = put(setup([], yard), 'safecracker', 5, 2);
-    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: { x: 6, y: 2 } }, { kind: 'take', thief: 'safecracker' }, end]).state;
+    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: { x: 6, y: 2 } }, end, { kind: 'take', thief: 'safecracker' }, end]).state;
     put(s, 'safecracker', 4, 1);
     // North onto the street at 4,0, west onto the van at 3,0, and west again.
     const r = step(s, move('safecracker', 'NWW'));
@@ -398,7 +434,7 @@ describe('the van (3.1)', () => {
   it('takes in the holder who wins mid-move on a van tile another thief stands on (#26)', () => {
     const yard = ['=VVV====', ',,,,,,,,', ',,,,,,T,'];
     let s = put(setup([], yard), 'safecracker', 5, 2);
-    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: { x: 6, y: 2 } }, { kind: 'take', thief: 'safecracker' }, end]).state;
+    s = run(s, [{ kind: 'crack', thief: 'safecracker', at: { x: 6, y: 2 } }, end, { kind: 'take', thief: 'safecracker' }, end]).state;
     put(put(s, 'safecracker', 4, 1), 'muscle', 3, 0);
     // Onto the street at 4,0, then the van at 3,0, where the Muscle waits.
     const r = step(s, move('safecracker', 'NWW'));
@@ -473,5 +509,149 @@ describe('move previews (3.3)', () => {
     expect(acrobat['1,4']).toBe(1);
     expect(acrobat['6,5']).toBe(2);
     expect(acrobat['7,2']).toBeUndefined();
+  });
+
+  // The Muscle stands west of the door at 6,4; the east room is not surveyed (#141).
+  const behindDoor = (header: string[], door: string, row = '#.....+.....#') =>
+    put(setup(header, [...DOORS(door).slice(0, 4), row.replace('+', door), ...DOORS(door).slice(5)], TRIO), 'muscle', 5, 4);
+  const legalEnds = (s: State) =>
+    legalActions(s)
+      .filter((a) => a.kind === 'move' && a.thief === 'muscle')
+      .map((a) => a.path!.reduce((p, d) => ({ x: p.x + (d === 'E' ? 1 : d === 'W' ? -1 : 0), y: p.y + (d === 'S' ? 1 : d === 'N' ? -1 : 0) }), { x: 5, y: 4 }));
+
+  it('do not reveal an unseen guard: the outline has no hole where it stands (#141)', () => {
+    const hidden = behindDoor(['guard g1 E 8,4'], '+');
+    expect(playerView(hidden).guards).toEqual([]);
+    expect(reach(hidden, 'muscle')).toMatchObject({ '8,4': 1, '9,4': 2, '11,4': 2 });
+    expect(moveOptions(hidden, 'muscle').map((o) => o.to)).toContainEqual({ x: 8, y: 4 });
+    // The rules still know: no legal move the bots are offered ends on or passes through the guard.
+    expect(legalEnds(hidden)).not.toContainEqual({ x: 8, y: 4 });
+    // With no door between, the guard is in sight and a hole again.
+    const seen = behindDoor(['guard g1 E 8,4'], '.');
+    expect(playerView(seen).guards.map((g) => g.id)).toEqual(['g1']);
+    expect(reach(seen, 'muscle')['8,4']).toBeUndefined();
+  });
+
+  it('a move into a guard the crew has not seen stops before it, costs its AP and shows the guard (#141)', () => {
+    const hidden = behindDoor(['guard g1 E 8,4'], '+');
+    expect(check(hidden, move('muscle', 'EEE'))).toBeNull();
+    const r = step(hidden, move('muscle', 'EEE'));
+    const muscle = r.state.crew.find((t) => t.kind === 'muscle')!;
+    expect(muscle.pos).toEqual({ x: 7, y: 4 });
+    expect(muscle.ap).toBe(1);
+    expect(r.events).toContainEqual({ type: 'moveBlocked', thief: 'muscle', at: { x: 7, y: 4 }, by: 'Guard g1' });
+    expect(playerView(r.state).guards.map((g) => g.id)).toEqual(['g1']);
+    // Once the crew knows the guard is there, the same order is refused, as any known blocker is.
+    expect(check(r.state, move('muscle', 'EEE'))).toMatch(/cannot enter/);
+    // A guard just past the doorway stops the thief in it, and the AP is still spent.
+    const door = step(behindDoor(['guard g1 E 7,4'], '+'), move('muscle', 'EE'));
+    expect(door.state.crew.find((t) => t.kind === 'muscle')).toMatchObject({ pos: { x: 6, y: 4 }, ap: 1 });
+  });
+
+  it('do not reveal an off-plan bench: the outline crosses it until it is seen (#141)', () => {
+    const bench = '#.....+..B..#';
+    const offPlan = behindDoor(['offplan 9,4'], '+', bench);
+    expect(playerView(offPlan).fixtures.some((f) => f.pos.x === 9 && f.pos.y === 4)).toBe(false);
+    expect(reach(offPlan, 'muscle')).toMatchObject({ '9,4': 2, '10,4': 2, '11,4': 2 });
+    expect(legalEnds(offPlan)).not.toContainEqual({ x: 9, y: 4 });
+    // On the plan, the same bench is a hole, and walking round it puts 10,4 out of reach.
+    const onPlan = behindDoor([], '+', bench);
+    expect(reach(onPlan, 'muscle')).toMatchObject({ '8,4': 1, '10,3': 2 });
+    expect(reach(onPlan, 'muscle')['9,4']).toBeUndefined();
+    expect(reach(onPlan, 'muscle')['10,4']).toBeUndefined();
+  });
+});
+
+describe('the watched tint, as the crew knows the museum (3.3, 3.10, #141)', () => {
+  // A guard at 5,4 inside a hall no thief has seen into faces south, where a
+  // column at 5,6 stands in his way. The crew sees him on the security
+  // monitors (3.10), not the hall itself.
+  const hall = (header: string[]) => {
+    const s = setup(
+      ['room a Hall', 'guard g1 S 5,4', ...header],
+      [
+        '=VVV=========',
+        ',,,,,,,,,,,,,',
+        ',,,,,,,,,,,,,',
+        '#############',
+        '#aaaaaaaaaaa#',
+        '#aaaaaaaaaaa#',
+        '#aaaaIaaaaaa#',
+        '#aaaaaaaaaaa#',
+        '#aaaaaaaaaaT#',
+        '#############',
+      ],
+      ['hacker', 'muscle', 'safecracker'],
+    );
+    s.monitors = s.turn;
+    return s;
+  };
+  const has = (tiles: Point[], x: number, y: number) => tiles.some((p) => p.x === x && p.y === y);
+
+  it('runs past a column the crew has not seen, now and next turn', () => {
+    const s = hall(['offplan 5,6']);
+    const view = playerView(s);
+    expect(view.guards.map((g) => g.id)).toEqual(['g1']);
+    expect(view.surveyed).toEqual([]);
+    expect(view.fixtures.some((f) => f.pos.x === 5 && f.pos.y === 6)).toBe(false);
+    // The guard really cannot see past the column...
+    expect(watched(s, { x: 5, y: 7 })).toBe(false);
+    // ...but the crew does not know it is there, so the tint does not stop at it.
+    expect(has(view.watched, 5, 7)).toBe(true);
+    expect(has(nextTurn(s).watched, 5, 7)).toBe(true);
+  });
+
+  it('stops at the column once it is on the plan', () => {
+    const s = hall([]);
+    expect(has(playerView(s).watched, 5, 5)).toBe(true);
+    expect(has(playerView(s).watched, 5, 7)).toBe(false);
+    expect(has(nextTurn(s).watched, 5, 7)).toBe(false);
+  });
+});
+
+describe('what a click on a tile does, as the crew knows it (#141, #162)', () => {
+  it('past an unseen guard is a move, not out of reach', () => {
+    const s = put(
+      setup(['guard g1 E 8,4'], ['=VVV=========', '#############', '#.....#.....#', '#.....#.....#', '#.....+.....#', '#.....#.....#', '#.....#....T#', '#############'], ['muscle', 'safecracker', 'acrobat']),
+      'muscle',
+      5,
+      4,
+    );
+    const a = tileAnswer(s, 'muscle', { x: 9, y: 4 });
+    expect(a.left).toMatchObject({ kind: 'act', text: expect.stringMatching(/^2 moves away/) });
+    expect(a.why).toBeNull();
+    expect(tileAnswer(s, 'muscle', { x: 8, y: 4 }).left).toMatchObject({ kind: 'act', text: 'move 3, 1 AP' });
+  });
+
+  it('says why the thief cannot afford what she could do here, and keeps the loud fallback on the right', () => {
+    // The Safecracker next to the target's case with 1 AP: opening it takes 2.
+    const r = decodeReplay('qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Smove.pSE');
+    let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
+    for (const a of r.actions) s = step(s, a).state;
+    const a = tileAnswer(s, 'safecracker', { x: 8, y: 14 });
+    expect(a.left).toBeNull();
+    expect(a.blocked).toEqual(['Open case: needs 2 AP, 1 left.']);
+    expect(a.right).toMatchObject({ kind: 'act', text: 'smash, loud', loud: true });
+    expect(a.note).toBe('Display case, with the piece\nright-click: smash, loud\nOpen case: needs 2 AP, 1 left.');
+  });
+
+  it('names a skill the piece stops, without trying it, when the thief carries the piece (code review of #158)', () => {
+    const s = put(setup([], ['=VVV========', '############', '#....L.....#', '#.........T#', '############'], ['safecracker', 'muscle', 'forger']), 'safecracker', 4, 2);
+    s.target = { at: null, holder: 'safecracker' };
+    // Peeking is no skill, so it stays the click; picking is listed as stopped by the piece, and nothing throws.
+    expect(tileAnswer(s, 'safecracker', { x: 5, y: 2 }).left).toMatchObject({ kind: 'act', text: 'peek' });
+    expect(actionChoices(s, 'safecracker').find((c) => c.kind === 'pick')?.blocked.map((b) => b.why)).toEqual(['not while carrying the piece.']);
+    expect(actionTiles(s, 'safecracker').some((t) => t.tile.x === 5 && t.tile.y === 2)).toBe(true);
+  });
+
+  it('says why a skill cannot be done even when another click takes the slot (#162 playtest)', () => {
+    // The Safecracker beside museum 1's locked door at 7,5 with 1 AP: peek is the click, pick needs 2 AP.
+    const r = decodeReplay('qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Sknock');
+    let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
+    for (const a of r.actions) s = step(s, a).state;
+    const a = tileAnswer(s, 'safecracker', { x: 7, y: 5 });
+    expect(a.left).toMatchObject({ kind: 'act', text: 'peek' });
+    expect(a.blocked).toEqual(['Pick lock: needs 2 AP, 1 left.']);
+    expect(a.note).toContain('Pick lock: needs 2 AP, 1 left.');
   });
 });

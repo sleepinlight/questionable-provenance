@@ -116,8 +116,17 @@ export function targetNextTo(state: State, from: Point, opens?: FixtureKind): st
   const at = state.target.at;
   if (!at) return 'the target is already taken';
   if (manhattan(at, from) > 1) return 'not next to the target';
-  if (fixturesAt(state, at).some((f) => f.kind !== opens && fixtureDef(f.kind).sealsTarget?.(state, f))) return 'the target is sealed';
+  if (targetSealed(state, opens)) return 'the target is sealed';
   return null;
+}
+
+/**
+ * True while a fixture on the target's tile seals it, such as a closed display
+ * case (its sealsTarget hook). `opens` is a fixture kind left out, as in targetNextTo.
+ */
+export function targetSealed(state: State, opens?: FixtureKind): boolean {
+  const at = state.target.at;
+  return !!at && fixturesAt(state, at).some((f) => f.kind !== opens && (fixtureDef(f.kind).sealsTarget?.(state, f) ?? false));
 }
 
 /** Shortest path for a mover from a to b by static passability, or null. Ties break N, E, S, W. */
@@ -322,6 +331,19 @@ export function allWatches(state: State): Watch[] {
 /** True if watcher `by` ignores this thief wherever it stands, as guards ignore a disguised Grifter (the concealed hook). */
 export function concealedFrom(state: State, thief: Thief, by: string): boolean {
   return allMechanics().some((m) => m.concealed?.(state, thief, by));
+}
+
+/**
+ * The way a mechanic holds this guard this security phase (the holds hook),
+ * or null: the first answer in mechanic id order wins. guard.ts keeps a held
+ * guard in place; the player's view marks it.
+ */
+export function heldFacing(state: State, g: Guard): Dir | null {
+  for (const m of allMechanics()) {
+    const facing = m.holds?.(state, g) ?? null;
+    if (facing) return facing;
+  }
+  return null;
 }
 
 /** Id of the first watcher that sees this thief now, or null. */
