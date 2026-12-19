@@ -20,6 +20,7 @@ import { check, step } from './step.ts';
 import { travelRoute } from './travel.ts';
 import type { Action, Dir, Point, State, Thief, ThiefKind } from './types.ts';
 import { knownState, playerView, type PlayerView } from './view.ts';
+import { moveRange } from './world.ts';
 
 export interface ActionChoice {
   kind: string;
@@ -315,9 +316,10 @@ function answer(p: Plan | null, tile: Point): TileAnswer {
     else if (rightAct?.loud) why = 'Click: nothing.';
     else if (thief.ap < p.moveCost) why = `${thiefDef(kind).name} has no AP left. End the turn or pick another thief.`;
     // A known guard, fixture or the piece within a move's tiles, such as a terminal beside the Hacker, is only
-    // named: whether anyone could stand there only the full state could tell. Farther, it is out of reach whatever it is.
-    else if (name && manhattan(tile, thief.pos) <= thiefDef(kind).move) why = null;
-    else why = `Out of ${thiefDef(kind).name}'s reach this move (${thiefDef(kind).move} tiles).`;
+    // named: whether anyone could stand there only the full state could tell. Farther, it is out of reach whatever
+    // it is. moveRange reads only who carries the piece and how heavy it is, which the crew knows.
+    else if (name && manhattan(tile, thief.pos) <= moveRange(state, thief)) why = null;
+    else why = `Out of ${thiefDef(kind).name}'s reach this move (${moveRange(state, thief)} tiles).`;
   }
 
   const right = rightAct && act(rightAct);
