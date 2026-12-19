@@ -2,7 +2,7 @@
 // shows (#11).
 
 import { describe, expect, it } from 'vitest';
-import { canWin, crewCount, crewReport, planAnswers, winningCrews } from './crews.ts';
+import { canWin, crewCount, crewKey, crewReport, planAnswers, winningCrews } from './crews.ts';
 import { allThieves, fixture, register } from './registry.ts';
 import { newState, parseMuseum } from './museum.ts';
 import { handMadeMuseum } from './museums/index.ts';
@@ -105,8 +105,6 @@ describe('canWin', () => {
 });
 
 describe('crewReport', () => {
-  const set = (crew: readonly string[]) => [...crew].sort().join('+');
-
   it('answers a winning crew with no suggestion, in any seating, and counts the other winners', () => {
     const m = museum(['guard g1 N 3,3'], LOCKED);
     const winners = winningCrews(m).length;
@@ -132,7 +130,7 @@ describe('crewReport', () => {
     expect(locked.map.id).toBe(open.map.id);
     expect(crewReport(locked, and('forger')).canWin).toBe(false);
     expect(crewReport(open, and('forger')).canWin).toBe(true);
-    expect(set(crewReport(locked, and('forger')).suggestion!)).not.toBe(set(and('forger')));
+    expect(crewKey(crewReport(locked, and('forger')).suggestion!)).not.toBe(crewKey(and('forger')));
   });
 });
 

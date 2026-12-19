@@ -161,15 +161,19 @@ export interface CrewReport {
   crews: number;
 }
 
+/** A crew as a set: the same thieves in any seating give the same key, such as "forger+muscle+safecracker". Saved best scores are keyed by it. */
+export const crewKey = (crew: readonly ThiefKind[]): string => [...crew].sort().join('+');
+
 // Winning crews per museum object, so a player trying crew after crew on one
 // museum pays for the search once. Keyed by object, not id: test museums share ids.
+// Relies on a museum never changing after it is parsed.
 const winnersOf = new WeakMap<Museum, ThiefKind[][]>();
 
 /** The player's question about a full crew: can it win here, and if not, which crew to try instead. */
 export function crewReport(museum: Museum, crew: readonly ThiefKind[]): CrewReport {
   let winners = winnersOf.get(museum);
   if (!winners) winnersOf.set(museum, (winners = winningCrews(museum)));
-  const mine = (c: readonly ThiefKind[]) => c.length === crew.length && c.every((k) => crew.includes(k));
+  const mine = (c: readonly ThiefKind[]) => crewKey(c) === crewKey(crew);
   const won = winners.some(mine);
   const kept = (c: ThiefKind[]) => c.filter((k) => crew.includes(k)).length;
   return {

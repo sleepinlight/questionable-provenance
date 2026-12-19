@@ -19,6 +19,7 @@ self.onmessage = (e: MessageEvent<CrewsQuestion>) => {
   if (!museums.has(seed)) museums.set(seed, museumFor(seed));
   const museum = museums.get(seed)!;
   if (!crew) {
+    // Any crew will do: the first report on a museum works out every winning crew, and crewReport remembers them.
     if (museum) crewReport(museum, []);
     return;
   }

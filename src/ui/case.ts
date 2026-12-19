@@ -14,6 +14,7 @@
 import type { BoardOverlay, BoardView, CreateBoardView } from '../board-view.ts';
 import {
   allThieves,
+  crewKey,
   crewSize,
   newState,
   planAnswers,
@@ -30,7 +31,7 @@ import {
 import { thiefColour } from '../look/index.ts';
 import { baseMove, CREW, CREW_ORDER, moveScale, portrait } from '../crew/index.ts';
 import { artworkCanvas, makeArtwork } from '../art/index.ts';
-import { crewKey, crewReports, type CrewReports } from './crews.ts';
+import { crewReports, type CrewReports } from './crews.ts';
 import { dailyNumber, museumFor } from './seeds.ts';
 import './case.css';
 

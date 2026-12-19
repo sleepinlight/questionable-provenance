@@ -1,11 +1,8 @@
 // Asks the crews worker (crews.worker.ts) the crewReport question, so the
 // screens never run the search on the main thread (#113, #169).
 
-import type { CrewReport, ThiefKind } from '../sim/index.ts';
+import { crewKey, type CrewReport, type ThiefKind } from '../sim/index.ts';
 import type { CrewsQuestion, CrewsReply } from './crews.worker.ts';
-
-/** A crew as a set: the same three thieves in any seating. */
-export const crewKey = (crew: readonly ThiefKind[]) => [...crew].sort().join('+');
 
 export interface CrewReports {
   /** Asks for this crew's report; the answer comes to onReport. */
@@ -25,7 +22,8 @@ export function crewReports(seed: string, onReport: (crew: ThiefKind[], report: 
   let failed = false;
   const post = (crew: ThiefKind[] | null) => worker.postMessage({ seed, crew } satisfies CrewsQuestion);
   worker.onmessage = (e: MessageEvent<CrewsReply>) => {
-    asked.splice(asked.findIndex((c) => crewKey(c) === crewKey(e.data.crew)), 1);
+    const i = asked.findIndex((c) => crewKey(c) === crewKey(e.data.crew));
+    if (i >= 0) asked.splice(i, 1);
     onReport(e.data.crew, e.data.report);
   };
   // A worker that fails to load or throws must not leave a screen waiting.
