@@ -18,6 +18,7 @@ import {
   fixtureName,
   inVan,
   moveOptions,
+  moveRange,
   reachOptions,
   newState,
   nextTurn,
@@ -327,9 +328,11 @@ class Heist {
     // A known fixture within a move's tiles, such as a terminal beside the Hacker, is named by the hint
     // (clickNote) and nothing more: whether anyone could stand there only the full state could tell.
     // Farther than a move's tiles, it is out of reach whatever it is, so the hint says so.
-    const beyond = Math.abs(tile.x - sel.pos.x) + Math.abs(tile.y - sel.pos.y) > thiefDef(sel.kind).move;
+    // moveRange reads only who carries the piece and how heavy it is, which the crew knows.
+    const range = moveRange(state, sel);
+    const beyond = Math.abs(tile.x - sel.pos.x) + Math.abs(tile.y - sel.pos.y) > range;
     if (!beyond && playerView(state).fixtures.some((f) => same(f.pos, tile))) return { kind: 'none', why: '' };
-    return { kind: 'none', why: `Out of ${name(sel.kind)}'s reach this move (${thiefDef(sel.kind).move} tiles).` };
+    return { kind: 'none', why: `Out of ${name(sel.kind)}'s reach this move (${range} tiles).` };
   }
 
   private key(e: KeyboardEvent): void {
