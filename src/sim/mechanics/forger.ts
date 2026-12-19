@@ -8,6 +8,7 @@ import { register } from '../registry.ts';
 import { MOVE, SWAP_AP } from '../tuning.ts';
 import type { Point, ThiefKind } from '../types.ts';
 import { fixtureOf, targetNextTo } from '../world.ts';
+import { challengeOn } from './wiring.ts';
 
 declare module '../types.ts' {
   interface EventKinds {
@@ -39,6 +40,11 @@ register({
         ctx.emit({ type: 'swapped', thief: thief.kind, at: { ...at } });
       },
       options: (_state, thief) => [{ kind: 'swap', thief: thief.kind }],
+      // Checking the fake against the piece; wired when the target's case is.
+      challenge(state) {
+        const c = fixtureOf(state, state.target.at!, 'case');
+        return c ? challengeOn(state, 'fake', c) : null;
+      },
     },
   ],
 });

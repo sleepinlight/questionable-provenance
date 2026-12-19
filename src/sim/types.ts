@@ -58,7 +58,13 @@ export interface FixtureKinds {}
 
 /** A fixture on the board: a door, a display case, later cameras, lasers, vents. */
 export type Fixture = {
-  [K in keyof FixtureKinds]: { id: string; kind: K; pos: Point } & FixtureKinds[K];
+  [K in keyof FixtureKinds]: {
+    id: string;
+    kind: K;
+    pos: Point;
+    /** A wired fixture's mini-game was fumbled past what it forgives (3.11). Set once, never cleared; absent until then. */
+    tripped?: true;
+  } & FixtureKinds[K];
 }[keyof FixtureKinds];
 
 export type FixtureKind = Fixture['kind'];
@@ -194,6 +200,13 @@ export interface Action {
   path?: Dir[];
   /** A target id, for mechanics that need one. */
   id?: string;
+  /**
+   * Missed attempts at the action's mini-game before the player won it
+   * (3.11). Absent means none: a screen leaves it out on a clean win, since
+   * check() refuses 0 and a replay keeps whatever count it is given. Only
+   * actions with a challenge take it; it never changes the AP the action costs.
+   */
+  fumbles?: number;
 }
 
 /** Event shapes by type. Mechanics augment this interface. */

@@ -4,12 +4,13 @@
 import { raiseAlarm } from './alarm.ts';
 import { add } from './grid.ts';
 import './mechanics/index.ts';
-import { actionCost, actionDef, allActions, allMechanics, thiefDef, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
+import { actionCost, actionDef, allActions, allMechanics, thiefDef, type Challenge, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
 import { nextRandom } from './rng.ts';
 import { footsteps, observe } from './sight.ts';
 import { AP_PER_TURN } from './tuning.ts';
 import type { Action, Dir, Point, SimEvent, State, StepResult } from './types.ts';
 import { allWatches, canEnter, crewMember, inVan, sees, tileIndex } from './world.ts';
+import { knownAt, playerView } from './view.ts';
 
 /** Why this action is illegal now, or null if step() will accept it. */
 export function check(state: State, action: Action): string | null {
@@ -24,7 +25,23 @@ export function check(state: State, action: Action): string | null {
   const cost = actionCost(def, state, action);
   if (thief.ap < cost) return `${def.kind} needs ${cost} AP, ${thief.ap} left`;
   if (def.skill && state.target.holder === thief.kind) return 'a thief carrying loot cannot use skills';
-  return def.check(state, action, thief);
+  const why = def.check(state, action, thief);
+  if (why || action.fumbles === undefined) return why;
+  if (!Number.isInteger(action.fumbles) || action.fumbles < 1) return 'fumbles must be a whole number above 0';
+  if (!def.challenge?.(state, action, thief)) return `${def.kind} has no mini-game to fumble here`;
+  return null;
+}
+
+/**
+ * The mini-game a legal action opens now (3.11), or null. It reads the full
+ * state, so it is for the rules, bots and tools only; screens and the info
+ * card read the challenge on each of ActionChoice.actions, which covers only what the crew knows.
+ */
+export function challengeFor(state: State, action: Action): Challenge | null {
+  if (action.kind === 'end' || action.thief === undefined) return null;
+  const def = actionDef(action.kind);
+  const thief = crewMember(state, action.thief);
+  return def && thief ? (def.challenge?.(state, action, thief) ?? null) : null;
 }
 
 /** Apply one action. Throws on an illegal action; call check() first to ask. */
@@ -39,8 +56,20 @@ export function step(state: State, action: Action): StepResult {
   } else {
     const def = actionDef(action.kind)!;
     const thief = crewMember(next, action.thief!)!;
+    // A wired fixture fumbled past what it forgives is tripped (3.11); the
+    // wiring mechanic's alarmTrigger starts the alarm in the sweep below.
+    // Fumbles never change the AP spent.
+    const c = action.fumbles ? challengeFor(next, action) : null;
     thief.ap -= actionCost(def, state, action);
     def.apply(ctx, action, thief);
+    if (c?.wired && action.fumbles! > c.forgiven) {
+      const f = next.fixtures.find((x) => x.id === c.fixture);
+      if (f) {
+        f.tripped = true;
+        // Named from what the crew knows, as moveBlocked names its blocker.
+        ctx.emit({ type: 'wireTripped', thief: thief.kind, fixture: f.id, at: { ...f.pos }, what: knownAt(playerView(next), f.pos) });
+      }
+    }
     ctx.sweep();
   }
   return { state: next, events };

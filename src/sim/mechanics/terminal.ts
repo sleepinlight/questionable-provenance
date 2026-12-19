@@ -93,6 +93,7 @@ register({
       glyph: (f) => (f.security ? 'q' : 'k'),
       name: (f) => (f.security ? 'security room terminal' : 'terminal'),
       blocksMove: () => true,
+      alarmWired: () => true,
     }),
   ],
   parse: {

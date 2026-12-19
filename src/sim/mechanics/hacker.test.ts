@@ -61,7 +61,7 @@ describe('the Hacker at a terminal (section 4)', () => {
     s = put(s, 'hacker', 2, 2);
     expect(legalActions(s)).toContainEqual(loop);
     const choice = actionChoices(s, 'hacker').find((c) => c.kind === 'loop')!;
-    expect(choice).toMatchObject({ cost: 1, perTurn: true, own: true, actions: [loop] });
+    expect(choice).toMatchObject({ cost: 1, perTurn: true, own: true, actions: [{ action: loop, cost: 1, challenge: null }] });
     expect(check(s, { ...loop, thief: 'safecracker' })).toMatch(/Safecracker cannot loop/);
     s = step(s, loop).state;
     expect(watched(s, { x: 4, y: 6 })).toBe(false);
@@ -285,7 +285,7 @@ describe('the Hacker switches off a laser line (#100)', () => {
   it('switches off every tile of the line, though only one tile is wired, for 1 AP every turn', () => {
     let s = ready();
     expect(canEnter(s, BEAM, sc)).toBe(false);
-    expect(actionChoices(s, 'hacker').find((c) => c.kind === 'cut')).toMatchObject({ cost: 1, perTurn: true, actions: [cut] });
+    expect(actionChoices(s, 'hacker').find((c) => c.kind === 'cut')).toMatchObject({ cost: 1, perTurn: true, actions: [{ action: cut }] });
     s = step(s, cut).state;
     expect(beam(s).every((f) => f.kind === 'laser' && laserCut(f) && f.hacked === 1)).toBe(true);
     expect(canEnter(s, BEAM, sc)).toBe(true);
