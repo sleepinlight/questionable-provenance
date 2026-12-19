@@ -1,5 +1,6 @@
 // Hand-made museums 2 and 3 (SPEC.md 6.1, issue #101): the fairness rules of
-// the Room features design on every hand-made museum, and checked-in wins.
+// the Room features design on every hand-made and saved museum, and
+// checked-in wins for museum 2 and for each saved museum (#191).
 
 import { describe, expect, it } from 'vitest';
 import { add, DIRS, same } from '../grid.ts';
@@ -107,5 +108,26 @@ describe('museum 2', () => {
   it('is won without the alarm through the service door', () => {
     const s = play(MUSEUM_2_SERVICE);
     expect([s.status, s.turn, s.alarm]).toEqual(['won', 17, null]);
+  });
+});
+
+/** One bot win per saved museum (#191), found by #181's search bot when the museum was saved, with the turn it ends on. */
+const SAVED_WINS: Record<string, [replay: string, turn: number]> = {
+  'afternoon-easy-1': ['qp1~afternoon-easy-1~AFS~Amove.pNNNNE_Amove.pNNNNN_end_Amove.pE_end_end_end_Amove.pNNNEE_Amove.pNNNNN_end_Amove.pWWW_Acrawl.a12-6_end_Amove.pS_Asmash.a11-7_end_Atake_Amove.pN_end_Acrawl.a18-6_Amove.pEEESS_end_Amove.pSSSSW_Amove.pWSSWS_end_Amove.pSSSSS_Amove.pSSS', 11],
+  'afternoon-hard-1': ['qp1~afternoon-hard-1~AFS~end_Amove.pEE_end_Smove.pESS_Smove.pESSW_end_Amove.pSSSSW_Smove.pWWSS_end_end_Amove.pSSSS_Smove.pSSWS_end_Amove.pSESSS_Smove.pEESS_Smove.pSWWW_end_Smove.pWWWW_Smove.pW_end_Smove.pW_end_Spick.a13-14_end_Smove.pSS_Ssmash.a13-16_end_Stake_end_end_Amove.pNNNW_Smove.pNNN_end_Smove.pEE_end_Smove.pEE_end_Amove.pNNNNN_Smove.pEE_end_Amove.pNNNN_Smove.pEE_end_Smove.pE_end_end_Smove.pNNW_end_end_Smove.pEENN_Smove.pNWWN_end_Smove.pNNNN_Shand.a21-1', 24],
+  'afternoon-normal-0': ['qp1~afternoon-normal-0~AFH~Amove.pNNNNE_Amove.pEEEE_end_Amove.pEE_end_Amove.pEE_end_Amove.pEENNN_Amove.pNNWWN_end_Amove.pNNEEE_Amove.pE_end_Amove.pEE_end_Amove.pEE_end_Amove.pEE_end_Amove.pEE_end_Amove.pEE_end_Amove.pENNNN_Amove.pNE_end_Acrawl.a22-9_Amove.pN_end_Asmash.a21-8_Atake_end_Amove.pS_Acrawl.a28-8_end_Amove.pSSSWS_Amove.pSSWWW_end_Amove.pWWWWW_Amove.pWW_end_Amove.pWW_end_Amove.pWW_end_Amove.pWSSEE_Amove.pSSS_end_end_end_Amove.pSSESS_Amove.pSSWWW_end_Amove.pWW_end_Amove.pWWWWW', 24],
+  'quick-easy-0': ['qp1~quick-easy-0~AFH~Amove.pNNNNN_Amove.pNENNN_end_Amove.pNE_end_Amove.pNNENE_Acrawl.a5-7_end_Amove.pEES_Asmash.a7-9_end_Atake_Amove.pNWW_end_Acrawl.a17-12_Amove.pSWWSS_end_Amove.pWSS_end_end_end_Amove.pSSWSS_Amove.pSSSS', 10],
+  'quick-hard-0': ['qp1~quick-hard-0~AGS~end_end_Smove.pESSS_Smove.pESSW_end_Smove.pWWSS_Smove.pSWSS_end_Smove.pSSES_Smove.pSSSS_end_Smove.pWWWW_Smove.pW_end_Amove.pESSSS_Amove.pSSSSW_Gmove.pSSSS_Gmove.pSSSS_Spick.a10-18_end_Smove.pWW_Ssmash.a8-18_end_Stake_Smove.pEE_end_Smove.pNN_Smove.pEE_end_Smove.pEE_end_Smove.pEN_end_Smove.pNN_Smove.pWN_end_Smove.pNN_Smove.pNN_end_end_end_end_end_Amove.pNW_Amove.pES_Gmove.pNNNN_Gmove.pNNN_Smove.pSE_end_Amove.pNW_end_Aknock_Gknock_Gmove.pNE_end_Gknock_Smove.pNN_Smove.pNN_end_Smove.pNN_Smove.pNN', 23],
+  'quick-normal-3': ['qp1~quick-normal-3~AFS~Amove.pENNNN_Amove.pNNNNN_Fmove.pE_end_Amove.pN_end_end_end_Amove.pNNNEN_Amove.pNNE_end_Acrawl.a7-6_Amove.pE_end_Asmash.a8-7_Atake_end_Amove.pW_Acrawl.a17-8_end_Amove.pSWSS_end_Amove.pSWSSS_Amove.pSSSES_end_Amove.pSSSSS', 11],
+};
+
+describe('saved museums', () => {
+  it('each has a checked-in win', () => {
+    expect(Object.keys(SAVED_WINS).sort()).toEqual([...savedIds]);
+  });
+
+  it.each(Object.entries(SAVED_WINS))('%s is won', (_, [replay, turn]) => {
+    const s = play(replay);
+    expect([s.status, s.turn]).toEqual(['won', turn]);
   });
 });
