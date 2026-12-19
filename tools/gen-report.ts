@@ -136,11 +136,11 @@ export async function genReport(o: GenReportOptions, out: (s: string) => void): 
             const won = await search(newState(g.museum, seat, seed));
             if (!won.won) continue;
             const calm = await search(newState({ ...g.museum, guards: [], npcs: [] }, seat, seed));
-            return { won: true as const, turns: won.state.turn, waiting: calm.won ? won.state.turn - calm.state.turn : null };
+            return { trio, won: true as const, turns: won.state.turn, waiting: calm.won ? won.state.turn - calm.state.turn : null };
           }
           const last = await search(newState(g.museum, trio, seed));
           disagreements.push(`- ${seed} (${r.size}, ${r.difficulty}), ${letters(trio)}: no win in any seating. Best try: \`${encodeReplay({ seed, crew: trio, actions: last.actions })}\``);
-          return { won: false as const, turns: null, waiting: null };
+          return { trio, won: false as const, turns: null, waiting: null };
         }),
       ),
     ),
@@ -154,6 +154,16 @@ export async function genReport(o: GenReportOptions, out: (s: string) => void): 
       `| ${r.size} | ${r.difficulty} | ${results.length} | ${won.length} | ${results.length - won.length} | ${median(won.map((x) => x.turns!)) ?? '-'} | ${median(won.flatMap((x) => (x.waiting === null ? [] : [x.waiting]))) ?? '-'} |`,
     );
   });
+  out('');
+  out('Wins per thief: of the sampled trios with the thief in them, how many the bot won.');
+  out('');
+  out('| Thief | Sampled | Won |');
+  out('| --- | --- | --- |');
+  const results = confirmed.flat();
+  for (const t of thieves) {
+    const mine = results.filter((x) => x.trio.includes(t.kind));
+    out(`| ${t.name} | ${mine.length} | ${mine.filter((x) => x.won).length} |`);
+  }
   out('');
   out(disagreements.length ? `${disagreements.length} of ${played} sampled trios disagree with the graph check:` : `No disagreements in ${played} sampled trios.`);
   for (const d of disagreements) out(d);
