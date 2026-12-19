@@ -207,8 +207,8 @@ describe('cutaway', () => {
     const { map } = handMadeMuseum('museum-1');
     const layout = buildLayout(map);
     const faceOn = (x: number, z: number) => layout.walls.find((w) => w.kind === 'face' && w.x0 <= x && x <= w.x1 && w.z0 <= z && z <= w.z1);
-    // East of the gallery door at 17,10, in a wall running east to west.
-    expect(faceOn(18.25, 11)?.h).toBe(SIZE.wallTall);
+    // East of the gallery door at 17,11, in a wall running east to west.
+    expect(faceOn(18.25, 12)?.h).toBe(SIZE.wallTall);
     // East of the front door at 17,5.
     expect(faceOn(18.25, 6)?.h).toBe(SIZE.wallTall);
     // South of the store door at 8,8, in a wall running north to south.
@@ -219,11 +219,11 @@ describe('cutaway', () => {
     const { map } = handMadeMuseum('museum-1');
     const layout = buildLayout(map);
     const faceOn = (x: number, z: number) => layout.walls.find((w) => w.kind === 'face' && w.x0 <= x && x <= w.x1 && w.z0 <= z && z <= w.z1);
-    // The long gallery (rows 11-12) has its north wall on row 10 and its
-    // south wall on row 13, which faces the cabinet and the wall mass.
-    expect(faceOn(12.5, 11)?.h).toBe(SIZE.wallTall);
-    // The building's south wall faces the grounds: a stub.
-    expect(faceOn(12.5, 17)?.h).toBe(SIZE.wallStub);
+    // The long gallery (rows 12-15) has its north wall on row 11 and its
+    // south wall on row 16, which faces the cabinet and the wall mass.
+    expect(faceOn(12.5, 12)?.h).toBe(SIZE.wallTall);
+    // The building's south wall east of the cabinet faces the grounds: a stub.
+    expect(faceOn(20.5, 17)?.h).toBe(SIZE.wallStub);
   });
 });
 

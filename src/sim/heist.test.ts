@@ -9,21 +9,23 @@ import { hashValue, nextRandom } from './rng.ts';
 import { legalActions, step } from './step.ts';
 import { renderText } from './text.ts';
 import { score } from './score.ts';
-import { SCORE } from './tuning.ts';
-import type { State } from './types.ts';
-import { inVan, passable } from './world.ts';
+import { LOW_COVER_RANGE, SCORE } from './tuning.ts';
+import type { Point, State } from './types.ts';
+import { allWatches, inVan, passable } from './world.ts';
+import { fixtureDef } from './registry.ts';
+import { add, chebyshev, DIRS } from './grid.ts';
 
-/** The hand-written win on museum 1: the Safecracker picks the service door, cracks the case and walks back. */
+/** A win on museum 1: the Safecracker comes in by the front door between the lobby guard's laps, cracks the case while the gallery guard is round the sculpture, and walks back the same way. */
 export const MUSEUM_1_WIN =
-  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_Smove.pEENN_end_Smove.pNNNN_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_end_Smove.pW_end_end_Smove.pNNEN_Smove.pNNEE_end_Smove.pNNEN_Smove.pNNNW_end_Smove.pNNNN_Smove.pNWWW_end_Smove.pW';
 
-/** A ghost win with the Forger: the Safecracker picks and cracks, the Forger crosses the gallery behind g2 and swaps. */
+/** A ghost win with the Forger: she takes the Safecracker's way in and swaps the piece for her fake. */
 export const MUSEUM_1_FORGER_GHOST =
-  'qp1~museum-1~FSM~Smove.pEEES_Smove.pSS_Fmove.pEEEE_Fmove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pSWWS_Fmove.pSSSS_Fmove.pSS_end_Smove.pSEES_Smove.pSS_Fmove.pWW_end_Scrack.a8-14_end_Smove.pSW_Fmove.pSSEE_Fmove.pSSS_end_Fswap_end_Fmove.pNNNW_Fmove.pWNNN_Smove.pNENN_Smove.pNWWN_end_Fmove.pEENN_Fmove.pNNNN_Smove.pNNEE_Smove.pNNNN_end_Fmove.pNWW';
+  'qp1~museum-1~MSF~Fmove.pEEEE_Fmove.pSSS_end_Fmove.pSSES_Fmove.pSSS_end_end_Fmove.pWSSW_Fmove.pWSS_end_Fmove.pSWSS_Fmove.pE_end_Fswap_end_end_end_Fmove.pW_end_end_Fmove.pNNEN_Fmove.pNNEE_end_Fmove.pNNEN_Fmove.pNNNW_end_Fmove.pNNNN_Fmove.pNWWW_end_Fmove.pW';
 
-/** The alarm starts and the crew still escapes: the Safecracker waits in the store with the piece until the night clock runs out, then walks out past the hunt. */
+/** The alarm starts and the crew still escapes: the Safecracker waits with the piece in the gallery's east corner until the night clock runs out, lets the hunt pass him on its way to the cabinet, then walks out through the lobby. */
 export const MUSEUM_1_ALARM_ESCAPE =
-  'qp1~museum-1~MSF~Smove.pEEES_Smove.pSS_end_Spick.a7-5_end_Smove.pSSSS_Smove.pWWS_end_Smove.pSSEE_Smove.pSSS_end_Scrack.a8-14_end_Stake_Smove.pNNWW_end_Smove.pNNNN_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pEENN_Smove.pNNNN_end_Smove.pWWN';
+  'qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_Smove.pW_Smove.pNNWW_end_Smove.pNNNE_Smove.pEEEE_end_Smove.pEEEE_Smove.pESSS_end_end_end_end_end_end_end_end_end_end_end_end_end_end_Smove.pNNNW_Smove.pWWWW_end_Smove.pNNWN_Smove.pNNNE_end_Smove.pNNNN_Smove.pNWWW_end_Smove.pW';
 
 function play(text: string): State {
   const r = decodeReplay(text);
@@ -42,10 +44,10 @@ describe('museum 1', () => {
     expect(s.map.rooms.map((r) => r.name)).toEqual(['Store', 'Lobby', 'Long Gallery', 'Cabinet']);
   });
 
-  it('is won by the checked-in replay in 8 turns', () => {
+  it('is won by the checked-in replay in 14 turns', () => {
     const s = play(MUSEUM_1_WIN);
     expect(s.status).toBe('won');
-    expect(s.turn).toBe(8);
+    expect(s.turn).toBe(14);
   });
 
   it('is won with the alarm running: the night clock starts it while the piece is still inside, and nobody is arrested', () => {
@@ -66,10 +68,73 @@ describe('museum 1', () => {
   it('is won as a ghost by the Forger replay: the fake hangs in the case and the alarm never starts', () => {
     const s = play(MUSEUM_1_FORGER_GHOST);
     expect(s.status).toBe('won');
-    expect(s.turn).toBe(10);
+    expect(s.turn).toBe(14);
     expect(s.alarm).toBeNull();
     expect(s.target.holder).toBe('forger');
     expect(s.fixtures.find((f) => f.kind === 'case')).toMatchObject({ open: true, fake: true });
+  });
+});
+
+/**
+ * Low cover in museum 1 (#81): the Safecracker comes in by the front door and
+ * stands behind the crossing bench at 18,13 as the gallery guard turns the
+ * corner at 14,12, 4 tiles away and facing him. It is a hiding spot for one
+ * turn, not a route: on his next step the guard is within 3 tiles and sees
+ * over the bench.
+ */
+export const MUSEUM_1_BENCH_COVER =
+  'qp1~museum-1~SMF~end_end_end_Smove.pEEE_end_Smove.pEEES_Smove.pSSSS_end_Smove.pESSS_Smove.pSWSS_end_Smove.pES_end';
+
+describe('museum 1 low cover', () => {
+  it('hides a thief behind the crossing bench from the gallery guard 4 tiles away, and only the bench does', () => {
+    const r = decodeReplay(MUSEUM_1_BENCH_COVER);
+    let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
+    for (const a of r.actions) {
+      const { state, events } = step(s, a);
+      expect(events.filter((e) => e.type === 'seen' || e.type === 'glimpsed')).toEqual([]);
+      s = state;
+    }
+    const thief = s.crew.find((t) => t.kind === 'safecracker')!;
+    const g2 = s.guards.find((g) => g.id === 'g2')!;
+    expect(thief.pos).toEqual({ x: 18, y: 13 });
+    expect(g2.pos).toEqual({ x: 14, y: 12 });
+    expect(chebyshev(g2.pos, thief.pos)).toBe(LOW_COVER_RANGE + 1);
+    expect(s.alarm).toBeNull();
+    const watchedBy = (st: State) => allWatches(st).find((w) => w.by === 'g2')!.tiles;
+    expect(watchedBy(s)).not.toContainEqual(thief.pos);
+    // The control: with the benches taken away, the guard sees that tile.
+    expect(watchedBy({ ...s, fixtures: s.fixtures.filter((f) => f.kind !== 'low') })).toContainEqual(thief.pos);
+  });
+});
+
+describe('every hand-made museum', () => {
+  // Fairness rule 5 of the Room features design: no camping spots. Every tile
+  // next to a fixture that gives cover is watched at some point in a full
+  // patrol cycle, or lies within LOW_COVER_RANGE of a tile a guard walks.
+  // Guard cones are sampled after each security phase, which is stricter
+  // than every tile of the walk.
+  it.each(handMadeIds)('%s has no camping spots behind low cover', (id) => {
+    const museum = handMadeMuseum(id);
+    let s = newState(museum, ['muscle', 'safecracker', 'forger'], id);
+    s.clock = 1000; // hold off the night clock: the patrols must never turn into a hunt
+    const watched = new Set<string>();
+    const walked: Point[] = s.guards.map((g) => g.pos);
+    const key = (p: Point) => `${p.x},${p.y}`;
+    const look = () => allWatches(s).forEach((w) => w.tiles.forEach((p) => watched.add(key(p))));
+    look();
+    for (let turn = 0; turn < 120; turn++) {
+      const r = step(s, { kind: 'end' });
+      for (const e of r.events) if (e.type === 'guardMoved') walked.push(...e.path);
+      s = r.state;
+      look();
+    }
+    expect(s.alarm).toBeNull();
+    const behind = s.fixtures
+      .filter((f) => fixtureDef(f.kind).covers)
+      .flatMap((f) => DIRS.map((d) => add(f.pos, d)))
+      .filter((p) => passable(s, p, { type: 'thief', kind: 'muscle' }));
+    const camping = behind.filter((p) => !watched.has(key(p)) && !walked.some((w) => chebyshev(w, p) <= LOW_COVER_RANGE));
+    expect(camping).toEqual([]);
   });
 });
 
@@ -127,15 +192,14 @@ describe('determinism (section 10)', () => {
   });
 
   it('holds with a move stopped by a guard the crew had not seen (#141)', () => {
-    // The Forger at 17,4 orders four tiles south; guard g1, out of sight at 17,8, stops her at 17,7.
-    const before =
-      'qp1~museum-1~MSF~Mmove.pNWW_Smove.pWWW_Smove.pE_Mmove.pESS_Fmove.pEEE_Fmove.pEESS_end_Mmove.pNN_Mmove.pSS_Fmove.pNE_Fmove.pE_Smove.pNEEE_Smove.pSSWW_end_Fmove.pESS_Mmove.pW_Fmove.pEEEE_Mmove.pNE_Smove.pEE_Smove.pEES_end';
+    // The Forger at 14,6 in the lobby orders east, south, south, west; guard g1, hidden by the column at 14,7, stands at 14,8 and stops her at 15,8.
+    const before = 'qp1~museum-1~MSF~Fmove.pEEE_Fmove.pESSS_end_Fmove.pSSWW_end_Fmove.pW';
     const s = play(before);
-    const blocked = step(s, { kind: 'move', thief: 'forger', path: ['S', 'S', 'S', 'S'] });
+    const blocked = step(s, { kind: 'move', thief: 'forger', path: ['E', 'S', 'S', 'W'] });
     expect(blocked.events.some((e) => e.type === 'moveBlocked')).toBe(true);
-    const replay = `${before}_Fmove.pSSSS_end_Mmove.pE_end`;
+    const replay = `${before}_Fmove.pESSW_end_Mmove.pE_end`;
     expect(hashValue(play(replay))).toBe(hashValue(play(replay)));
-    expect(hashValue(play(`${before}_Fmove.pSSSS`))).toBe(hashValue(blocked.state));
+    expect(hashValue(play(`${before}_Fmove.pESSW`))).toBe(hashValue(blocked.state));
   });
 });
 
@@ -166,8 +230,12 @@ describe('text rendering', () => {
     const s = newState(handMadeMuseum('museum-1'), ['muscle', 'safecracker', 'forger'], 'museum-1');
     const rows = renderText(s, { rulers: false }).split('\n');
     expect(rows[0]).toMatch(/^The Halloran Annexe · turn 1 · playing/);
-    expect(rows[2]).toBe('===MSF====================');
-    expect(rows[9]).toBe(',,#.....+........^....#,,,');
+    expect(rows[2]).toBe('===========MSF=============');
+    // The lobby guard walks east between the columns, which cut his cone.
+    expect(rows[8]).toBe(',,#.P...#..I**I..I..I...#,,');
+    expect(rows[9]).toBe(',,#.....+.>*****........#,,');
+    // Benches block no sight: the gallery guard's cone runs over them.
+    expect(rows[16]).toBe(',,#......*BB*...BB......#,,');
     expect(rows.join('\n')).toContain('*');
   });
 });
@@ -192,7 +260,7 @@ describe('crew size (section 4)', () => {
 
 describe('score (3.9)', () => {
   it('adds the ghost bonus to a win with no alarm', () => {
-    expect(score(play(MUSEUM_1_WIN))?.total).toBe(SCORE.loot.light - SCORE.perTurn * 8 + SCORE.ghost);
+    expect(score(play(MUSEUM_1_WIN))?.total).toBe(SCORE.loot.light - SCORE.perTurn * 14 + SCORE.ghost);
   });
 
   it('gives no ghost bonus once the alarm ran, and charges a thief outside the van as arrested', () => {
