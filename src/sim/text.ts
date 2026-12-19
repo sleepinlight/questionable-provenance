@@ -13,7 +13,7 @@
 import { same } from './grid.ts';
 import { fixtureDef, thiefDef } from './registry.ts';
 import type { Dir, State, Terrain } from './types.ts';
-import { guardAt, thiefAt, tileIndex, watchedIndices } from './world.ts';
+import { guardAt, targetSealed, thiefAt, tileIndex, watchedIndices } from './world.ts';
 
 const TERRAIN: Record<Terrain, string> = {
   wall: '#',
@@ -55,8 +55,7 @@ export function renderText(state: State, options: TextOptions = {}): string {
         ch = 'z';
       } else if (fixture) {
         const glyph = fixtureDef(fixture.kind).glyph(fixture);
-        const sealed = fixtureDef(fixture.kind).sealsTarget?.(state, fixture) ?? false;
-        ch = state.target.at && same(state.target.at, p) && !sealed ? '$' : glyph;
+        ch = state.target.at && same(state.target.at, p) && !targetSealed(state) ? '$' : glyph;
       } else if (state.target.at && same(state.target.at, p)) {
         ch = '$';
       } else if (watched.has(tileIndex(map, p))) {

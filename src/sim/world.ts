@@ -116,8 +116,17 @@ export function targetNextTo(state: State, from: Point, opens?: FixtureKind): st
   const at = state.target.at;
   if (!at) return 'the target is already taken';
   if (manhattan(at, from) > 1) return 'not next to the target';
-  if (fixturesAt(state, at).some((f) => f.kind !== opens && fixtureDef(f.kind).sealsTarget?.(state, f))) return 'the target is sealed';
+  if (targetSealed(state, opens)) return 'the target is sealed';
   return null;
+}
+
+/**
+ * True while a fixture on the target's tile seals it, such as a closed display
+ * case (its sealsTarget hook). `opens` is a fixture kind left out, as in targetNextTo.
+ */
+export function targetSealed(state: State, opens?: FixtureKind): boolean {
+  const at = state.target.at;
+  return !!at && fixturesAt(state, at).some((f) => f.kind !== opens && (fixtureDef(f.kind).sealsTarget?.(state, f) ?? false));
 }
 
 /** Shortest path for a mover from a to b by static passability, or null. Ties break N, E, S, W. */
