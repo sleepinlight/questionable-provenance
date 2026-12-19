@@ -8,9 +8,9 @@ import type { AlarmCause, MuseumMap, Point, SimEvent, State, Terrain } from './t
 
 const scaled = (full: number, map: MuseumMap) => Math.max(1, Math.round((full * (map.width + map.height)) / FULL_SIZE));
 
-/** Turns on the night clock at the start of a heist on this map (3.2). */
+/** Turns on the night clock at the start of a heist on this map (3.2): the museum's own count, or scaled by size. */
 export function nightClock(map: MuseumMap): number {
-  return scaled(NIGHT_CLOCK, map);
+  return map.clock ?? scaled(NIGHT_CLOCK, map);
 }
 
 /** Turns from the alarm to the police arriving on this map (3.6). */

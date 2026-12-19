@@ -105,7 +105,7 @@ function cmdText(args: Args, out: (s: string) => void): number {
   if (!ref) throw new Error('usage: text <museum | replay>');
   if (ref.includes('~')) return cmdReplay({ positional: [ref], flags: new Map() }, out);
   const museum = loadMuseum(ref);
-  out(renderText(newState(museum, allThieves().slice(0, museum.start.length).map((t) => t.kind), museum.map.id)));
+  out(renderText(newState(museum, allThieves().slice(0, crewSize(museum)).map((t) => t.kind), museum.map.id)));
   return 0;
 }
 

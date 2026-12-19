@@ -274,8 +274,8 @@ describe('crew size (section 4)', () => {
     const museum = handMadeMuseum('museum-1');
     expect(crewSize(museum)).toBe(3);
     // More van tiles than the crew size do not ask for more thieves; fewer cap it.
-    expect(crewSize({ ...museum, start: [...museum.start, { x: 6, y: 1 }] })).toBe(3);
-    expect(crewSize({ ...museum, start: museum.start.slice(0, 2) })).toBe(2);
+    expect(crewSize({ ...museum, vans: [[...museum.vans[0]!, { x: 6, y: 1 }]] })).toBe(3);
+    expect(crewSize({ ...museum, vans: [museum.vans[0]!.slice(0, 2)] })).toBe(2);
   });
 
   it('is the smallest crew the rules accept (Chaya, #89)', () => {
@@ -283,7 +283,7 @@ describe('crew size (section 4)', () => {
     expect(() => newState(museum, ['muscle', 'safecracker'], 'museum-1')).toThrow(/needs 3, the crew is 2/);
     expect(newState(museum, ['muscle', 'safecracker', 'forger'], 'museum-1').crew).toHaveLength(3);
     // A van with two tiles takes a crew of two.
-    expect(newState({ ...museum, start: museum.start.slice(0, 2) }, ['muscle', 'safecracker'], 'museum-1').crew).toHaveLength(2);
+    expect(newState({ ...museum, vans: [museum.vans[0]!.slice(0, 2)] }, ['muscle', 'safecracker'], 'museum-1').crew).toHaveLength(2);
   });
 });
 
