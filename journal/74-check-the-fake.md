@@ -4,8 +4,8 @@ Built the Forger's mini-game in `src/ui/minigames/fake.ts`, on the overlay from 
 
 The sim side was already done in #70: the swap's challenge is played on the target's case, so it is wired exactly when the frame is.
 
-Proof: a unit test that every seed and level gives three separate differences; Playwright cases for the flag off, the game's own switch off, the same puzzle twice and a solver win on museums 1 and 2, a miss, and three fumbles tripping the wired case (`Fswap.f3`). A scratch run had the solver win all three levels on six museums' pieces. Recording of a swap with two fumbles.
+Proof: a unit test that every seed and level gives three separate differences; Playwright cases for the flag off, the game's own switch off, the same puzzle twice and a solver win on museums 1 and 2, every museum's piece solved at all three levels through the heist's test hook (with a seed drawing the same pictures after a reload), a miss, and three fumbles tripping the wired case (`Fswap.f3`). Recording of a swap with two fumbles. Fun review caught that a click on an already found difference counted as a miss; fixed.
 
 Surprised by: the overlay's first API had no click positions; #71 added `press(t, at)`, `key`, a point solver and `target` on request.
 
-Not done: only museums 1 and 2 have a checked-in Forger replay, so the browser test reaches the real swap there only, at level 2. Levels 1 and 3 have no preset using them until #75.
+Not done: levels 1 and 3 have no preset using them until #75. Easy allows 12 s, past SPEC 3.11's "2 to 10 seconds"; logged for Andy. Nobody has played it on a MacBook yet.
