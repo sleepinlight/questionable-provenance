@@ -191,7 +191,7 @@ class Heist {
     this.view = opts.createView(board);
     this.view.onInput((input) => this.input(input));
     this.view.show(playerView(this.state));
-    this.selected = this.state.crew.find((t) => t.ap > 0)?.kind ?? null;
+    this.selected = this.ready();
 
     forecast.addEventListener('click', () => this.toggleForecast());
     undo.addEventListener('click', () => this.undo());
@@ -446,6 +446,11 @@ class Heist {
 
   // ---- what to draw --------------------------------------------------------
 
+  /** The first thief who can still act this turn, or null: who the card shows at the start and after an arrest. */
+  private ready(): ThiefKind | null {
+    return this.state.crew.find((t) => t.ap > 0)?.kind ?? null;
+  }
+
   private selectedThief() {
     return this.state.crew.find((t) => t.kind === this.selected) ?? null;
   }
@@ -512,7 +517,7 @@ class Heist {
     const state = this.state;
     // An arrested thief leaves the crew (3.6), so her card and marks go with her: the next thief who can act takes over.
     if (this.selected && !this.selectedThief()) {
-      this.selected = state.crew.find((t) => t.ap > 0)?.kind ?? null;
+      this.selected = this.ready();
       this.cardAct = null;
     }
     this.view.setOverlay(this.overlay());
