@@ -4,8 +4,7 @@
 import { raiseAlarm } from './alarm.ts';
 import { add } from './grid.ts';
 import './mechanics/index.ts';
-import { wireTrips } from './mechanics/wiring.ts';
-import { actionCost, actionDef, allActions, allMechanics, thiefDef, type Challenge, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
+import { actionCost, actionDef, allActions, allMechanics, thiefDef, wireTrips, type Challenge, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
 import { nextRandom } from './rng.ts';
 import { footsteps, observe } from './sight.ts';
 import { AP_PER_TURN } from './tuning.ts';
