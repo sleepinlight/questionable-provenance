@@ -74,7 +74,8 @@
 
 .minigame-say {
   margin: 0;
-  min-height: 2.6em;
+  /* Room for the longest message, so the panel keeps its height in every phase. */
+  min-height: 4.05em;
   line-height: 1.35;
 }
 
@@ -90,10 +91,6 @@
   color: var(--note);
   text-transform: uppercase;
   letter-spacing: 0.12em;
-}
-
-.minigame-go[hidden] {
-  display: none;
 }
 
 .minigame-go:hover,

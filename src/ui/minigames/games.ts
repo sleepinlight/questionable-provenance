@@ -6,6 +6,7 @@ import { dial } from './dial.ts';
 import { fake } from './fake.ts';
 import type { GameDef } from './game.ts';
 import { lift } from './lift.ts';
+import { pins } from './pins.ts';
 import { wires } from './wires.ts';
 
-export const GAMES: Record<string, GameDef> = { dial, fake, lift, wires };
+export const GAMES: Record<string, GameDef> = { dial, fake, lift, pins, wires };
