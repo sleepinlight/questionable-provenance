@@ -34,13 +34,15 @@ async function solve(page: Page): Promise<void> {
 }
 
 test('the chase switch decides whether a new heist plays it, and the replay records it', async ({ page }) => {
-  await page.goto('/?seed=museum-1&crew=MSF&view=2d');
-  await expect.poll(() => page.evaluate(() => window.heist!.replay())).toBe('qp1~museum-1~MSF~');
+  const replayAt = async (url: string) => {
+    await page.goto(url);
+    await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
+    return page.evaluate(() => window.heist!.replay());
+  };
+  expect(await replayAt('/?seed=museum-1&crew=MSF&view=2d')).toBe('qp1~museum-1~MSF~');
   // The master switch alone does not turn the chase on: it has its own switch, off by default.
-  await page.goto('/?seed=museum-1&crew=MSF&view=2d&minigames=on');
-  await expect.poll(() => page.evaluate(() => window.heist!.replay())).toBe('qp1~museum-1~MSF~');
-  await page.goto(`/?seed=museum-1&crew=MSF&view=2d${CHASE}`);
-  await expect.poll(() => page.evaluate(() => window.heist!.replay())).toBe('qp1~museum-1~MSFg~');
+  expect(await replayAt('/?seed=museum-1&crew=MSF&view=2d&minigames=on')).toBe('qp1~museum-1~MSF~');
+  expect(await replayAt(`/?seed=museum-1&crew=MSF&view=2d${CHASE}`)).toBe('qp1~museum-1~MSFg~');
 });
 
 test('without the chase the police lose the heist, as on main', async ({ page }) => {
@@ -109,4 +111,17 @@ test('a stumble has no second try: the runner is arrested, and the holder stumbl
   await expect(page.locator('.heist[data-status="lost"]')).toHaveCount(1);
   await expect.poll(() => page.evaluate(() => window.heist!.replay())).toBe(`${BEFORE_POLICE}_end_Frun.f1_Srun.f1`);
   await expect(page.locator('.heist-banner')).toContainText('stumbled in the getaway with the piece');
+});
+
+test('the solver wins Run for the van at every level, over several courses', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto(`/?view=2d&seed=museum-1&crew=MSF${CHASE}`);
+  await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
+  for (const level of [1, 2, 3]) {
+    for (const seed of ['0a1b2c3d', '7f00e1a9', 'c0ffee42']) {
+      const fumbles = page.evaluate(({ level, seed }) => window.heist!.minigame({ game: 'run', level, seed, once: true, forgiven: 0 }), { level, seed });
+      await solve(page);
+      expect(await fumbles, `level ${level}, seed ${seed}`).toBe(0);
+    }
+  }
 });
