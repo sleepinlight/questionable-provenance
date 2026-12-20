@@ -205,9 +205,11 @@ test('an arrest shows a pop-up naming the thief before they leave the board', as
   await expect(card).toHaveText(/Arrested!\s*The Forger has been removed from play\./);
   // The arrest plays inside the step: the screen is still busy, so the thief is still drawn.
   await expect(page.locator('.heist')).toHaveAttribute('data-busy', 'true');
-  await page.waitForTimeout(600);
+  // Wait for the zoom, not a fixed time: on a slow CI renderer GSAP's clock runs
+  // behind the wall clock (#210). The card holds well past the zoom's end.
+  await expect.poll(spacing, { timeout: 15_000 }).toBeGreaterThan(before * 1.2);
+  await expect(card).toHaveCount(1);
   await page.screenshot({ path: 'screenshots/board3d-arrest.png' });
-  expect(await spacing()).toBeGreaterThan(before * 1.2);
   await page.keyboard.press('Space');
   await settled(page);
   expect(Math.abs((await spacing()) - before)).toBeLessThan(1);
