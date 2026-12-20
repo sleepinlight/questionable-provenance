@@ -11,7 +11,8 @@
 // Every game name gets its switch with no edit here. A switch given in the
 // address is saved in this browser and lasts until it is given again, so it
 // can go on any page. With nothing saved, the master switch is MINIGAMES
-// below, and a game's switch is its entry in GAME_DEFAULTS, else on. The game
+// below, and a game's switch is its entry in GAME_DEFAULTS, else on if the
+// game is marked ready (game.ts) and off if not. The game
 // has no backend, so a switch flips the game in the browser it is given in.
 //
 // With the master switch off the title screen offers no setting and the heist
@@ -22,6 +23,7 @@
 // wider windows) or Off (every attempt is clean).
 
 import type { Store } from '../store.ts';
+import { GAMES } from './games.ts';
 
 /** The master switch's default: mini-games ship turned off until they are ready. */
 const MINIGAMES = false;
@@ -35,7 +37,7 @@ export type MinigameSetting = (typeof SETTINGS)[number];
 export interface MinigameFlags {
   /** The master switch. */
   all: boolean;
-  /** Each game's own switch, where one was given; the rest take GAME_DEFAULTS, else on. */
+  /** Each game's own switch, where one was given; the rest take GAME_DEFAULTS, else whether the game is ready. */
   games: Record<string, boolean>;
 }
 
@@ -71,9 +73,9 @@ export function minigameFlags(params: URLSearchParams, store: Store): MinigameFl
   return flags;
 }
 
-/** The game's own switch, whatever the master switch says: the one given, else its entry in GAME_DEFAULTS, else on. */
+/** The game's own switch, whatever the master switch says: the one given, else its entry in GAME_DEFAULTS, else whether the game is ready. */
 export function gameSwitch(flags: MinigameFlags, game: string): boolean {
-  return flags.games[game] ?? GAME_DEFAULTS[game] ?? true;
+  return flags.games[game] ?? GAME_DEFAULTS[game] ?? GAMES[game]?.ready === true;
 }
 
 /** Whether this game plays: the master switch and its own switch are both on. */

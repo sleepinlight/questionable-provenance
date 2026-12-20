@@ -71,4 +71,11 @@ export interface GameDef {
   how: string;
   /** Start a go, drawing into svg (viewBox 0 0 420 220). */
   start(svg: SVGSVGElement, o: GameStart): GameRun;
+  /**
+   * Ready to be turned on: the game has passed its MacBook playtest. Only
+   * ready games get a row on the switches screen and play when all
+   * mini-games are on; a game that is not ready plays only where its own
+   * switch is given, such as ?minigame-fake=on. Absent means not ready.
+   */
+  ready?: boolean;
 }
