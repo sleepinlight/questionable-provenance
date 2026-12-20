@@ -153,6 +153,13 @@ export interface Challenge {
   forgiven: number;
   /** One line for the info card, such as "Wired: third fumble trips the alarm." */
   note: string;
+  /** No retry: the first fumble is final, as in the getaway chase (3.6). Absent means the player retries until a win. */
+  once?: boolean;
+}
+
+/** True if this many fumbles on this challenge trip its fixture's wiring (3.11): the one home of the rule, for step and the overlay. */
+export function wireTrips(c: Challenge, fumbles: number): boolean {
+  return c.wired && fumbles > c.forgiven;
 }
 
 export type FixtureOf<K extends FixtureKind> = Extract<Fixture, { kind: K }>;
