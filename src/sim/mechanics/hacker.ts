@@ -10,6 +10,11 @@
 // long a hold lasts is in terminal.ts. Everything lets go the moment she
 // moves. The monitors show guards only in the turn she pays for, security
 // phase included: they are knowledge, not a device, so they need no grace.
+//
+// Logging in (3.11): her first terminal action each time she sits down opens
+// the "wires" mini-game on that terminal, which is always wired. Staying on,
+// renewing a hold or switching to another device without moving, never asks
+// again; moving stands her up.
 
 import { same } from '../grid.ts';
 import { register, type ActionDef } from '../registry.ts';
@@ -18,8 +23,13 @@ import type { Fixture, FixtureKind, Point, State, Thief, ThiefKind } from '../ty
 import { fixtureOf } from '../world.ts';
 import { cutLine } from './laser.ts';
 import { hold, release, terminalsNextTo, type Held } from './terminal.ts';
+import { challengeOn } from './wiring.ts';
 
 declare module '../types.ts' {
+  interface Thief {
+    /** The Hacker has worked a terminal since she last moved, so she is logged in. Absent otherwise. */
+    seated?: true;
+  }
   interface EventKinds {
     /** The Hacker took or renewed hold of a wired device. */
     deviceHeld: { thief: ThiefKind; at: Point };
@@ -32,6 +42,15 @@ declare module '../types.ts' {
  * The device kind each holding action works on, and how it is held: one
  * fixture, or a whole laser line through the rule laser.ts exports.
  */
+/**
+ * The log-in this terminal action opens (3.11): "wires" on the first terminal
+ * next to her that `uses` accepts, or null once she is seated.
+ */
+function logIn(state: State, thief: Thief, uses: (t: Extract<Fixture, { kind: 'terminal' }>) => boolean) {
+  const t = thief.seated ? undefined : terminalsNextTo(state, thief.pos).find(uses);
+  return t ? challengeOn(state, 'wires', t) : null;
+}
+
 const DEVICES: Record<string, { kind: FixtureKind; take: (state: State, f: Fixture & Held) => void }> = {
   loop: { kind: 'camera', take: hold },
   override: { kind: 'edoor', take: hold },
@@ -58,10 +77,12 @@ function holding(kind: string, label: string, note: string, needs: string): Acti
       if (f.hacked === state.turn) return 'already held this turn';
       return null;
     },
+    challenge: (state, action, thief) => logIn(state, thief, (t) => t.wired.some((p) => same(p, action.at!))),
     apply(ctx, action, thief) {
       const f = target(ctx.state, action.at)!;
       release(ctx.state, f);
       take(ctx.state, f);
+      thief.seated = true;
       ctx.emit({ type: 'deviceHeld', thief: thief.kind, at: { ...f.pos } });
     },
     options(state, thief) {
@@ -84,7 +105,10 @@ register({
   thief: { kind: 'hacker', letter: 'H', name: 'Hacker', move: MOVE.hacker, heavy: 'slow' },
   // She works from the chair: every effect ends the moment she moves.
   onEnter(ctx, mover) {
-    if (mover.type === 'thief' && mover.kind === 'hacker') release(ctx.state);
+    if (mover.type === 'thief' && mover.kind === 'hacker') {
+      release(ctx.state);
+      delete ctx.state.crew.find((t) => t.kind === 'hacker')!.seated;
+    }
   },
   actions: [
     holding(
@@ -119,9 +143,11 @@ register({
         if (state.monitors === state.turn) return 'already watching this turn';
         return null;
       },
+      challenge: (state, _action, thief) => logIn(state, thief, (t) => t.security),
       apply(ctx, _action, thief) {
         release(ctx.state);
         ctx.state.monitors = ctx.state.turn;
+        thief.seated = true;
         ctx.emit({ type: 'monitorsWatched', thief: thief.kind, at: { ...securityNextTo(ctx.state, thief)!.pos } });
       },
       options: (_state, thief) => [{ kind: 'monitors', thief: thief.kind }],
