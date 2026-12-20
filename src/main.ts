@@ -149,7 +149,7 @@ function show(params: URLSearchParams): void {
   } else {
     void mount(
       import('./ui/title.ts').then(({ showTitle }) => () => {
-        const stop = showTitle(root, { go });
+        const stop = showTitle(root, { go, params, store });
         return () => (stop(), root.remove());
       }),
     );

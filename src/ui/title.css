@@ -110,6 +110,18 @@
   color: var(--note);
 }
 
+.title-minigames {
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+
+.title-minigames em {
+  flex-basis: 100%;
+  padding-left: 96px;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
 .title-tutorials {
   display: flex;
   flex-direction: column;

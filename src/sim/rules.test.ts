@@ -654,4 +654,14 @@ describe('what a click on a tile does, as the crew knows it (#141, #162)', () =>
     expect(a.blocked).toEqual(['Pick lock: needs 2 AP, 1 left.']);
     expect(a.note).toContain('Pick lock: needs 2 AP, 1 left.');
   });
+
+  it("hands the heist screen a click's mini-game with the click (#71)", () => {
+    // The Safecracker beside museum 1's mechanical lock at 7,5 with 2 AP: the click picks it, an unwired pin game.
+    const r = decodeReplay('qp1~museum-1~MSF~Smove.pSWWW_Smove.pWWSS_end');
+    let s = newState(handMadeMuseum(r.seed), r.crew, r.seed);
+    for (const a of r.actions) s = step(s, a).state;
+    const a = tileAnswer(s, 'safecracker', { x: 7, y: 5 });
+    expect(a.left).toMatchObject({ kind: 'act', action: { kind: 'pick' }, challenge: { game: 'pins', wired: false } });
+    expect(a.right).toMatchObject({ kind: 'act', action: { kind: 'peek' }, challenge: null });
+  });
 });
