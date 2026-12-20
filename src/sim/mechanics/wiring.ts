@@ -33,11 +33,6 @@ export function alarmWired(state: State, f: Fixture): boolean {
   return fixtureDef(f.kind).alarmWired?.(state, f) ?? false;
 }
 
-/** True if this many fumbles on this challenge trip its fixture's wiring (3.11): the one home of the rule, for step and the overlay. */
-export function wireTrips(c: Challenge, fumbles: number): boolean {
-  return c.wired && fumbles > c.forgiven;
-}
-
 const ORDINAL = ['first', 'second', 'third', 'fourth', 'fifth'];
 
 /** The challenge of mini-game `game` played on fixture f, for a mechanic's challenge hook. */
