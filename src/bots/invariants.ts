@@ -3,7 +3,7 @@
 // INVARIANTS is the text the fuzz prints, and checkStep returns the id and a
 // short detail for every rule a step breaks.
 
-import { actionCost, actionDef, allWatches, challengeFor, chebyshev, check, evidenceAt, hashValue, inVan, passable, same, sees, terrainAt, tuning } from '../sim/index.ts';
+import { actionCost, actionDef, heistOver, allWatches, challengeFor, chebyshev, check, evidenceAt, hashValue, inVan, passable, same, sees, terrainAt, tuning } from '../sim/index.ts';
 import type { Action, Point, SimEvent, State } from '../sim/index.ts';
 
 export const INVARIANTS: Record<string, string> = {
@@ -11,7 +11,7 @@ export const INVARIANTS: Record<string, string> = {
   pure: 'step() leaves the state it was given unchanged.',
   terrain: 'No thief, no guard who is up and no night staff stands on a tile they cannot enter: wall, hedge, locked door, case, room feature; for guards and staff, the van.',
   overlap: 'No two thieves share a tile outside the van; no guard who is up and no night staff shares a tile with a thief, a guard who is up or other staff.',
-  ap: 'AP stays between 0 and the per-turn allowance; every action but end spends at least 1 AP, and only from the thief acting.',
+  ap: 'AP stays between 0 and the per-turn allowance; every action but end and the free getaway run spends at least 1 AP, and only from the thief acting.',
   turn: 'end either ends the heist or advances the turn by exactly 1 and refills every AP; no other action changes the turn.',
   paths: 'Every walk (moved, guardMoved, npcMoved, dragged) goes one tile at a time from where the walker stood.',
   target: 'The target is in exactly one place: lying on a tile, or held by a thief in the crew (or by the arrested holder of a lost heist).',
@@ -22,7 +22,8 @@ export const INVARIANTS: Record<string, string> = {
   permanent: 'Subdued guards stay down, forced doors stay forced, doors standing open stay open until a thief closes them, opened or smashed cases stay open, unlocked doors stay unlocked, a guard that gave the benefit of the doubt never gives it again, arrested thieves stay arrested.',
   skills: 'A thief carrying the target uses no skill.',
   fumbles: 'Fumbles never change the AP an action costs; only an action fumbled past what a wired fixture forgives trips it, and then the alarm is on.',
-  ends: 'Every heist ends: won, or lost by the time the night clock and the police countdown have both run out.',
+  getaway: `The police arriving ends the heist, unless the chase is on and the holder of the target can run: then every thief outside the van is arrested or listed to run, the holder last and only those within ${tuning.GETAWAY_RANGE} tiles of the van; a run ends in the van, or, fumbled, in an arrest; the getaway ends the heist.`,
+  ends: 'Every heist ends: won, or lost by the time the night clock and the police countdown have both run out, the getaway included.',
   determinism: 'Replaying the heist from its replay string gives the same final state hash.',
 };
 
@@ -84,6 +85,10 @@ export function checkState(state: State, fullAP: number): Violation[] {
     for (const g of state.guards) if (!g.subdued && g.mode !== 'hunt') out.push({ rule: 'alarm', detail: `guard ${g.id} is up and not hunting` });
   } else if (state.clock <= 0 && state.status === 'playing') out.push({ rule: 'alarm', detail: 'the night clock is out and no alarm' });
   return out;
+}
+
+function vanTiles(state: State): Point[] {
+  return state.map.terrain.flatMap((t, i) => (t === 'van' ? [{ x: i % state.map.width, y: Math.floor(i / state.map.width) }] : []));
 }
 
 function walks(e: SimEvent): { from: Point; path: Point[]; who: string } | null {
@@ -157,11 +162,11 @@ export function checkStep(
     if (after.turn !== before.turn) out.push({ rule: 'turn', detail: `${action.kind} changed the turn` });
     for (const t of after.crew) {
       const was = before.crew.find((b) => b.kind === t.kind)!;
-      if (t.kind === action.thief ? t.ap > was.ap - 1 : t.ap !== was.ap) {
+      const spend = def ? Math.min(1, actionCost(def, before, action)) : 1;
+      if (t.kind === action.thief ? t.ap > was.ap - spend : t.ap !== was.ap) {
         out.push({ rule: 'ap', detail: `${action.kind} by ${action.thief}: ${t.kind} went from ${was.ap} to ${t.ap} AP` });
       }
     }
-    const def = actionDef(action.kind);
     if (def?.skill && before.target.holder === action.thief) out.push({ rule: 'skills', detail: `${action.thief} used ${action.kind} while carrying` });
   }
 
@@ -179,17 +184,42 @@ export function checkStep(
     }
   }
 
+  // The getaway (3.6).
+  const police = events.some((e) => e.type === 'police');
+  if (after.status === 'getaway' && !after.chase) out.push({ rule: 'getaway', detail: 'a getaway with the chase off' });
+  if (police) {
+    const runners = after.runners ?? [];
+    for (const t of before.crew) {
+      const now = after.crew.find((a) => a.kind === t.kind);
+      if (now && inVan(after, now.pos)) continue;
+      if (!after.chase || after.status !== 'getaway') {
+        if (now && after.status !== 'won') out.push({ rule: 'getaway', detail: `${t.kind} free outside the van after the police` });
+        continue;
+      }
+      const near = vanTiles(after).some((v) => Math.abs(v.x - t.pos.x) + Math.abs(v.y - t.pos.y) <= tuning.GETAWAY_RANGE);
+      if (runners.includes(t.kind) ? !near : !!now) out.push({ rule: 'getaway', detail: `${t.kind} ${runners.includes(t.kind) ? 'runs from too far' : 'neither runs nor is arrested'}` });
+    }
+    if (after.status === 'getaway' && runners.at(-1) !== before.target.holder) out.push({ rule: 'getaway', detail: 'the holder of the target is not the last to run' });
+  }
+  if (before.status === 'getaway') {
+    const now = after.crew.find((a) => a.kind === action.thief);
+    const made = !action.fumbles;
+    if (made ? !now || !inVan(after, now.pos) : !!now) out.push({ rule: 'getaway', detail: `${action.thief} ${made ? 'ran clean and is not in the van' : 'stumbled and is still free'}` });
+    if (after.status === 'getaway' && (after.runners ?? []).length === 0) out.push({ rule: 'getaway', detail: 'the getaway goes on with nobody to run' });
+  }
+
   // Outcome.
-  if (before.status === 'playing' && after.status === 'won') {
+  const going = !heistOver(before);
+  if (going && after.status === 'won') {
     const holder = after.crew.find((t) => t.kind === after.target.holder);
     if (!holder || terrainAt(after.map, holder.pos) !== 'van') out.push({ rule: 'outcome', detail: 'won without the holder on the van' });
     if (!events.some((e) => e.type === 'won')) out.push({ rule: 'outcome', detail: 'won with no won event' });
   }
-  if (before.status === 'playing' && after.status === 'lost') {
+  if (going && after.status === 'lost') {
     const lost = events.find((e) => e.type === 'lost');
     const holderGone = after.target.holder !== null && after.arrested.includes(after.target.holder);
     if (!lost) out.push({ rule: 'outcome', detail: 'lost with no lost event' });
-    else if (lost.reason === 'police' ? !events.some((e) => e.type === 'police') : !holderGone && after.crew.length > 0) {
+    else if (lost.reason === 'police' ? !police && before.status !== 'getaway' : !holderGone && after.crew.length > 0) {
       out.push({ rule: 'outcome', detail: `lost (${lost.reason}) with the holder and some crew still free` });
     }
   }

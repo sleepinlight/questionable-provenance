@@ -4,13 +4,18 @@
 
 import { add, DIRS } from './grid.ts';
 import { FULL_SIZE, NIGHT_CLOCK, POLICE_COUNTDOWN } from './tuning.ts';
-import type { AlarmCause, MuseumMap, Point, SimEvent, State, Terrain } from './types.ts';
+import type { Alarm, AlarmCause, MuseumMap, Point, SimEvent, State, Terrain } from './types.ts';
 
 const scaled = (full: number, map: MuseumMap) => Math.max(1, Math.round((full * (map.width + map.height)) / FULL_SIZE));
 
 /** Turns on the night clock at the start of a heist on this map (3.2): the museum's own count, or scaled by size. */
 export function nightClock(map: MuseumMap): number {
   return map.clock ?? scaled(NIGHT_CLOCK, map);
+}
+
+/** True once the police have arrived (3.6): the countdown has run out. Takes state.alarm or a view's alarm. */
+export function policeHere(alarm: Alarm | null): boolean {
+  return alarm !== null && alarm.police <= 0;
 }
 
 /** Turns from the alarm to the police arriving on this map (3.6). */

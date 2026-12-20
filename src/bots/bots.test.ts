@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { allThieves, decodeReplay, encodeReplay, handMadeMuseum, newState, nightClock, parseMuseum, step, type ThiefKind } from '../sim/index.ts';
-import { funMetrics, measureMuseum, readHeist, seatings, type BotRunner } from './fun.ts';
+import { chaseHeist, funMetrics, measureMuseum, readHeist, seatings, type BotRunner } from './fun.ts';
 import { checkStep } from './invariants.ts';
 import { fuzz } from './random.ts';
 import { replayState } from './replay.ts';
@@ -210,6 +210,16 @@ describe('fun metrics: playing in parallel (#143)', () => {
   }, 60_000);
 });
 
+describe('the chase row (3.6)', () => {
+  it('replays a win with the police arriving early: one turn before the escape the holder can run, three turns before they are still inside', () => {
+    // Museum 1's checked-in win (src/sim/museums/wins.ts).
+    const win = decodeReplay('qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_end_Smove.pW_end_end_Smove.pNNEN_Smove.pNNEE_end_Smove.pNNEN_Smove.pNNNW_end_Smove.pNNNN_Smove.pNWWW_end_Smove.pW');
+    const m = handMadeMuseum('museum-1');
+    expect(chaseHeist(m, win.crew, win.actions, 1)).toBe(true);
+    expect(chaseHeist(m, win.crew, win.actions, 3)).toBe(false);
+  });
+});
+
 describe('fuzz', () => {
   it('plays 100 random heists clean, and the random bot reaches the target', () => {
     const r = fuzz({ museum, crews: [['muscle', 'safecracker', 'forger'], ['forger', 'safecracker', 'muscle']], heists: 100, maxTurns: 60 });
@@ -243,6 +253,17 @@ describe('fuzz', () => {
     expect(r.failures).toEqual([]);
     expect(r.actions.crawl).toBeGreaterThan(0);
     expect(r.actions.climb).toBeGreaterThan(0);
+  }, 60_000);
+
+  it('plays the getaway chase clean, and every getaway ends (3.6)', () => {
+    // Close to the van behind hedges, so heists reach the police with the piece in hand (#76).
+    const yard = parseMuseum('getaway', readFileSync(new URL('../sim/test-museums/getaway.txt', import.meta.url), 'utf8'));
+    const crews = [['muscle', 'safecracker', 'forger'], ['hacker', 'muscle', 'grifter'], ['safecracker', 'acrobat', 'muscle']];
+    const r = fuzz({ museum: yard, crews, heists: 600, maxTurns: 60, chase: 'half' });
+    expect(r.failures).toEqual([]);
+    expect(r.outcomes.capped).toBe(0);
+    expect(r.getaways.won).toBeGreaterThan(0);
+    expect(r.getaways.lost).toBeGreaterThan(0);
   }, 60_000);
 
   it('catches a step that puts a thief in a wall without spending AP', () => {

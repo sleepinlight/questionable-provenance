@@ -16,7 +16,10 @@ import {
   encodeReplay,
   inVan,
   reachOptions,
+  actionChoices,
   actionTiles,
+  heistOver,
+  policeHere,
   tileAnswer,
   newState,
   nextTurn,
@@ -71,7 +74,7 @@ interface Entry {
 
 /** Starts the heist screen in root; returns a function that takes it down. */
 export function startHeist(root: HTMLElement, options: HeistOptions): () => void {
-  const loaded = load(options.params);
+  const loaded = load(options.params, flagOn(minigameFlags(options.params, options.store), 'run'));
   if ('error' in loaded) {
     // A link that cannot start (an old two-thief replay, no crew picked) still leads back to picking a crew.
     const box = root.appendChild(el('div', 'heist-error', `This heist cannot start: ${loaded.error.replace(/\.$/, '')}.`));
@@ -100,14 +103,15 @@ function pickerSeed(params: URLSearchParams): string | null {
   return params.get('seed');
 }
 
-function load(params: URLSearchParams): { history: Entry[]; note: string } | { error: string } {
+/** chase: a new heist plays with the getaway chase (3.6), the run game's feature switch; a replay plays as it was recorded. */
+function load(params: URLSearchParams, chase: boolean): { history: Entry[]; note: string } | { error: string } {
   try {
     const text = params.get('replay');
     if (text) {
       const replay = decodeReplay(text);
       const museum = museumFor(replay.seed);
       if (!museum) return { error: `No museum for the seed ${replay.seed}.` };
-      const history: Entry[] = [{ state: newState(museum, replay.crew, replay.seed), action: null, events: [] }];
+      const history: Entry[] = [{ state: newState(museum, replay.crew, replay.seed, { chase: replay.chase }), action: null, events: [] }];
       for (const [i, action] of replay.actions.entries()) {
         const state = history[history.length - 1]!.state;
         const why = check(state, action);
@@ -128,7 +132,7 @@ function load(params: URLSearchParams): { history: Entry[]; note: string } | { e
       if (!def) throw new Error(`No thief with the letter ${letter}.`);
       return def.kind;
     });
-    return { history: [{ state: newState(museum, crew, seed), action: null, events: [] }], note: '' };
+    return { history: [{ state: newState(museum, crew, seed, { chase }), action: null, events: [] }], note: '' };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }
@@ -243,6 +247,8 @@ class Heist {
     };
     if (note) this.say(note);
     this.refresh();
+    // A link can stop in the getaway (3.6): the next run starts at once.
+    void this.runNext();
   }
 
   private readonly onKey = (e: KeyboardEvent): void => this.key(e);
@@ -369,7 +375,9 @@ class Heist {
 
   /** Play an action. A click's mini-game (3.11) plays first, on a frozen board, and the action goes with its fumbles. */
   private async act(action: Action, click?: { text: string; challenge: Challenge | null }): Promise<void> {
-    if (this.busy || this.state.status !== 'playing') return;
+    // In the getaway only the runs are played (runNext); ending the turn is not.
+    const status = this.state.status;
+    if (this.busy || heistOver(this.state) || (status === 'getaway' && action.kind === 'end')) return;
     const challenge = click?.challenge;
     // A game switched off by its flag, or not built yet, counts as clean, as does the Off setting.
     const play = !!challenge && flagOn(this.minigames.flags, challenge.game) && this.minigames.setting !== 'off' && hasGame(challenge);
@@ -395,6 +403,22 @@ class Heist {
       this.setBusy(false);
       this.refresh();
     }
+    void this.runNext();
+  }
+
+  /**
+   * In the getaway (3.6), play the next listed thief's run: their only
+   * action, with its one-try chase game. Each run, once animated, calls this
+   * again, until the getaway ends.
+   */
+  private async runNext(): Promise<void> {
+    const kind = playerView(this.state).runners[0];
+    if (this.busy || this.state.status !== 'getaway' || !kind) return;
+    const choice = actionChoices(this.state, kind).flatMap((c) => c.actions.map((a) => ({ ...a, label: c.label })))[0];
+    if (!choice) return;
+    this.selected = kind;
+    this.say(`The police are here. ${name(kind)} runs for the van.`);
+    await this.act(choice.action, { text: choice.label.toLowerCase(), challenge: choice.challenge });
   }
 
   /** Play a mini-game over the frozen board; resolves with the fumbles before the win. */
@@ -439,6 +463,7 @@ class Heist {
       this.setBusy(false);
       this.refresh();
     }
+    void this.runNext();
   }
 
   /**
@@ -591,7 +616,9 @@ class Heist {
     this.el.top.replaceChildren(
       el('b', 'heist-museum', state.map.name),
       el('span', 'heist-turn', `Turn ${state.turn}`),
-      view.alarm
+      view.runners.length > 0
+        ? el('span', 'heist-clock alarm', 'The police are here. Run for the van')
+        : view.alarm
         ? el('span', 'heist-clock alarm', `Alarm. Police in ${view.alarm.police}`)
         : el('span', 'heist-clock', `Day shift in ${view.clock}`),
       ...(view.arrested.length ? [el('span', 'heist-arrested', `Arrested: ${view.arrested.map(name).join(', ')}`)] : []),
@@ -614,7 +641,7 @@ class Heist {
     this.el.click.textContent = this.clickNote();
     this.el.log.replaceChildren(...this.log.slice(-6).map((s) => el('li', '', s)));
 
-    if (state.status === 'playing') {
+    if (!heistOver(state)) {
       this.el.banner.hidden = true;
     } else {
       this.el.banner.hidden = false;
@@ -650,6 +677,7 @@ class Heist {
 
   private clickNote(): string {
     const state = this.state;
+    if (state.status === 'getaway') return 'The police are here: each thief close enough runs for the van, one try each.';
     if (state.status !== 'playing') return 'The heist is over.';
     if (this.busy) return 'Security is moving. Click or press Space to skip.';
     const sel = this.selectedThief();
@@ -671,9 +699,11 @@ class Heist {
   }
 
   private replay(): string {
+    const first = this.history[0]!.state;
     return encodeReplay({
       seed: this.state.seed,
-      crew: this.history[0]!.state.crew.map((t) => t.kind),
+      crew: first.crew.map((t) => t.kind),
+      ...(first.chase ? { chase: true } : {}),
       actions: this.history.flatMap((h) => (h.action ? [h.action] : [])),
     });
   }
@@ -712,6 +742,10 @@ function describe(e: SimEvent): string | null {
       return `${name(e.thief)} arrested${e.by === 'police' ? ' by the police' : ` by ${e.by}`}.`;
     case 'police':
       return 'The police are here.';
+    case 'getaway':
+      return `Running for the van: ${e.runners.map(name).join(', then ')}.`;
+    case 'ran':
+      return e.made ? `${name(e.thief)} made the van.` : `${name(e.thief)} stumbled.`;
     case 'handedOff':
       return `${name(e.from)} handed the piece to ${name(e.to)}.`;
     case 'peeked':
@@ -770,12 +804,15 @@ function knows(v: PlayerView): string {
 function wonText(v: PlayerView): string {
   const turns = `${v.turn} turn${v.turn > 1 ? 's' : ''}`;
   if (!v.alarm) return `The piece is in the van after ${turns}. Nobody saw a thing.`;
+  if (policeHere(v.alarm)) return `The piece made the van in the getaway, police at the door, after ${turns}.${v.arrested.length ? ` ${v.arrested.map(name).join(' and ')} stayed behind with the police.` : ''}`;
   const left = v.arrested.length ? ` ${v.arrested.map(name).join(' and ')} stayed behind with the police.` : '';
   const out = v.crew.filter((t) => !inVan(v, t.pos)).map((t) => name(t.kind));
   return `The piece is in the van after ${turns}, alarm and all.${left}${out.length ? ` ${out.join(' and ')} did not make the van: arrested.` : ''}`;
 }
 
 function lostText(v: PlayerView, events: readonly SimEvent[]): string {
+  const ran = events.find((e) => e.type === 'ran');
+  if (ran) return `${name(ran.thief)} stumbled in the getaway with the piece. Arrested.`;
   if (events.some((e) => e.type === 'police')) return 'The police arrived. Everyone outside the van was arrested.';
   return v.crew.length === 0 ? 'The whole crew was arrested.' : 'Arrested with the piece.';
 }

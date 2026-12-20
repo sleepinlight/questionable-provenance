@@ -1,23 +1,25 @@
 // The one entry point: step(state, action) returns the new state and the
 // events that happened, in order. The input state is never changed.
 
-import { raiseAlarm } from './alarm.ts';
+import { policeHere, raiseAlarm } from './alarm.ts';
 import { add } from './grid.ts';
 import './mechanics/index.ts';
 import { actionCost, actionDef, allActions, allMechanics, thiefDef, wireTrips, type Challenge, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
 import { nextRandom } from './rng.ts';
 import { footsteps, observe } from './sight.ts';
 import { AP_PER_TURN } from './tuning.ts';
-import type { Action, Dir, Point, SimEvent, State, StepResult } from './types.ts';
-import { allWatches, canEnter, crewMember, inVan, sees, tileIndex } from './world.ts';
+import type { Action, Dir, Point, SimEvent, State, StepResult, ThiefKind } from './types.ts';
+import { allWatches, canEnter, crewMember, inVan, runToVan, sees, tileIndex } from './world.ts';
 import { knownAt, playerView } from './view.ts';
 
 /** Why this action is illegal now, or null if step() will accept it. */
 export function check(state: State, action: Action): string | null {
-  if (state.status !== 'playing') return 'the heist is over';
-  if (action.kind === 'end') return null;
+  if (heistOver(state)) return 'the heist is over';
+  const getaway = state.status === 'getaway';
+  if (action.kind === 'end') return getaway ? 'the police are here: run for the van' : null;
   const def = actionDef(action.kind);
   if (!def) return `unknown action ${action.kind}`;
+  if (!!def.getaway !== getaway) return getaway ? 'the police are here: run for the van' : 'only when the police arrive';
   if (action.thief === undefined) return 'no thief named';
   const thief = crewMember(state, action.thief);
   if (!thief) return `${action.thief} is not in the crew`;
@@ -28,7 +30,9 @@ export function check(state: State, action: Action): string | null {
   const why = def.check(state, action, thief);
   if (why || action.fumbles === undefined) return why;
   if (!Number.isInteger(action.fumbles) || action.fumbles < 1) return 'fumbles must be a whole number above 0';
-  if (!def.challenge?.(state, action, thief)) return `${def.kind} has no mini-game to fumble here`;
+  const c = def.challenge?.(state, action, thief);
+  if (!c) return `${def.kind} has no mini-game to fumble here`;
+  if (c.once && action.fumbles > 1) return `${def.kind} has one try: one fumble at most`;
   return null;
 }
 
@@ -73,6 +77,8 @@ export function step(state: State, action: Action, options: StepOptions = {}): S
     // Fumbles never change the AP spent.
     const c = action.fumbles ? challengeFor(next, action) : null;
     thief.ap -= actionCost(def, state, action);
+    // During the getaway each listed thief acts once: their run (3.6).
+    if (next.status === 'getaway') next.runners = next.runners!.filter((k) => k !== thief.kind);
     def.apply(ctx, action, thief);
     if (c && wireTrips(c, action.fumbles!)) {
       const f = next.fixtures.find((x) => x.id === c.fixture);
@@ -82,14 +88,20 @@ export function step(state: State, action: Action, options: StepOptions = {}): S
         ctx.emit({ type: 'wireTripped', thief: thief.kind, fixture: f.id, at: { ...f.pos }, what: knownAt(playerView(next), f.pos) });
       }
     }
-    ctx.sweep();
+    if (next.status === 'getaway') endRun(ctx);
+    else ctx.sweep();
   }
   return { state: next, events };
 }
 
+/** True once the heist is won or lost. The getaway is not over: its runs are still to come. */
+export function heistOver(state: Pick<State, 'status'>): boolean {
+  return state.status === 'won' || state.status === 'lost';
+}
+
 /** Every action step() accepts now, ending the turn last. For bots and the fuzz. */
 export function legalActions(state: State): Action[] {
-  if (state.status !== 'playing') return [];
+  if (heistOver(state)) return [];
   const out: Action[] = [];
   for (const thief of state.crew) {
     for (const def of allActions()) {
@@ -97,7 +109,7 @@ export function legalActions(state: State): Action[] {
       for (const a of def.options(state, thief)) if (check(state, a) === null) out.push(a);
     }
   }
-  out.push({ kind: 'end' });
+  if (state.status === 'playing') out.push({ kind: 'end' });
   return out;
 }
 
@@ -159,7 +171,7 @@ function endTurn(ctx: Ctx): void {
   state.footsteps = footsteps(state, before);
   if (alarmed) {
     state.alarm!.police -= 1;
-    if (state.alarm!.police <= 0) {
+    if (policeHere(state.alarm)) {
       policeArrive(ctx);
       return;
     }
@@ -172,10 +184,29 @@ function endTurn(ctx: Ctx): void {
   ctx.emit({ type: 'turnStarted', turn: state.turn });
 }
 
-/** The police arrest every thief not in the van, and the heist is lost (3.6, 3.7). */
+/**
+ * The police arrive (3.6). They arrest every thief not in the van and the
+ * heist is lost (3.7), unless the chase is on and the holder of the target
+ * is close enough to run for the van. Then they arrest only those too far to
+ * run, and the rest run in the getaway, the holder last, so the heist is not
+ * decided before the others have run.
+ */
 function policeArrive(ctx: Ctx): void {
   const { state } = ctx;
   ctx.emit({ type: 'police', turn: state.turn });
+  const holder = state.crew.find((t) => t.kind === state.target.holder);
+  if (holder && getawayStarts(state)) {
+    const runners: ThiefKind[] = [];
+    for (const t of [...state.crew]) {
+      if (inVan(state, t.pos) || t === holder) continue;
+      if (runToVan(state, t)) runners.push(t.kind);
+      else ctx.arrest(t.kind, 'police');
+    }
+    state.runners = [...runners, holder.kind];
+    state.status = 'getaway';
+    ctx.emit({ type: 'getaway', runners: [...state.runners] });
+    return;
+  }
   for (const t of [...state.crew]) {
     if (inVan(state, t.pos)) continue;
     state.crew.splice(state.crew.indexOf(t), 1);
@@ -184,6 +215,29 @@ function policeArrive(ctx: Ctx): void {
   }
   state.status = 'lost';
   ctx.emit({ type: 'lost', reason: 'police' });
+}
+
+/**
+ * True if the police arriving now would start the getaway (3.6): the chase is
+ * on and the thief holding the target is close enough to run for the van.
+ */
+export function getawayStarts(state: State): boolean {
+  const holder = state.crew.find((t) => t.kind === state.target.holder);
+  return !!state.chase && !!holder && !!runToVan(state, holder);
+}
+
+/**
+ * After a run in the getaway (3.6, 3.7). The holder of the target runs last:
+ * reaching the van wins the heist, and the arrest that a stumble brings loses it.
+ */
+function endRun(ctx: Ctx): void {
+  const { state } = ctx;
+  const holder = state.crew.find((t) => t.kind === state.target.holder);
+  if (!ctx.over() && holder && inVan(state, holder.pos)) {
+    state.status = 'won';
+    ctx.emit({ type: 'won', thief: holder.kind });
+  }
+  if (ctx.over()) delete state.runners;
 }
 
 /**
@@ -240,7 +294,7 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
     state.inView = now;
   };
 
-  const over = (): boolean => state.status !== 'playing';
+  const isOver = (): boolean => heistOver(state);
 
   const bodyOf = (mover: Mover): { pos: Point; facing?: Dir } => {
     const m =
@@ -254,7 +308,7 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
   const ctx: Ctx = {
     state,
     emit,
-    over,
+    over: isOver,
     random() {
       const r = nextRandom(state.rng);
       state.rng = r.rng;
@@ -266,11 +320,11 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
       for (const m of allMechanics()) event.guards.push(...(m.onNoise?.(ctx, noise) ?? []));
     },
     sweep() {
-      if (!over()) look();
+      if (!isOver()) look();
     },
     arrest(kind, by) {
       const thief = state.crew.find((t) => t.kind === kind);
-      if (!thief || over() || record) return;
+      if (!thief || isOver() || record) return;
       state.crew.splice(state.crew.indexOf(thief), 1);
       state.arrested.push(kind);
       emit({ type: 'arrested', thief: kind, by, at: { ...thief.pos } });
@@ -286,7 +340,7 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
       const outer = buffer;
       buffer = [];
       for (const d of path) {
-        if (over()) break;
+        if (isOver()) break;
         const prev = body.pos;
         const to = add(prev, d);
         if (!canEnter(state, to, mover)) break;
@@ -294,17 +348,17 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
         if (mover.type !== 'thief') body.facing = d;
         walked.push(to);
         onStep?.(prev);
-        if (over()) break;
+        if (isOver()) break;
         if (mover.type === 'thief' && state.target.holder === mover.kind && inVan(state, to)) {
           state.status = 'won';
           emit({ type: 'won', thief: mover.kind });
           break;
         }
         for (const m of allMechanics()) {
-          if (over()) break;
+          if (isOver()) break;
           m.onEnter?.(ctx, mover, to);
         }
-        if (over()) break;
+        if (isOver()) break;
         look();
       }
       const after = buffer;
