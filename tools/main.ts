@@ -122,13 +122,15 @@ function cmdFuzz(args: Args, out: (s: string) => void): number {
     : allCrews(crewSize(museum));
   const heists = num(args, 'heists', 5000);
   const maxTurns = num(args, 'turns', 60);
-  const r = fuzz({ museum, crews, heists, maxTurns, seed: num(args, 'seed', 1) });
+  // Every other heist plays with the getaway chase on (3.6), so both police endings are fuzzed.
+  const r = fuzz({ museum, crews, heists, maxTurns, seed: num(args, 'seed', 1), chase: 'half' });
   out('Invariants checked after every step:');
   for (const [id, text] of Object.entries(INVARIANTS)) out(`  ${id.padEnd(12)} ${text}`);
   out('');
   out(`${museum.map.id}, crews ${crews.map(letters).join(' ')}, turn cap ${maxTurns}`);
   out(`${r.heists} heists, ${r.steps} steps in ${(r.ms / 1000).toFixed(1)} s (${((r.ms / r.steps) * 1000).toFixed(0)} µs per step)`);
   out(`won ${r.outcomes.won}, lost ${r.outcomes.lost}, reached the turn cap ${r.outcomes.capped}`);
+  out(`every other heist with the getaway chase on: ${r.police} reached the police, ${r.getaways.won + r.getaways.lost} of them the getaway, won ${r.getaways.won}, lost ${r.getaways.lost}`);
   out(`actions: ${Object.entries(r.actions).sort().map(([k, n]) => `${k} ${n}`).join(', ')}`);
   if (r.failures.length === 0) {
     out('clean: no invariant broken');

@@ -146,7 +146,8 @@ export interface AlarmCauses {
 
 export type AlarmCause = keyof AlarmCauses;
 
-export type HeistStatus = 'playing' | 'won' | 'lost';
+/** getaway: the police have arrived and the listed thieves run for the van (3.6); only their runs are legal. */
+export type HeistStatus = 'playing' | 'getaway' | 'won' | 'lost';
 
 export interface State {
   /** Shared between states and never mutated. */
@@ -191,6 +192,15 @@ export interface State {
    * through that turn's security phase, or 0. Set by the Hacker's mechanic.
    */
   monitors: number;
+  /**
+   * The getaway chase is on for this heist (3.6): the police arriving starts
+   * it instead of ending the heist. Absent means off, as before the chase was
+   * built; the heist screen sets it from the chase's feature switch, and
+   * replays record it.
+   */
+  chase?: boolean;
+  /** During the getaway, the thieves still to run for the van, in the order they run. Absent otherwise. */
+  runners?: ThiefKind[];
 }
 
 /**
@@ -245,6 +255,8 @@ export interface EventKinds {
   arrested: { thief: ThiefKind; by: string; at: Point };
   /** The police countdown reached zero. */
   police: { turn: number };
+  /** The police arrived with the chase on (3.6): these thieves run for the van, in this order. */
+  getaway: { runners: ThiefKind[] };
   turnEnded: { turn: number };
   turnStarted: { turn: number };
   /** The thief holding the target reached the van. */

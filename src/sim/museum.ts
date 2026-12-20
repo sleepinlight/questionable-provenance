@@ -175,8 +175,12 @@ export function crewSize(museum: Museum): number {
   return Math.min(CREW_SIZE, museum.start.length);
 }
 
-/** The state at the start of turn 1: the crew stands on the van tiles in crew order. */
-export function newState(museum: Museum, crew: readonly ThiefKind[], seed: string): State {
+/**
+ * The state at the start of turn 1: the crew stands on the van tiles in crew
+ * order. rules.chase turns the getaway chase on (3.6); off, the police
+ * arriving loses the heist.
+ */
+export function newState(museum: Museum, crew: readonly ThiefKind[], seed: string, rules: { chase?: boolean | undefined } = {}): State {
   if (crew.length === 0) throw new Error('the crew is empty');
   if (new Set(crew).size !== crew.length) throw new Error('a thief is in the crew twice');
   if (crew.length > museum.start.length) throw new Error(`the van holds ${museum.start.length}, the crew is ${crew.length}`);
@@ -205,6 +209,8 @@ export function newState(museum: Museum, crew: readonly ThiefKind[], seed: strin
     footsteps: [],
     peeks: [],
     monitors: 0,
+    // Absent when off, so states and replays from before the chase are unchanged.
+    ...(rules.chase ? { chase: true } : {}),
   };
   observe(state);
   return state;

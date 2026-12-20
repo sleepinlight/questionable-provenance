@@ -8,7 +8,7 @@
 // built yet (roster.ts). Without a state, as on the crew-pick screen, nothing
 // is shown as blocked.
 
-import { abilityChoices, actionChoices, actionDef, moveRange, tuning, type AbilityChoice, type ActionChoice, type State, type ThiefKind } from '../sim/index.ts';
+import { abilityChoices, actionChoices, actionDef, heistOver, moveRange, tuning, type AbilityChoice, type ActionChoice, type State, type ThiefKind } from '../sim/index.ts';
 import { thiefColour } from '../look/index.ts';
 import { icon, WARN, WAVE, type IconName } from './icons.ts';
 import { portrait } from './portrait.ts';
@@ -52,7 +52,7 @@ function fromChoice(c: ActionChoice): Tile {
 }
 
 function fromPlanned(p: PlannedSkill, state: State | null): Tile {
-  const why = !state || p.kind === null ? null : state.status !== 'playing' ? 'the heist is over.' : 'not in this build yet.';
+  const why = !state || p.kind === null ? null : heistOver(state) ? 'the heist is over.' : 'not in this build yet.';
   return { key: p.kind ?? p.label, icon: p.icon, label: p.label, note: p.note, cost: p.cost, perTurn: p.perTurn ?? false, passive: p.kind === null, noise: null, why };
 }
 

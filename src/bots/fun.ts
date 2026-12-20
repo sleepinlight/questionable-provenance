@@ -6,7 +6,7 @@
 // again with one way in left open, or with a skill the last win used
 // forbidden. Every win is replayed on the real museum and read from there.
 
-import { allThieves, challengeFor, check, encodeReplay, exits, handMadeIds, newState, same, step } from '../sim/index.ts';
+import { allThieves, challengeFor, check, encodeReplay, exits, getawayStarts, handMadeIds, newState, same, step } from '../sim/index.ts';
 import type { Action, Museum, Point, State, ThiefKind } from '../sim/index.ts';
 import { fuzz, type FuzzOptions, type FuzzReport } from './random.ts';
 import { searchHeist, type SearchOptions, type SearchResult } from './search.ts';
@@ -120,8 +120,41 @@ export interface MuseumFun {
   noGuards: number | null;
   searches: number;
   luck: { heists: number; won: number };
+  /** The wins replayed with the police arriving early (3.6): for each number of turns early, how many go to the getaway. Absent when not measured. */
+  chase?: Chase;
   /** The wins replayed with clumsy hands (3.11): how many still win. Absent when not measured. */
   clumsy?: Clumsy;
+}
+
+export interface Chase {
+  /** Wins replayed. */
+  wins: number;
+  /** Per number of turns before the escape the police arrive (CHASE_EARLY): wins that go to the getaway. Clean runs always make the van, so each of these is still won. */
+  early: { turns: number; getaways: number }[];
+}
+
+/** How many turns before each win's escape the chase row has the police arrive. */
+export const CHASE_EARLY = [1, 2, 3];
+
+/**
+ * Replay a win with the chase on to the end of the turn `turns` before the
+ * turn of the escape, and ask whether the police arriving then would start
+ * the getaway (3.6). The chase changes nothing before the police arrive.
+ */
+export function chaseHeist(museum: Museum, crew: ThiefKind[], actions: Action[], turns: number): boolean {
+  const ends = actions.flatMap((a, i) => (a.kind === 'end' ? [i] : []));
+  const at = ends[ends.length - turns];
+  if (at === undefined) return false;
+  let state = newState(museum, crew, museum.map.id, { chase: true });
+  for (const a of actions.slice(0, at + 1)) state = step(state, a).state;
+  return state.status === 'playing' && getawayStarts(state);
+}
+
+function measureChase(museum: Museum, wins: Win[]): Chase {
+  return {
+    wins: wins.length,
+    early: CHASE_EARLY.map((turns) => ({ turns, getaways: wins.filter((w) => chaseHeist(museum, w.crew, w.actions, turns)).length })),
+  };
 }
 
 export interface Clumsy {
@@ -324,7 +357,7 @@ export async function measureMuseum(museum: Museum, crews: ThiefKind[][], option
   }
 
   const played = await luck;
-  const r = { heists: played.reduce((n, p) => n + p.heists, 0), outcomes: { won: played.reduce((n, p) => n + p.outcomes.won, 0) } };
+  const sum = (f: (p: (typeof played)[number]) => number) => played.reduce((n, p) => n + f(p), 0);
   const minOf = (xs: (number | null)[]) => {
     const n = xs.filter((x): x is number => x !== null);
     return n.length ? Math.min(...n) : null;
@@ -339,7 +372,8 @@ export async function measureMuseum(museum: Museum, crews: ThiefKind[][], option
     fastest: minOf(crewRows.map((c) => c.fastest)),
     noGuards: minOf(crewRows.map((c) => c.noGuards)),
     searches,
-    luck: { heists: r.heists, won: r.outcomes.won },
+    luck: { heists: sum((p) => p.heists), won: sum((p) => p.outcomes.won) },
+    chase: measureChase(museum, wins),
   };
 }
 
@@ -479,6 +513,19 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
   );
 
   rows.push(row('Luck', `${m.luck.won} of ${m.luck.heists} random heists won (${pct(m.luck.won, m.luck.heists)})`, 'under 2%', m.luck.won / Math.max(1, m.luck.heists) < 0.02));
+  // 3.6: whether the getaway chase gives a late crew a chance. Each win replays with the police
+  // arriving a few turns before the escape, runs played clean; real hands come from playtests.
+  const c = m.chase;
+  rows.push(
+    row(
+      'Chase',
+      !c ? 'not measured' : c.wins
+        ? c.early.map((e) => `police ${e.turns} turn${e.turns > 1 ? 's' : ''} early: ${e.getaways} of ${c.wins} wins reach the getaway`).join('; ')
+        : 'no wins to read',
+      'no range set yet: read with playtests',
+      null,
+    ),
+  );
   return rows;
 }
 

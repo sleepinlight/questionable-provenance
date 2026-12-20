@@ -1,0 +1,17 @@
+// Getaway chase test museum (#76), for tests only: a small gallery close to
+// the van, behind a row of hedges, so heists often reach the police with the
+// piece in hand and a short sprint left. The guard patrols the gallery.
+name The Hedgerow Annexe
+target light Last Train Home | Ottoline Ferrer | 1994 | Ink on card. A platform clock with no hands.
+room g Gallery
+guard g1 E 3,6 7,6
+---
+====VVV====
+,,,,,,,,,,,
+,,%%%,%%%,,
+,,,,,,,,,,,
+,,###+###,,
+,,#ggggg#,,
+,,#gggggT,,
+,,#ggggg#,,
+,,#######,,

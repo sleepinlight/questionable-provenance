@@ -3,7 +3,7 @@
 
 import { add, cone, DIRS, manhattan, same } from './grid.ts';
 import { allMechanics, fixtureDef, thiefDef, type FixtureOf, type Mover, type Watch } from './registry.ts';
-import { HEAVY_CARRY_MOVE } from './tuning.ts';
+import { GETAWAY_RANGE, HEAVY_CARRY_MOVE } from './tuning.ts';
 import type { Dir, Fixture, FixtureKind, Guard, MuseumMap, Npc, Point, State, Terrain, Thief, ThiefKind } from './types.ts';
 
 const WALKABLE: Record<Terrain, boolean> = {
@@ -139,7 +139,13 @@ export function pathTo(state: State, mover: Mover, a: Point, b: Point): Dir[] | 
  * passability, going round night staff where they stand now (a goal tile
  * under staff stays reachable, so the walk stops next to them).
  */
-export function pathWhere(state: State, mover: Mover, a: Point, goal: (p: Point) => boolean): Dir[] | null {
+export function pathWhere(
+  state: State,
+  mover: Mover,
+  a: Point,
+  goal: (p: Point) => boolean,
+  open: (p: Point) => boolean = (p) => passable(state, p, mover),
+): Dir[] | null {
   const { map } = state;
   const prev = new Map<number, { from: number; dir: Dir }>();
   const start = tileIndex(map, a);
@@ -162,7 +168,7 @@ export function pathWhere(state: State, mover: Mover, a: Point, goal: (p: Point)
       for (const d of DIRS) {
         const q = add(p, d);
         const qi = tileIndex(map, q);
-        if (!inBounds(map, q) || seen.has(qi) || !passable(state, q, mover)) continue;
+        if (!inBounds(map, q) || seen.has(qi) || !open(q)) continue;
         seen.add(qi);
         prev.set(qi, { from: tileIndex(map, p), dir: d });
         nextFrontier.push(q);
@@ -171,6 +177,17 @@ export function pathWhere(state: State, mover: Mover, a: Point, goal: (p: Point)
     frontier = nextFrontier;
   }
   return null;
+}
+
+/**
+ * The getaway run (3.6): this thief's shortest sprint to a van tile, vaulting
+ * hedges, if it is at most GETAWAY_RANGE steps; else null, and the police
+ * have them. A thief already in the van needs no run: an empty path.
+ */
+export function runToVan(state: State, thief: Thief): Dir[] | null {
+  const mover: Mover = { type: 'thief', kind: thief.kind };
+  const path = pathWhere(state, mover, thief.pos, (p) => inVan(state, p), (p) => passable(state, p, mover) || terrainAt(state.map, p) === 'hedge');
+  return path && path.length <= GETAWAY_RANGE ? path : null;
 }
 
 /**
