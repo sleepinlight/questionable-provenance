@@ -4,6 +4,7 @@
 import { raiseAlarm } from './alarm.ts';
 import { add } from './grid.ts';
 import './mechanics/index.ts';
+import { wireTrips } from './mechanics/wiring.ts';
 import { actionCost, actionDef, allActions, allMechanics, thiefDef, type Challenge, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
 import { nextRandom } from './rng.ts';
 import { footsteps, observe } from './sight.ts';
@@ -74,7 +75,7 @@ export function step(state: State, action: Action, options: StepOptions = {}): S
     const c = action.fumbles ? challengeFor(next, action) : null;
     thief.ap -= actionCost(def, state, action);
     def.apply(ctx, action, thief);
-    if (c?.wired && action.fumbles! > c.forgiven) {
+    if (c && wireTrips(c, action.fumbles!)) {
       const f = next.fixtures.find((x) => x.id === c.fixture);
       if (f) {
         f.tripped = true;

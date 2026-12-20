@@ -26,6 +26,7 @@ import {
   step,
   thiefDef,
   travel,
+  tuning,
   walk,
   type PlayerView,
   type Action,
@@ -54,8 +55,11 @@ export interface HeistOptions {
 
 declare global {
   interface Window {
-    /** Test hook: the heist as text (SPEC.md section 10) and as a replay string. */
-    heist?: { text(): string; replay(): string };
+    /**
+     * Test hook: the heist as text (SPEC.md section 10) and as a replay string, and a mini-game opened over
+     * this screen for any challenge, such as another level or a wired fixture, resolving with its fumbles.
+     */
+    heist?: { text(): string; replay(): string; minigame(challenge: Partial<Challenge>): Promise<number> };
   }
 }
 
@@ -217,7 +221,26 @@ class Heist {
     info.addEventListener('click', showAct);
     info.addEventListener('pointerover', showAct);
     window.addEventListener('keydown', this.onKey);
-    window.heist = { text: () => renderText(this.state), replay: () => this.replay() };
+    window.heist = {
+      text: () => renderText(this.state),
+      replay: () => this.replay(),
+      minigame: (c) =>
+        playMinigame(screen, {
+          challenge: {
+            game: 'pins',
+            level: tuning.MINIGAME_LEVEL,
+            fixture: 'test',
+            seed: '1f2e3d4c',
+            wired: false,
+            forgiven: tuning.FUMBLES_FORGIVEN,
+            note: '',
+            ...c,
+          },
+          title: 'Test',
+          relaxed: this.minigames.setting === 'relaxed',
+          target: this.state.map.id,
+        }),
+    };
     if (note) this.say(note);
     this.refresh();
   }
