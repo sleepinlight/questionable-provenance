@@ -6,7 +6,7 @@ import { decodeReplay, encodeReplay } from '../replay.ts';
 import { hashValue } from '../rng.ts';
 import { challengeFor, check, step } from '../step.ts';
 import { put, run, setup } from '../test-helpers.ts';
-import { FUMBLES_FORGIVEN, PICK_AP } from '../tuning.ts';
+import { FUMBLES_FORGIVEN, MINIGAME_LEVEL, PICK_AP } from '../tuning.ts';
 import type { Action, State } from '../types.ts';
 
 /** Two rooms joined by a locked mechanical door at 6,4; the target's case is at 11,6. */
@@ -54,6 +54,15 @@ describe('mini-games (3.11)', () => {
     expect(challengeFor(b, crack())!.seed).toBe(challengeFor(a, crack())!.seed);
     const opened = run(a, [crack()]).state;
     expect(challengeFor(opened, { kind: 'take', thief: 'safecracker' })).toMatchObject({ game: 'lift', wired: true, seed: challengeFor(a, crack())!.seed });
+  });
+
+  it('lifts a heavy piece a level easier for the Muscle and a level harder for anyone else', () => {
+    const level = (s: State, thief: 'muscle' | 'safecracker') => challengeFor(s, { kind: 'take', thief })!.level;
+    const at = (lines: string[]) => run(put(put(setup(lines, GRID), 'safecracker', 10, 6), 'muscle', 11, 5), [crack()]).state;
+    const light = at([]);
+    expect([level(light, 'muscle'), level(light, 'safecracker')]).toEqual([MINIGAME_LEVEL, MINIGAME_LEVEL]);
+    const heavy = at(['target heavy Bust | Nobody | 2026 | note']);
+    expect([level(heavy, 'muscle'), level(heavy, 'safecracker')]).toEqual([MINIGAME_LEVEL - 1, MINIGAME_LEVEL + 1]);
   });
 
   it('costs no AP and changes nothing more for a fumble', () => {
