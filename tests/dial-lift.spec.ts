@@ -36,7 +36,7 @@ async function stillCenter(page: Page, tile: { x: number; y: number }): Promise<
 }
 
 /** Open a replay in the 3D view, select a thief by their key and click a tile. */
-async function clickAs(page: Page, replay: string, thiefKey: string, tile: { x: number; y: number }, extra = '&minigames=on'): Promise<void> {
+async function clickAs(page: Page, replay: string, thiefKey: string, tile: { x: number; y: number }, extra = '&minigames=on&minigame-dial=on&minigame-lift=on'): Promise<void> {
   await page.goto(`/?replay=${replay}${extra}`);
   await expect(page.locator('.board3d canvas')).toBeVisible();
   await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
@@ -90,7 +90,7 @@ test('the dial opens the case by keyboard, by mouse and by its solver', async ({
 
 test('every puzzle is solved by its solver at every level, and the same seed is always the same puzzle', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto(`/?replay=${AT_THE_CASE}&minigames=on`);
+  await page.goto(`/?replay=${AT_THE_CASE}&minigames=on&minigame-dial=on&minigame-lift=on`);
   await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
   /** Open a game over the heist with the test hook, solve it, and return the puzzle it showed. */
   const play = async (game: string, seed: string, level: number): Promise<string> => {
