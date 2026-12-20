@@ -226,7 +226,8 @@ describe('determinism (section 10)', () => {
     // Controls: the blind runs do skip something, and the off-plan runs do learn fixtures.
     expect(stale).toBeGreaterThan(0);
     expect(learned).toBeGreaterThan(0);
-  });
+    // About 3 s locally and up to 5 s on CI runners, so vitest's 5 s default made it flaky (#220).
+  }, 30_000);
 });
 
 describe('random play invariants', () => {
