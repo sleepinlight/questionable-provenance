@@ -4,5 +4,6 @@
 
 import { fake } from './fake.ts';
 import type { GameDef } from './game.ts';
+import { wires } from './wires.ts';
 
-export const GAMES: Record<string, GameDef> = { fake };
+export const GAMES: Record<string, GameDef> = { fake, wires };

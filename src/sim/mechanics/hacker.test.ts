@@ -8,7 +8,7 @@ import { doorLocked } from './electronic-door.ts';
 import { laserCut } from './laser.ts';
 import { newState, parseMuseum } from '../museum.ts';
 import { decodeReplay } from '../replay.ts';
-import { check, legalActions, step } from '../step.ts';
+import { challengeFor, check, legalActions, step } from '../step.ts';
 import { end, move, put, run, setup } from '../test-helpers.ts';
 import HACKER from '../test-museums/hacker.txt?raw';
 import LASER_CUT from '../test-museums/laser-cut.txt?raw';
@@ -61,7 +61,7 @@ describe('the Hacker at a terminal (section 4)', () => {
     s = put(s, 'hacker', 2, 2);
     expect(legalActions(s)).toContainEqual(loop);
     const choice = actionChoices(s, 'hacker').find((c) => c.kind === 'loop')!;
-    expect(choice).toMatchObject({ cost: 1, perTurn: true, own: true, actions: [{ action: loop, cost: 1, challenge: null }] });
+    expect(choice).toMatchObject({ cost: 1, perTurn: true, own: true, actions: [{ action: loop, cost: 1, challenge: { game: 'wires', wired: true } }] });
     expect(check(s, { ...loop, thief: 'safecracker' })).toMatch(/Safecracker cannot loop/);
     s = step(s, loop).state;
     expect(watched(s, { x: 4, y: 6 })).toBe(false);
@@ -117,6 +117,57 @@ const TWO_ROOMS = (door: 'E' | 'U', header: string[] = []) =>
   );
 const override: Action = { kind: 'override', thief: 'hacker', at: { x: 5, y: 3 } };
 const DOOR = { x: 5, y: 3 };
+
+describe('logging in (3.11)', () => {
+  const terminal = (s: State) => s.fixtures.find((f) => f.kind === 'terminal')!;
+  const seated = () => step(put(TWO_ROOMS('E'), 'hacker', 1, 3), loopAt).state;
+  const loopAt: Action = { kind: 'loop', thief: 'hacker', at: { x: 2, y: 4 } };
+
+  it('opens the wired "wires" game on the terminal the first time she works it after sitting down', () => {
+    const s = put(TWO_ROOMS('E'), 'hacker', 1, 3);
+    for (const a of [loopAt, override]) {
+      expect(challengeFor(s, a)).toMatchObject({ game: 'wires', wired: true, fixture: terminal(s).id, note: 'Wired: third fumble trips the alarm.' });
+    }
+  });
+
+  it('never opens one on the upkeep: renewing a hold, switching device, or after a hold lapses in her seat', () => {
+    let s = seated();
+    expect(challengeFor(s, override)).toBeNull();
+    s = step(s, end).state;
+    expect(challengeFor(s, loopAt)).toBeNull();
+    expect(actionChoices(s, 'hacker').find((c) => c.kind === 'loop')!.actions[0]!.challenge).toBeNull();
+    // Unpaid for a turn: the hold lapses, but she never stood up.
+    s = step(s, end).state;
+    expect(camera(s).hacked).toBe(0);
+    expect(challengeFor(s, loopAt)).toBeNull();
+    expect(check(s, { ...loopAt, fumbles: 1 })).toMatch(/no mini-game to fumble/);
+  });
+
+  it('asks again once she has moved and sat back down', () => {
+    let s = step(seated(), move('hacker', 'S')).state;
+    s = step(step(s, end).state, move('hacker', 'N')).state;
+    expect(challengeFor(s, loopAt)).toMatchObject({ game: 'wires' });
+  });
+
+  it('opens one on the security monitors when she sits down there, and not on the next turn', () => {
+    let s = put(newState(parseMuseum('hacker', HACKER), ['hacker', 'safecracker', 'muscle'], 'login'), 'hacker', 15, 4);
+    const watch: Action = { kind: 'monitors', thief: 'hacker' };
+    const security = s.fixtures.find((f) => f.kind === 'terminal' && f.security)!;
+    expect(challengeFor(s, watch)).toMatchObject({ game: 'wires', wired: true, fixture: security.id });
+    s = step(step(s, watch).state, end).state;
+    expect(challengeFor(s, watch)).toBeNull();
+  });
+
+  it('trips the alarm on the third fumble of a log-in, and the action still happens', () => {
+    const s = put(TWO_ROOMS('E'), 'hacker', 1, 3);
+    const forgiven = step(s, { ...loopAt, fumbles: 2 }).state;
+    expect(forgiven.alarm).toBeNull();
+    const r = step(s, { ...loopAt, fumbles: 3 });
+    expect(r.state.alarm).toMatchObject({ cause: 'wired fixture' });
+    expect(r.events).toContainEqual(expect.objectContaining({ type: 'wireTripped', fixture: terminal(s).id }));
+    expect(camera(r.state).hacked).toBe(1);
+  });
+});
 
 describe('electronic doors (3.1, section 5)', () => {
   it('when locked, block everyone, and no pick or force opens them', () => {
