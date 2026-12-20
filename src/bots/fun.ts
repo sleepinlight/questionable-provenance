@@ -6,7 +6,7 @@
 // again with one way in left open, or with a skill the last win used
 // forbidden. Every win is replayed on the real museum and read from there.
 
-import { allThieves, challengeFor, check, encodeReplay, exits, handMadeIds, newState, same, step } from '../sim/index.ts';
+import { allThieves, challengeFor, check, encodeReplay, exits, handMadeIds, legalActions, newState, same, step } from '../sim/index.ts';
 import type { Action, Museum, Point, State, ThiefKind } from '../sim/index.ts';
 import { fuzz, type FuzzOptions, type FuzzReport } from './random.ts';
 import { searchHeist, type SearchOptions, type SearchResult } from './search.ts';
@@ -119,12 +119,50 @@ export interface MuseumFun {
   fastest: number | null;
   noGuards: number | null;
   searches: number;
-  /** Random heists won before the police: the chase never decides these, so they read the same with it on or off. */
   luck: { heists: number; won: number };
-  /** The same random heists, played with the getaway chase on (3.6): how many the police reached, how many of those reached the getaway, and how those ended. Absent when not measured. */
-  chase?: { police: number; getaways: number; won: number };
+  /** The wins replayed with the police arriving early (3.6): for each number of turns early, how many go to the getaway. Absent when not measured. */
+  chase?: Chase;
   /** The wins replayed with clumsy hands (3.11): how many still win. Absent when not measured. */
   clumsy?: Clumsy;
+}
+
+export interface Chase {
+  /** Wins replayed. */
+  wins: number;
+  /** Per number of turns before the escape the police arrive (CHASE_EARLY): wins that go to the getaway, and those still won with clean runs. */
+  early: { turns: number; getaways: number; won: number }[];
+}
+
+/** How many turns before each win's escape the chase row has the police arrive. */
+export const CHASE_EARLY = [1, 2, 3];
+
+/**
+ * Replay a win with the chase on and the police arriving at the end of the
+ * turn `turns` before the turn of the escape (3.6), then play every run clean.
+ * Whether the heist goes to the getaway, and whether it is won.
+ */
+export function chaseHeist(museum: Museum, crew: ThiefKind[], actions: Action[], turns: number): { getaway: boolean; won: boolean } {
+  const ends = actions.flatMap((a, i) => (a.kind === 'end' ? [i] : []));
+  const at = ends[ends.length - turns];
+  if (at === undefined) return { getaway: false, won: false };
+  let state = newState(museum, crew, museum.map.id, { chase: true });
+  for (const a of actions.slice(0, at)) state = step(state, a).state;
+  if (state.status !== 'playing') return { getaway: false, won: false };
+  // The countdown at its last turn: this end brings the police.
+  state = step({ ...state, alarm: { police: 1, cause: state.alarm?.cause ?? 'night clock' } }, { kind: 'end' }).state;
+  const getaway = state.status === 'getaway';
+  while (state.status === 'getaway') state = step(state, legalActions(state)[0]!).state;
+  return { getaway, won: state.status === 'won' };
+}
+
+function measureChase(museum: Museum, wins: Win[]): Chase {
+  return {
+    wins: wins.length,
+    early: CHASE_EARLY.map((turns) => {
+      const runs = wins.map((w) => chaseHeist(museum, w.crew, w.actions, turns));
+      return { turns, getaways: runs.filter((r) => r.getaway).length, won: runs.filter((r) => r.won).length };
+    }),
+  };
 }
 
 export interface Clumsy {
@@ -250,8 +288,7 @@ export async function measureMuseum(museum: Museum, crews: ThiefKind[][], option
       const from = Math.floor((o.randomHeists * part) / parts);
       const to = Math.floor((o.randomHeists * (part + 1)) / parts);
       const turn = crews.map((_, i) => crews[(from + i) % crews.length]!);
-      // With the chase on: play is the same as without it until the police arrive, so luck reads the wins before them.
-      return run.fuzz({ museum, crews: turn, heists: to - from, maxTurns: o.randomTurns, seed: 1 + from, chase: 'all' }, Infinity);
+      return run.fuzz({ museum, crews: turn, heists: to - from, maxTurns: o.randomTurns, seed: 1 + from }, Infinity);
     }),
   );
 
@@ -329,7 +366,6 @@ export async function measureMuseum(museum: Museum, crews: ThiefKind[][], option
 
   const played = await luck;
   const sum = (f: (p: (typeof played)[number]) => number) => played.reduce((n, p) => n + f(p), 0);
-  const chase = { police: sum((p) => p.police), getaways: sum((p) => p.getaways.won + p.getaways.lost), won: sum((p) => p.getaways.won) };
   const minOf = (xs: (number | null)[]) => {
     const n = xs.filter((x): x is number => x !== null);
     return n.length ? Math.min(...n) : null;
@@ -344,8 +380,8 @@ export async function measureMuseum(museum: Museum, crews: ThiefKind[][], option
     fastest: minOf(crewRows.map((c) => c.fastest)),
     noGuards: minOf(crewRows.map((c) => c.noGuards)),
     searches,
-    luck: { heists: sum((p) => p.heists), won: sum((p) => p.outcomes.won) - chase.won },
-    chase,
+    luck: { heists: sum((p) => p.heists), won: sum((p) => p.outcomes.won) },
+    chase: measureChase(museum, wins),
   };
 }
 
@@ -485,12 +521,15 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
   );
 
   rows.push(row('Luck', `${m.luck.won} of ${m.luck.heists} random heists won (${pct(m.luck.won, m.luck.heists)})`, 'under 2%', m.luck.won / Math.max(1, m.luck.heists) < 0.02));
-  // 3.6: how often the getaway chase decides a heist. Random play fumbles half its runs, so the wins only show the chase can be won.
+  // 3.6: whether the getaway chase gives a late crew a chance. Each win replays with the police
+  // arriving a few turns before the escape, runs played clean; real hands come from playtests.
   const c = m.chase;
   rows.push(
     row(
       'Chase',
-      !c ? 'not measured' : `${c.getaways} of ${c.police} random heists the police reached went to the getaway; ${c.won} won by it`,
+      !c ? 'not measured' : c.wins
+        ? c.early.map((e) => `police ${e.turns} turn${e.turns > 1 ? 's' : ''} early: ${e.getaways} of ${c.wins} wins reach the getaway, ${e.won} won`).join('; ')
+        : 'no wins to read',
       'no range set yet: read with playtests',
       null,
     ),

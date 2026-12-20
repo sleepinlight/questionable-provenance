@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { allThieves, decodeReplay, encodeReplay, handMadeMuseum, newState, nightClock, parseMuseum, step, type ThiefKind } from '../sim/index.ts';
-import { funMetrics, measureMuseum, readHeist, seatings, type BotRunner } from './fun.ts';
+import { chaseHeist, funMetrics, measureMuseum, readHeist, seatings, type BotRunner } from './fun.ts';
 import { checkStep } from './invariants.ts';
 import { fuzz } from './random.ts';
 import { replayState } from './replay.ts';
@@ -208,6 +208,16 @@ describe('fun metrics: playing in parallel (#143)', () => {
     expect(one.luck.won).toBeGreaterThan(0);
     expect(await measureMuseum(lab, crews, options, shuffled)).toEqual(one);
   }, 60_000);
+});
+
+describe('the chase row (3.6)', () => {
+  it('replays a win with the police arriving early: one turn before the escape the holder runs and wins, three turns before they are still inside', () => {
+    // Museum 1's checked-in win (src/sim/museums/wins.ts).
+    const win = decodeReplay('qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_end_Smove.pW_end_end_Smove.pNNEN_Smove.pNNEE_end_Smove.pNNEN_Smove.pNNNW_end_Smove.pNNNN_Smove.pNWWW_end_Smove.pW');
+    const m = handMadeMuseum('museum-1');
+    expect(chaseHeist(m, win.crew, win.actions, 1)).toEqual({ getaway: true, won: true });
+    expect(chaseHeist(m, win.crew, win.actions, 3)).toEqual({ getaway: false, won: false });
+  });
 });
 
 describe('fuzz', () => {
