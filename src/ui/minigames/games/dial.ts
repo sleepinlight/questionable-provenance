@@ -10,8 +10,8 @@
 // everyone. What a level means here: how many numbers, how close a set must
 // be, and how long a go lasts.
 
-import { PALETTE, ink } from '../../look/index.ts';
-import { seeded, type At, type GameDef, type GameRun, type GameStart } from './game.ts';
+import { PALETTE, ink } from '../../../look/index.ts';
+import { seeded, type At, type GameDef, type GameRun, type GameStart } from '../game.ts';
 
 const NUMBERS = 40;
 /** Numbers either side of the right one at which the tick glows. */
@@ -33,7 +33,7 @@ const CX = 120;
 const CY = 122;
 const R = 82;
 
-export const dial: GameDef = {
+const dial: GameDef = {
   name: 'Work the dial',
   how: 'Drag the dial round, or use the arrow keys, until the tick glows brightest, then let go or press Space. Alternate right and left.',
   start(svg: SVGSVGElement, o: GameStart): GameRun {
@@ -234,3 +234,5 @@ function arrow(cx: number, cy: number, clockwise: boolean, colour: string): SVGE
 function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
+
+export default dial;

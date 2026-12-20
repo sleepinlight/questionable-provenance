@@ -10,8 +10,8 @@
 // so the same terminal is the same puzzle for everyone and is always
 // solvable. A fumble keeps the puzzle and adds time.
 
-import { ink, PALETTE } from '../../look/index.ts';
-import { seeded, type At, type GameDef, type GameRun } from './game.ts';
+import { ink, PALETTE } from '../../../look/index.ts';
+import { seeded, type At, type GameDef, type GameRun } from '../game.ts';
 
 type Side = 'N' | 'E' | 'S' | 'W';
 type Kind = 'straight' | 'corner';
@@ -151,7 +151,7 @@ function shape(tag: string, attrs: Record<string, string | number>, text?: strin
   return e;
 }
 
-export const wires: GameDef = {
+const wires: GameDef = {
   name: 'Route the signal',
   how: 'Click a tile to turn it until one wire runs from the terminal to the network. Arrow keys and Space work too.',
   start(svg, o): GameRun {
@@ -261,3 +261,5 @@ export const wires: GameDef = {
     };
   },
 };
+
+export default wires;

@@ -78,7 +78,7 @@ test('a game switched off on its own is sent clean with the master switch on', a
   expect(saved).toEqual({ all: true, games: { pins: false } });
 });
 
-// "Set the pins" (src/ui/minigames/pins.ts): the solver plays through real key
+// "Set the pins" (src/ui/minigames/games/pins.ts): the solver plays through real key
 // presses timed by the game's own solver.
 
 /** Open a mini-game over the heist screen through the test hook, without waiting for it to end. */

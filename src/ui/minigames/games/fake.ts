@@ -9,9 +9,9 @@
 // slower than looking. What a level means in pixels and milliseconds lives
 // here (the level itself comes from tuning.ts through the challenge).
 
-import { drawArtwork, makeArtwork, type Artwork } from '../../art/index.ts';
-import { PALETTE, ink } from '../../look/index.ts';
-import { seeded, type At, type GameDef, type GameRun, type GameStart } from './game.ts';
+import { drawArtwork, makeArtwork, type Artwork } from '../../../art/index.ts';
+import { PALETTE, ink } from '../../../look/index.ts';
+import { seeded, type At, type GameDef, type GameRun, type GameStart } from '../game.ts';
 
 /** The fake's grid: each difference sits at the centre of its own cell, never next to another's. */
 const COLS = 5;
@@ -114,7 +114,7 @@ function spot(f: Frame, d: Difference): At {
   return { x: f.x + d.u * f.w, y: f.y + d.v * f.h };
 }
 
-export const fake: GameDef = {
+const fake: GameDef = {
   name: 'Check the fake',
   how: 'Click the three places where her fake differs from the piece, on either picture. Arrow keys and Space work too.',
   start(svg, o): GameRun {
@@ -251,3 +251,5 @@ function paint(g: CanvasRenderingContext2D, art: Artwork, d: Difference, x: numb
   g.fill();
   g.restore();
 }
+
+export default fake;
