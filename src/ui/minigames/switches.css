@@ -1,0 +1,109 @@
+/* The mini-game switches screen (issue #209): the title's chips on the navy sheet. */
+
+.switches {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.switches-sheet {
+  width: min(520px, calc(100% - 40px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.switches-h {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--note);
+}
+
+.switches-note {
+  margin: 0 0 6px;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+.switches-games {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 0 0 14px;
+  border-left: 1px dashed rgba(var(--ink-rgb), 0.35);
+}
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.switch-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.switch-name em {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  opacity: 0.7;
+}
+
+.switch-held .switch-chip {
+  opacity: 0.55;
+}
+
+.switch-chip,
+.switches-back {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.switch-chip {
+  width: 48px;
+  padding: 4px 0;
+  text-align: center;
+  border: 1px solid rgba(var(--ink-rgb), 0.35);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.switch-chip.on {
+  border-color: var(--note);
+  color: var(--note);
+}
+
+.switch-chip:hover,
+.switches-back:hover {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.switch-chip:focus-visible,
+.switches-back:focus-visible {
+  outline: 2px solid var(--note);
+  outline-offset: 2px;
+}
+
+.switches-back {
+  margin-top: 14px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}

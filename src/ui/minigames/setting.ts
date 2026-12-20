@@ -41,7 +41,11 @@ export interface MinigameFlags {
 
 const FLAG_KEY = 'questionable-provenance.minigames-flags.v1';
 const SETTING_KEY = 'questionable-provenance.minigames.v1';
-const GAME_PARAM = 'minigame-';
+
+/** The address word for a game's switch, or for the master switch with no game: the one spelling the address and the switches screen share. */
+export function flagParam(game?: string): string {
+  return game === undefined ? 'minigames' : `minigame-${game}`;
+}
 
 /** The feature flags in this browser: the address's switches over the saved ones over the defaults. Saves what the address gave. */
 export function minigameFlags(params: URLSearchParams, store: Store): MinigameFlags {
@@ -53,23 +57,28 @@ export function minigameFlags(params: URLSearchParams, store: Store): MinigameFl
   }
   const games = saved.games && typeof saved.games === 'object' ? saved.games : {};
   const flags: MinigameFlags = { all: typeof saved.all === 'boolean' ? saved.all : MINIGAMES, games: { ...games } };
-  const all = params.get('minigames');
+  const all = params.get(flagParam());
   if (all === 'on' || all === 'off') flags.all = all === 'on';
   for (const [key, value] of params) {
-    if (!key.startsWith(GAME_PARAM) || (value !== 'on' && value !== 'off')) continue;
-    flags.games[key.slice(GAME_PARAM.length)] = value === 'on';
+    if (!key.startsWith(flagParam('')) || (value !== 'on' && value !== 'off')) continue;
+    flags.games[key.slice(flagParam('').length)] = value === 'on';
   }
   try {
-    if (all !== null || [...params.keys()].some((k) => k.startsWith(GAME_PARAM))) store.setItem(FLAG_KEY, JSON.stringify(flags));
+    if (all !== null || [...params.keys()].some((k) => k.startsWith(flagParam('')))) store.setItem(FLAG_KEY, JSON.stringify(flags));
   } catch {
     // Storage can be full or blocked; the switches then last only this page.
   }
   return flags;
 }
 
+/** The game's own switch, whatever the master switch says: the one given, else its entry in GAME_DEFAULTS, else on. */
+export function gameSwitch(flags: MinigameFlags, game: string): boolean {
+  return flags.games[game] ?? GAME_DEFAULTS[game] ?? true;
+}
+
 /** Whether this game plays: the master switch and its own switch are both on. */
 export function flagOn(flags: MinigameFlags, game: string): boolean {
-  return flags.all && (flags.games[game] ?? GAME_DEFAULTS[game] ?? true);
+  return flags.all && gameSwitch(flags, game);
 }
 
 /** The player's setting, On when nothing is saved or storage fails. */
