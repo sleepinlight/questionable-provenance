@@ -54,18 +54,19 @@ const stage = (page: Page) => page.locator('.minigame-stage');
 
 test('the dial opens the case by keyboard, by mouse and by its solver', async ({ page }) => {
   test.setTimeout(60_000);
+  // Relaxed has no timer, so the slow steps of a headless test cannot run the clock out.
+  await page.addInitScript(() => localStorage.setItem('questionable-provenance.minigames.v1', 'relaxed'));
   await clickAs(page, AT_THE_CASE, '2', CASE);
   await expect(overlay(page)).toHaveAttribute('data-phase', 'ready');
   await expect(overlay(page).locator('.minigame-head b')).toHaveText('Work the dial');
   await expect(overlay(page).locator('.minigame-wire')).toContainText('Wired');
-  await page.screenshot({ path: 'screenshots/minigame-dial-ready.png' });
 
   // The first number turns right: step until the glow is brightest, then set it.
   await page.keyboard.press(' ');
   await expect(overlay(page)).toHaveAttribute('data-phase', 'run');
   for (let i = 0; i < 40 && (await stage(page).locator('[data-glow="2"]').count()) === 0; i++) await page.keyboard.press('ArrowRight');
   await page.keyboard.press(' ');
-  await expect(stage(page).locator('text').filter({ hasText: /^\d\d$/ })).toHaveCount(1);
+  await expect(stage(page)).toHaveAttribute('data-set', '1');
 
   // A real drag turns the dial: a quarter turn clockwise, gripped at the rim.
   const before = Number(await stage(page).getAttribute('data-dial'));
@@ -87,9 +88,36 @@ test('the dial opens the case by keyboard, by mouse and by its solver', async ({
   await expect.poll(() => replay(page)).toBe(`${AT_THE_CASE}_Scrack.a15-18`);
 });
 
+test('every puzzle is solved by its solver at every level, and the same seed is always the same puzzle', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto(`/?replay=${AT_THE_CASE}&minigames=on`);
+  await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
+  /** Open a game over the heist with the test hook, solve it, and return the puzzle it showed. */
+  const play = async (game: string, seed: string, level: number): Promise<string> => {
+    await page.evaluate((c) => {
+      (window as unknown as { done: Promise<number> }).done = window.heist!.minigame(c);
+    }, { game, seed, level });
+    await expect(overlay(page)).toHaveAttribute('data-phase', 'ready');
+    const puzzle = (await stage(page).getAttribute('data-puzzle'))!;
+    await solve(page);
+    expect(await page.evaluate(() => (window as unknown as { done: Promise<number> }).done)).toBe(0);
+    await expect(overlay(page)).toHaveCount(0);
+    return puzzle;
+  };
+  // The dial plays at levels 1 to 3; taking a heavy piece moves the lift a level either way, so 1 to 4.
+  for (const [game, levels] of [['dial', [1, 2, 3]], ['lift', [1, 2, 3, 4]]] as const) {
+    const puzzles = [];
+    for (const level of levels) puzzles.push(await play(game, 'aaaa1111', level));
+    expect(await play(game, 'aaaa1111', 2)).toBe(puzzles[1]);
+    expect(await play(game, '0badc0de', 2)).not.toBe(puzzles[1]);
+    if (game === 'lift') expect(new Set(puzzles).size).toBe(1);
+  }
+});
+
 test('a dial whose time runs out is a fumble, sent with the crack', async ({ page }) => {
   test.setTimeout(60_000);
   await clickAs(page, AT_THE_CASE, '2', CASE);
+  await page.screenshot({ path: 'screenshots/minigame-dial-ready.png' });
   await page.keyboard.press(' ');
   await expect(overlay(page)).toHaveAttribute('data-phase', 'fumble', { timeout: 15_000 });
   await expect(overlay(page).locator('.minigame-wire')).toHaveText('Wired. Fumbles 1 of 2 forgiven.');

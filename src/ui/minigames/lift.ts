@@ -31,8 +31,6 @@ const FUMBLE_MS = 1500;
 /** Stage units one arrow key raises the piece, or moves the hand. */
 const KEY_UP = 2;
 const KEY_SIDE = 2;
-/** Stage units the solver lifts in each stroke of its drag. */
-const SOLVE_UP = 6;
 
 export const lift: GameDef = {
   name: 'Lift it level',
@@ -104,14 +102,28 @@ export const lift: GameDef = {
         }
         return won;
       },
-      // Grip the middle of the piece and lift it in a few strokes, steering each so the bubble ends dead level.
+      // Grip the middle of the piece and lift it in as few straight strokes as
+      // stay well inside the marks, each ending with the bubble dead level.
       solve() {
-        const from = { x: MID, y: HOOK_Y + 8 - h + FH / 2 };
+        const from = { x: MID, y: HOOK_Y + 5 + DROP - h + FH / 2 };
         const path: At[] = [from];
-        for (let up = SOLVE_UP; up < H + SOLVE_UP; up += SOLVE_UP) {
-          const at = Math.min(H, h + up);
-          path.push({ x: from.x - pull(at) / HAND - hand, y: from.y - (at - h) });
+        const level = (at: number) => -pull(at) / HAND;
+        const safe = (h0: number, s0: number, h1: number) => {
+          for (let i = 1; i <= h1 - h0; i++) {
+            const at = h0 + i;
+            if (Math.abs(bubble(at, s0 + ((level(h1) - s0) * i) / (h1 - h0))) > marks / 2) return false;
+          }
+          return true;
+        };
+        let [at, side] = [h, hand];
+        while (at < H) {
+          let to = H;
+          while (to > Math.floor(at) + 1 && !safe(at, side, to)) to--;
+          [at, side] = [to, level(to)];
+          path.push({ x: from.x + side - hand, y: from.y - (at - h) });
         }
+        // Pointer events land on whole pixels; finish a little past the top, as a hand would, which holds at the top.
+        path.push({ ...path.at(-1)!, y: path.at(-1)!.y - 3 });
         return path;
       },
     };
@@ -150,8 +162,9 @@ function el(tag: string, attrs: Record<string, string | number>, text?: string):
 /** Stage pixels per bubble unit on the level. */
 const SCALE = 3;
 const MID = 210;
-/** Where the hooks hold the wire, and the frame's size. */
-const HOOK_Y = 128;
+/** Where the hooks hold the wire, how far the frame hangs below them, and its size. */
+const HOOK_Y = 118;
+const DROP = 14;
 const FW = 150;
 const FH = 64;
 
@@ -185,11 +198,12 @@ function draw(svg: SVGSVGElement, s: Look): void {
   }
 
   // The piece and its wire rise and tilt together.
-  const top = HOOK_Y + 8 - s.h;
+  const top = HOOK_Y + 5 + DROP - s.h;
   const piece = el('g', { transform: `rotate(${s.bubble * 0.6} ${MID} ${top + FH / 2})` });
   const L = MID - FW / 2;
-  piece.append(el('polyline', { points: `${L + 18},${top} ${MID - 31},${top - 3} ${MID + 41},${top - 3} ${L + FW - 18},${top}`, fill: 'none', stroke: DIM }));
-  piece.append(el('rect', { x: L, y: top, width: FW, height: FH, fill: 'none', stroke: INK, 'stroke-width': 2 }));
+  piece.append(el('polyline', { points: `${L + 18},${top} ${MID - 31},${top - DROP} ${MID + 41},${top - DROP} ${L + FW - 18},${top}`, fill: 'none', stroke: DIM }));
+  // Filled with the sheet, so the piece hides the hooks behind it as it rises.
+  piece.append(el('rect', { x: L, y: top, width: FW, height: FH, fill: PALETTE.sheet, stroke: INK, 'stroke-width': 2 }));
   piece.append(el('rect', { x: L + 8, y: top + 8, width: FW - 16, height: FH - 16, fill: 'none', stroke: FAINT }));
   piece.append(el('path', { d: `M${L + 20} ${top + FH - 14} L${MID - 10} ${top + 22} L${MID + 12} ${top + 40} L${L + FW - 22} ${top + 16}`, fill: 'none', stroke: DIM }));
   if (s.held) piece.append(el('circle', { cx: MID, cy: top + FH / 2, r: 5, fill: 'none', stroke: AMBER, 'stroke-width': 1.5 }));

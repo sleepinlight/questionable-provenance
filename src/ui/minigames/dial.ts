@@ -27,7 +27,7 @@ const LEVELS: Record<number, { count: number; tol: number; ms: number }> = {
 /** Each fumble adds this much time to the next go; it also widens a set by one number, up to the glow. */
 const FUMBLE_MS = 2500;
 /** Numbers the solver turns between pointer moves: well under half a turn, so each move reads the right way round. */
-const SOLVE_STEP = 4;
+const SOLVE_STEP = 8;
 
 const CX = 120;
 const CY = 122;

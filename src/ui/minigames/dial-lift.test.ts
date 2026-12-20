@@ -47,11 +47,11 @@ describe('work the dial', () => {
   const aim = (run: GameRun): { keys: number; key: string } => {
     const path = run.solve(0) as At[];
     const key = path[1]!.x > path[0]!.x ? 'ArrowRight' : 'ArrowLeft';
-    // Every stroke but the last turns the same few numbers; read the last from its angle (9 degrees a number).
+    // Every stroke but the last turns 8 numbers; read the last from its angle (9 degrees a number).
     const angle = (p: At) => Math.atan2(p.x - 120, 122 - p.y);
     const [a, b] = [path.at(-2)!, path.at(-1)!].map(angle) as [number, number];
     const last = Math.round(Math.abs(((b - a + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) / (Math.PI / 20));
-    return { keys: (path.length - 2) * 4 + last, key };
+    return { keys: (path.length - 2) * 8 + last, key };
   };
 
   it('sets a number by keyboard only when turned the right way onto it, and a near miss drops the last one', () => {
@@ -100,9 +100,11 @@ describe('lift it level', () => {
     run.press(0, path[0]);
     expect(run.drag!(0, { x: path[0]!.x + 120, y: path[0]!.y - 10 }, 'move')).toBe(false);
     expect(run.note).toBe('It tipped off level. Back on the hooks.');
+    // The solver's first stroke at level 4 stops short of the top.
+    expect(path.length).toBeGreaterThan(2);
     run.press(0, path[0]);
-    run.drag!(0, path[3]!, 'move');
-    expect(run.drag!(0, path[3]!, 'up')).toBe(false);
+    run.drag!(0, path[1]!, 'move');
+    expect(run.drag!(0, path[1]!, 'up')).toBe(false);
     expect(run.note).toBe('Set down on the hooks.');
     expect(solve(run)).toBe(1);
   });
