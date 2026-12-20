@@ -10,7 +10,7 @@
 
 import type { Store } from '../store.ts';
 import { GAMES } from './games.ts';
-import { flagOn, minigameFlags, type MinigameFlags } from './setting.ts';
+import { flagParam, gameSwitch, minigameFlags, type MinigameFlags } from './setting.ts';
 import './switches.css';
 
 export interface SwitchesOptions {
@@ -39,12 +39,12 @@ export function showSwitches(root: HTMLElement, options: SwitchesOptions): () =>
       `<section class="switches-sheet">` +
       `<h2 class="switches-h">Mini-game switches</h2>` +
       `<p class="switches-note">Saved in this browser only, so flip them on the machine you play on.</p>` +
-      row('All mini-games', 'minigames', flags.all) +
+      row('All mini-games', flagParam(), flags.all) +
       `<div class="switches-games">` +
       (games.length
         ? games
             .map(([id, game]) =>
-              row(game.name, `minigame-${id}`, flagOn({ ...flags, all: true }, id), flags.all ? '' : 'Off while all mini-games are off'),
+              row(game.name, flagParam(id), gameSwitch(flags, id), flags.all ? '' : 'Off while all mini-games are off'),
             )
             .join('')
         : `<p class="switches-note">No mini-games are built yet. Each one gets a switch here when it lands.</p>`) +
