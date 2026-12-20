@@ -3,7 +3,7 @@
 // Everything outside src/sim imports from this file.
 
 export type * from './types.ts';
-export { step, check, challengeFor, heistOver, legalActions, forecast, type StepOptions, type WatcherForecast } from './step.ts';
+export { step, check, challengeFor, getawayStarts, heistOver, legalActions, forecast, type StepOptions, type WatcherForecast } from './step.ts';
 export { crewSize, newState, parseMuseum, type Museum, type MuseumDraft } from './museum.ts';
 export { handMadeIds, handMadeMuseum, savedIds } from './museums/index.ts';
 export { playerView, nextTurn, type PlayerView, type CoveredTile, type GuardSighting, type NpcSighting, type NextTurn } from './view.ts';

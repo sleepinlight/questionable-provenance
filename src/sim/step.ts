@@ -195,7 +195,7 @@ function policeArrive(ctx: Ctx): void {
   const { state } = ctx;
   ctx.emit({ type: 'police', turn: state.turn });
   const holder = state.crew.find((t) => t.kind === state.target.holder);
-  if (state.chase && holder && runToVan(state, holder)) {
+  if (holder && getawayStarts(state)) {
     const runners: ThiefKind[] = [];
     for (const t of [...state.crew]) {
       if (inVan(state, t.pos) || t === holder) continue;
@@ -215,6 +215,15 @@ function policeArrive(ctx: Ctx): void {
   }
   state.status = 'lost';
   ctx.emit({ type: 'lost', reason: 'police' });
+}
+
+/**
+ * True if the police arriving now would start the getaway (3.6): the chase is
+ * on and the thief holding the target is close enough to run for the van.
+ */
+export function getawayStarts(state: State): boolean {
+  const holder = state.crew.find((t) => t.kind === state.target.holder);
+  return !!state.chase && !!holder && !!runToVan(state, holder);
 }
 
 /**

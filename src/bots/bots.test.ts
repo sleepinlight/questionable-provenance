@@ -211,12 +211,12 @@ describe('fun metrics: playing in parallel (#143)', () => {
 });
 
 describe('the chase row (3.6)', () => {
-  it('replays a win with the police arriving early: one turn before the escape the holder runs and wins, three turns before they are still inside', () => {
+  it('replays a win with the police arriving early: one turn before the escape the holder can run, three turns before they are still inside', () => {
     // Museum 1's checked-in win (src/sim/museums/wins.ts).
     const win = decodeReplay('qp1~museum-1~MSF~Smove.pEEEE_Smove.pESSS_end_Smove.pSSES_Smove.pSSS_end_end_Smove.pWSSW_Smove.pWSS_end_Smove.pSWSS_Smove.pEES_end_Scrack.a15-18_end_Smove.pNW_Stake_end_end_Smove.pW_end_end_Smove.pNNEN_Smove.pNNEE_end_Smove.pNNEN_Smove.pNNNW_end_Smove.pNNNN_Smove.pNWWW_end_Smove.pW');
     const m = handMadeMuseum('museum-1');
-    expect(chaseHeist(m, win.crew, win.actions, 1)).toEqual({ getaway: true, won: true });
-    expect(chaseHeist(m, win.crew, win.actions, 3)).toEqual({ getaway: false, won: false });
+    expect(chaseHeist(m, win.crew, win.actions, 1)).toBe(true);
+    expect(chaseHeist(m, win.crew, win.actions, 3)).toBe(false);
   });
 });
 

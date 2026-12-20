@@ -6,7 +6,7 @@
 // again with one way in left open, or with a skill the last win used
 // forbidden. Every win is replayed on the real museum and read from there.
 
-import { allThieves, challengeFor, check, encodeReplay, exits, handMadeIds, legalActions, newState, same, step } from '../sim/index.ts';
+import { allThieves, challengeFor, check, encodeReplay, exits, getawayStarts, handMadeIds, newState, same, step } from '../sim/index.ts';
 import type { Action, Museum, Point, State, ThiefKind } from '../sim/index.ts';
 import { fuzz, type FuzzOptions, type FuzzReport } from './random.ts';
 import { searchHeist, type SearchOptions, type SearchResult } from './search.ts';
@@ -129,39 +129,31 @@ export interface MuseumFun {
 export interface Chase {
   /** Wins replayed. */
   wins: number;
-  /** Per number of turns before the escape the police arrive (CHASE_EARLY): wins that go to the getaway, and those still won with clean runs. */
-  early: { turns: number; getaways: number; won: number }[];
+  /** Per number of turns before the escape the police arrive (CHASE_EARLY): wins that go to the getaway. Clean runs always make the van, so each of these is still won. */
+  early: { turns: number; getaways: number }[];
 }
 
 /** How many turns before each win's escape the chase row has the police arrive. */
 export const CHASE_EARLY = [1, 2, 3];
 
 /**
- * Replay a win with the chase on and the police arriving at the end of the
- * turn `turns` before the turn of the escape (3.6), then play every run clean.
- * Whether the heist goes to the getaway, and whether it is won.
+ * Replay a win with the chase on to the end of the turn `turns` before the
+ * turn of the escape, and ask whether the police arriving then would start
+ * the getaway (3.6). The chase changes nothing before the police arrive.
  */
-export function chaseHeist(museum: Museum, crew: ThiefKind[], actions: Action[], turns: number): { getaway: boolean; won: boolean } {
+export function chaseHeist(museum: Museum, crew: ThiefKind[], actions: Action[], turns: number): boolean {
   const ends = actions.flatMap((a, i) => (a.kind === 'end' ? [i] : []));
   const at = ends[ends.length - turns];
-  if (at === undefined) return { getaway: false, won: false };
+  if (at === undefined) return false;
   let state = newState(museum, crew, museum.map.id, { chase: true });
-  for (const a of actions.slice(0, at)) state = step(state, a).state;
-  if (state.status !== 'playing') return { getaway: false, won: false };
-  // The countdown at its last turn: this end brings the police.
-  state = step({ ...state, alarm: { police: 1, cause: state.alarm?.cause ?? 'night clock' } }, { kind: 'end' }).state;
-  const getaway = state.status === 'getaway';
-  while (state.status === 'getaway') state = step(state, legalActions(state)[0]!).state;
-  return { getaway, won: state.status === 'won' };
+  for (const a of actions.slice(0, at + 1)) state = step(state, a).state;
+  return state.status === 'playing' && getawayStarts(state);
 }
 
 function measureChase(museum: Museum, wins: Win[]): Chase {
   return {
     wins: wins.length,
-    early: CHASE_EARLY.map((turns) => {
-      const runs = wins.map((w) => chaseHeist(museum, w.crew, w.actions, turns));
-      return { turns, getaways: runs.filter((r) => r.getaway).length, won: runs.filter((r) => r.won).length };
-    }),
+    early: CHASE_EARLY.map((turns) => ({ turns, getaways: wins.filter((w) => chaseHeist(museum, w.crew, w.actions, turns)).length })),
   };
 }
 
@@ -528,7 +520,7 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
     row(
       'Chase',
       !c ? 'not measured' : c.wins
-        ? c.early.map((e) => `police ${e.turns} turn${e.turns > 1 ? 's' : ''} early: ${e.getaways} of ${c.wins} wins reach the getaway, ${e.won} won`).join('; ')
+        ? c.early.map((e) => `police ${e.turns} turn${e.turns > 1 ? 's' : ''} early: ${e.getaways} of ${c.wins} wins reach the getaway`).join('; ')
         : 'no wins to read',
       'no range set yet: read with playtests',
       null,
