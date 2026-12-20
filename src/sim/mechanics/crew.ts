@@ -10,7 +10,7 @@
 
 import { add, DIRS, manhattan, same } from '../grid.ts';
 import { register, thiefDef } from '../registry.ts';
-import { ACTION_AP, HAND_AP, NOISE } from '../tuning.ts';
+import { ACTION_AP, HAND_AP, HEAVY_LIFT_LEVELS, NOISE } from '../tuning.ts';
 import type { Dir, Point, State, Thief, ThiefKind } from '../types.ts';
 import { knownAt, knownState, playerView, visibleWatched } from '../view.ts';
 import { canEnter, fixtureOf, inVan, moveRange, targetNextTo, tileIndex, tileTaken } from '../world.ts';
@@ -160,10 +160,15 @@ register({
         ctx.emit({ type: 'targetTaken', thief: thief.kind, at: { ...at } });
       },
       options: (_state, thief) => [{ kind: 'take', thief: thief.kind }],
-      // Lifting the piece from its case; wired when the case is (3.11).
-      challenge(state) {
+      // Lifting the piece from its case; wired when the case is (3.11). A heavy
+      // piece is easier for a thief who carries it at full speed and harder
+      // for anyone else, so the Muscle gets wide marks and others narrow ones.
+      challenge(state, _action, thief) {
         const c = fixtureOf(state, state.target.at!, 'case');
-        return c ? challengeOn(state, 'lift', c) : null;
+        if (!c) return null;
+        const lift = challengeOn(state, 'lift', c);
+        if (state.map.target.weight !== 'heavy') return lift;
+        return { ...lift, level: lift.level + (thiefDef(thief.kind).heavy === 'full' ? -HEAVY_LIFT_LEVELS : HEAVY_LIFT_LEVELS) };
       },
     },
     {

@@ -2,6 +2,8 @@
 // with no game here counts as a clean win, so a mechanic can offer a challenge
 // before its game is built.
 
+import { dial } from './dial.ts';
 import type { GameDef } from './game.ts';
+import { lift } from './lift.ts';
 
-export const GAMES: Record<string, GameDef> = {};
+export const GAMES: Record<string, GameDef> = { dial, lift };

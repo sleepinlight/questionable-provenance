@@ -105,5 +105,11 @@ export const FUMBLES_FORGIVEN = 2;
  * museum plays at normal until difficulty presets arrive (#75).
  */
 export const MINIGAME_LEVEL = 2;
+/**
+ * Taking a heavy target (3.11): levels easier for a thief who carries heavy
+ * loot at full speed, and harder for anyone else, so the Muscle gets wide
+ * marks and others narrow ones. A light target plays at the museum's level.
+ */
+export const HEAVY_LIFT_LEVELS = 1;
 /** The target's display case, and so taking it and swapping it, is wired on normal and hard (3.11). */
 export const TARGET_WIRED = true;
