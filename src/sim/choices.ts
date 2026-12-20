@@ -152,6 +152,8 @@ export type TileClick =
       loud: boolean;
       /** For a move: the path it walks from where the thief stands, to draw. Null for any other action. */
       walk: { dirs: Dir[]; exposed: number; cost: number } | null;
+      /** The mini-game this action opens before it happens (3.11), or null for none. */
+      challenge: Challenge | null;
     }
   | { kind: 'travel'; text: string };
 
@@ -199,6 +201,7 @@ interface Found {
   text: string;
   loud: boolean;
   skill: boolean;
+  challenge: Challenge | null;
 }
 
 interface TileActs {
@@ -236,9 +239,9 @@ function plan(state: State, kind: ThiefKind): Plan | null {
   for (const c of choices) {
     if (c.kind === 'move') continue;
     const def = actionDef(c.kind)!;
-    for (const { action, cost } of c.actions) {
+    for (const { action, cost, challenge } of c.actions) {
       const where = lands(known, thief, action, cost, false);
-      const found = { action, text: label(c, cost, where.there), loud: c.noise !== null, skill: c.skill };
+      const found = { action, text: label(c, cost, where.there), loud: c.noise !== null, skill: c.skill, challenge };
       if (action.path) {
         const e = entry(where.tile);
         if (!e.walked || action.path.length < (e.walked.action.path?.length ?? 0)) e.walked = found;
@@ -274,7 +277,7 @@ function label(c: ActionChoice, cost: number, there: boolean): string {
   return parts.join(', ');
 }
 
-const act = (f: Found): TileClick => ({ kind: 'act', action: f.action, text: f.text, loud: f.loud, walk: null });
+const act = (f: Found): TileClick => ({ kind: 'act', action: f.action, text: f.text, loud: f.loud, walk: null, challenge: f.challenge });
 
 const crossing = (exposed: number) => `${exposed} watched tile${exposed > 1 ? 's' : ''}: you will be seen`;
 
@@ -304,6 +307,7 @@ function answer(p: Plan, tile: Point): TileAnswer {
       text: `move ${move.path.length}, ${p.moveCost} AP${move.exposed ? `. Crosses ${crossing(move.exposed)}` : ''}`,
       loud: false,
       walk: { dirs: move.path, exposed: move.exposed, cost: p.moveCost },
+      challenge: null,
     };
   }
   // A tile two moves away this turn: the click makes the first move toward it, by the outline's own route.
@@ -315,6 +319,7 @@ function answer(p: Plan, tile: Point): TileAnswer {
       text: `${far.moves} moves away: this click makes the first (move ${far.first.length}, ${p.moveCost} AP), then click again${far.exposed ? `. The way crosses ${crossing(far.exposed)}` : ''}`,
       loud: false,
       walk: { dirs: far.first, exposed: far.exposed, cost: p.moveCost },
+      challenge: null,
     };
   }
   // A distant tile: a travel order (3.2), by a route that avoids watched tiles and closed doors the crew knows of.
