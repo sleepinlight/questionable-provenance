@@ -100,6 +100,8 @@ export interface FuzzOptions {
   maxTurns: number;
   /** First heist's seed; heist i uses seed + i. */
   seed?: number;
+  /** Play with the getaway chase on (3.6): in every heist, or in every other one so both police endings are fuzzed. Absent: off. */
+  chase?: 'all' | 'half';
 }
 
 export interface FuzzFailure {
@@ -113,7 +115,9 @@ export interface FuzzReport {
   heists: number;
   steps: number;
   outcomes: { won: number; lost: number; capped: number };
-  /** Heists played with the chase on (every other one) that reached the getaway, and how those ended. */
+  /** Heists the police ended or, with the chase on, sent into the getaway. */
+  police: number;
+  /** Heists played with the chase on that reached the getaway, and how those ended. */
   getaways: { won: number; lost: number };
   /** How often each action kind was played. */
   actions: Record<string, number>;
@@ -176,14 +180,15 @@ export function fuzzHeist(museum: Museum, crew: ThiefKind[], seed: number, maxTu
 
 export function fuzz(options: FuzzOptions): FuzzReport {
   const t0 = performance.now();
-  const report: FuzzReport = { heists: 0, steps: 0, outcomes: { won: 0, lost: 0, capped: 0 }, getaways: { won: 0, lost: 0 }, actions: {}, failures: [], ms: 0 };
+  const report: FuzzReport = { heists: 0, steps: 0, outcomes: { won: 0, lost: 0, capped: 0 }, police: 0, getaways: { won: 0, lost: 0 }, actions: {}, failures: [], ms: 0 };
   for (let i = 0; i < options.heists; i++) {
     const crew = options.crews[i % options.crews.length]!;
-    // Every other heist plays with the getaway chase on (3.6), so both police endings are fuzzed.
-    const r = fuzzHeist(options.museum, crew, (options.seed ?? 1) + i, options.maxTurns, i % 2 === 1);
+    const chase = options.chase === 'all' || (options.chase === 'half' && i % 2 === 1);
+    const r = fuzzHeist(options.museum, crew, (options.seed ?? 1) + i, options.maxTurns, chase);
     report.heists += 1;
     report.steps += r.actions.length;
     for (const a of r.actions) report.actions[a.kind] = (report.actions[a.kind] ?? 0) + 1;
+    if (r.state.alarm && r.state.alarm.police <= 0) report.police += 1;
     if (r.state.status === 'won' || r.state.status === 'lost') {
       report.outcomes[r.state.status] += 1;
       if (r.actions.some((a) => a.kind === 'run')) report.getaways[r.state.status] += 1;

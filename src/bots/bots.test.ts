@@ -249,7 +249,7 @@ describe('fuzz', () => {
     // Close to the van behind hedges, so heists reach the police with the piece in hand (#76).
     const yard = parseMuseum('getaway', readFileSync(new URL('../sim/test-museums/getaway.txt', import.meta.url), 'utf8'));
     const crews = [['muscle', 'safecracker', 'forger'], ['hacker', 'muscle', 'grifter'], ['safecracker', 'acrobat', 'muscle']];
-    const r = fuzz({ museum: yard, crews, heists: 600, maxTurns: 60 });
+    const r = fuzz({ museum: yard, crews, heists: 600, maxTurns: 60, chase: 'half' });
     expect(r.failures).toEqual([]);
     expect(r.outcomes.capped).toBe(0);
     expect(r.getaways.won).toBeGreaterThan(0);

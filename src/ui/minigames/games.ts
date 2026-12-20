@@ -3,5 +3,6 @@
 // before its game is built.
 
 import type { GameDef } from './game.ts';
+import { RUN } from './run.ts';
 
-export const GAMES: Record<string, GameDef> = {};
+export const GAMES: Record<string, GameDef> = { run: RUN };

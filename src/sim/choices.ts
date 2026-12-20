@@ -102,6 +102,7 @@ export function actionChoices(state: State | null, kind: ThiefKind): ActionChoic
 }
 
 function why(state: State, ap: number, kind: ThiefKind, def: ActionDef, cost: number): string {
+  if (state.status === 'getaway') return def.getaway ? 'not their turn to run.' : 'the police are here: run for the van.';
   if (state.status !== 'playing') return 'the heist is over.';
   return stoppedBy(state, ap, kind, def, cost) ?? def.needs ?? 'nothing here to use it on.';
 }

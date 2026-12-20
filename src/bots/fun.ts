@@ -119,7 +119,10 @@ export interface MuseumFun {
   fastest: number | null;
   noGuards: number | null;
   searches: number;
+  /** Random heists won before the police: the chase never decides these, so they read the same with it on or off. */
   luck: { heists: number; won: number };
+  /** The same random heists, played with the getaway chase on (3.6): how many the police reached, how many of those reached the getaway, and how those ended. Absent when not measured. */
+  chase?: { police: number; getaways: number; won: number };
   /** The wins replayed with clumsy hands (3.11): how many still win. Absent when not measured. */
   clumsy?: Clumsy;
 }
@@ -247,7 +250,8 @@ export async function measureMuseum(museum: Museum, crews: ThiefKind[][], option
       const from = Math.floor((o.randomHeists * part) / parts);
       const to = Math.floor((o.randomHeists * (part + 1)) / parts);
       const turn = crews.map((_, i) => crews[(from + i) % crews.length]!);
-      return run.fuzz({ museum, crews: turn, heists: to - from, maxTurns: o.randomTurns, seed: 1 + from }, Infinity);
+      // With the chase on: play is the same as without it until the police arrive, so luck reads the wins before them.
+      return run.fuzz({ museum, crews: turn, heists: to - from, maxTurns: o.randomTurns, seed: 1 + from, chase: 'all' }, Infinity);
     }),
   );
 
@@ -324,7 +328,8 @@ export async function measureMuseum(museum: Museum, crews: ThiefKind[][], option
   }
 
   const played = await luck;
-  const r = { heists: played.reduce((n, p) => n + p.heists, 0), outcomes: { won: played.reduce((n, p) => n + p.outcomes.won, 0) } };
+  const sum = (f: (p: (typeof played)[number]) => number) => played.reduce((n, p) => n + f(p), 0);
+  const chase = { police: sum((p) => p.police), getaways: sum((p) => p.getaways.won + p.getaways.lost), won: sum((p) => p.getaways.won) };
   const minOf = (xs: (number | null)[]) => {
     const n = xs.filter((x): x is number => x !== null);
     return n.length ? Math.min(...n) : null;
@@ -339,7 +344,8 @@ export async function measureMuseum(museum: Museum, crews: ThiefKind[][], option
     fastest: minOf(crewRows.map((c) => c.fastest)),
     noGuards: minOf(crewRows.map((c) => c.noGuards)),
     searches,
-    luck: { heists: r.heists, won: r.outcomes.won },
+    luck: { heists: sum((p) => p.heists), won: sum((p) => p.outcomes.won) - chase.won },
+    chase,
   };
 }
 
@@ -479,6 +485,16 @@ export function funMetrics(m: MuseumFun): MetricRow[] {
   );
 
   rows.push(row('Luck', `${m.luck.won} of ${m.luck.heists} random heists won (${pct(m.luck.won, m.luck.heists)})`, 'under 2%', m.luck.won / Math.max(1, m.luck.heists) < 0.02));
+  // 3.6: how often the getaway chase decides a heist. Random play fumbles half its runs, so the wins only show the chase can be won.
+  const c = m.chase;
+  rows.push(
+    row(
+      'Chase',
+      !c ? 'not measured' : `${c.getaways} of ${c.police} random heists the police reached went to the getaway; ${c.won} won by it`,
+      'no range set yet: read with playtests',
+      null,
+    ),
+  );
   return rows;
 }
 
