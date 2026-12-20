@@ -16,7 +16,7 @@ export const INVARIANTS: Record<string, string> = {
   paths: 'Every walk (moved, guardMoved, npcMoved, dragged) goes one tile at a time from where the walker stood.',
   target: 'The target is in exactly one place: lying on a tile, or held by a thief in the crew (or by the arrested holder of a lost heist).',
   outcome: 'won only with the holder on a van tile and a won event; lost only with a lost event, after the holder or the last thief was arrested or the police arrived; a finished heist offers no actions.',
-  detection: `Before the alarm, no guard sees a thief within ${tuning.CLOSE_LOOK} tiles, and no guard or camera sees evidence (checked on every tile walked).`,
+  detection: `Before the alarm, no guard sees a thief within ${tuning.CLOSE_LOOK} tiles unless a surprise startled it, and no guard or camera sees evidence (checked on every tile walked).`,
   alarm: 'The alarm never stops, and every guard who is up hunts while it runs. The night clock drops by 1 each turn until the alarm, which is on whenever the clock reaches 0; the police countdown drops by 1 each turn after.',
   arrest: 'A thief leaves the crew only with an arrested event: never before the alarm, never from a van tile, and by a hunting guard next to them or the police.',
   permanent: 'Subdued guards stay down, forced doors stay forced, doors standing open stay open until a thief closes them, opened or smashed cases stay open, unlocked doors stay unlocked, a guard that gave the benefit of the doubt never gives it again, arrested thieves stay arrested.',
@@ -68,7 +68,7 @@ export function checkState(state: State, fullAP: number): Violation[] {
   if (state.status === 'playing' && !state.alarm) {
     const watches = allWatches(state);
     for (const g of state.guards) {
-      if (g.subdued) continue;
+      if (g.subdued || g.startled) continue;
       for (const t of state.crew) {
         if (chebyshev(g.pos, t.pos) <= tuning.CLOSE_LOOK && sees(state, g.id, t, watches)) {
           out.push({ rule: 'detection', detail: `${g.id} sees ${t.kind} from within ${tuning.CLOSE_LOOK} tiles with no alarm` });

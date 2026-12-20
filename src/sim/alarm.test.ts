@@ -263,6 +263,53 @@ describe('sightings (3.3)', () => {
     expect(guard(r.state, 'g2').doubted).toBe(false);
   });
 
+  describe('surprise cuts both ways (#218)', () => {
+    // Guard g1 holds a post at 8,4 facing west, behind the closed door at 6,4: the crew cannot see it.
+    const behindDoor = () => put(setup(['guard g1 W 8,4'], DOORS('+')), 'safecracker', 5, 4);
+    const door = { kind: 'peek', thief: 'safecracker', at: at(6, 4) } as const;
+
+    it('stepping through a door up close to a guard the crew could not see is a glimpse, and the thief gets a turn to leave', () => {
+      const r = step(behindDoor(), move('safecracker', 'E'));
+      expect(types(r.events)).toEqual(['moved', 'seen', 'glimpsed', 'guardAlerted']);
+      expect(r.state.alarm).toBeNull();
+      expect(guard(r.state)).toMatchObject({ mode: 'investigate', investigate: at(6, 4), doubted: true, startled: true });
+      // Still within 2 tiles on her first step back, out of its cone after the second: no close look.
+      const away = step(r.state, move('safecracker', 'WNN'));
+      expect(away.state.alarm).toBeNull();
+      // The guard comes to the doorway to look, and she is gone.
+      const looked = step(away.state, end).state;
+      expect(looked.alarm).toBeNull();
+      expect(guard(looked)).toMatchObject({ pos: at(6, 4), mode: 'look', startled: false });
+    });
+
+    it('a thief still within reach when the startled guard next moves gets the close look', () => {
+      const r = run(behindDoor(), [move('safecracker', 'E'), end]);
+      expect(r.events).toContainEqual({ type: 'alarm', cause: 'close look', by: 'g1', at: at(6, 4) });
+    });
+
+    it('a guard the crew could see a moment before still takes a close look', () => {
+      const r = run(behindDoor(), [door, move('safecracker', 'E')]);
+      expect(r.state.alarm?.cause).toBe('close look');
+    });
+
+    it('a guard that already gave the benefit of the doubt starts the alarm', () => {
+      const s = behindDoor();
+      guard(s).doubted = true;
+      expect(step(s, move('safecracker', 'E')).state.alarm?.cause).toBe('second sighting');
+    });
+
+    it('a guard coming through a door up close is a glimpse too, in the security phase', () => {
+      // g1 patrols west along row 4 from 9,4 and comes through the door on its second phase; the Safecracker waits at 4,3.
+      let s = put(setup(['guard g1 W 9,4 3,4'], DOORS('+')), 'safecracker', 4, 3);
+      s = step(s, end).state;
+      expect(guard(s).pos).toEqual(at(7, 4));
+      const r = step(s, end);
+      expect(r.events).toContainEqual({ type: 'glimpsed', thief: 'safecracker', by: 'g1', at: at(4, 3) });
+      expect(r.state.alarm).toBeNull();
+      expect(guard(r.state)).toMatchObject({ pos: at(5, 4), startled: true });
+    });
+  });
+
   it('a camera sends the nearest guard to investigate, using up its glimpse; the next camera sighting starts the alarm', () => {
     const grid = [...OPEN];
     grid[2] = '#K..........#';

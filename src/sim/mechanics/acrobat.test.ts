@@ -59,9 +59,11 @@ describe('acrobat', () => {
     expect(events.filter((e) => e.type === 'climbed')).toHaveLength(2);
   });
 
-  it('starts the alarm for anyone who walks in the front door', () => {
+  it('startles the lobby guard for anyone who walks in the front door, and starts the alarm if they stay', () => {
     const s = put(start(), 'muscle', 14, 3);
-    expect(run(s, [move('muscle', 'SS')]).state.alarm?.cause).toBe('close look');
+    const inside = run(s, [move('muscle', 'SS')]).state;
+    expect(inside.alarm).toBeNull();
+    expect(run(inside, [end]).state.alarm?.cause).toBe('close look');
   });
 
   it('prints its museum as text', () => {
