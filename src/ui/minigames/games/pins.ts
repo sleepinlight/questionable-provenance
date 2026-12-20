@@ -7,8 +7,8 @@
 // What a level means in pixels and milliseconds lives here (the level itself
 // comes from tuning.ts through the challenge).
 
-import { PALETTE, ink } from '../../look/index.ts';
-import { seeded, type GameDef, type GameRun, type GameStart } from './game.ts';
+import { PALETTE, ink } from '../../../look/index.ts';
+import { seeded, type GameDef, type GameRun, type GameStart } from '../game.ts';
 
 /** How far a gap swings either side of the shear line, in drawing units. */
 const SWING = 48;
@@ -70,7 +70,7 @@ export function nextHit(p: PinsPuzzle, i: number, t: number): number {
   return (k * Math.PI - p.phase[i]!) * (half / Math.PI);
 }
 
-export const pins: GameDef = {
+const pins: GameDef = {
   name: 'Set the pins',
   how: 'Click, or press Space, as the lit pin’s gap crosses the amber shear line. A miss drops the last pin you set.',
   start(svg, o): GameRun {
@@ -136,3 +136,5 @@ function draw(svg: SVGSVGElement, p: PinsPuzzle, set: boolean[], lit: number, t:
   }
   svg.innerHTML = parts.join('');
 }
+
+export default pins;

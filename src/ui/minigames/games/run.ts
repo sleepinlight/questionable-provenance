@@ -9,8 +9,8 @@
 // Skill only: where the obstacles stand comes from the challenge seed, so the
 // same sprint is the same course every time.
 
-import { ink, PALETTE } from '../../look/index.ts';
-import { seeded, type GameDef, type GameRun } from './game.ts';
+import { ink, PALETTE } from '../../../look/index.ts';
+import { seeded, type GameDef, type GameRun } from '../game.ts';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -56,7 +56,7 @@ export function course(seed: string, level: number): Hurdle[] {
   return out;
 }
 
-export const RUN: GameDef = {
+const run: GameDef = {
   name: 'Run for the van',
   how: 'Press as you reach each hedge or bollard to vault it, then once more at the van to dive in. One go.',
   start(svg, o): GameRun {
@@ -177,3 +177,5 @@ export const RUN: GameDef = {
     };
   },
 };
+
+export default run;

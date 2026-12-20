@@ -2,7 +2,7 @@
 // unsolved and can always be solved.
 
 import { describe, expect, it } from 'vitest';
-import { hashValue } from '../../sim/index.ts';
+import { hashValue } from '../../../sim/index.ts';
 import { nextTurn, signal, wiring } from './wires.ts';
 
 const seeds = Array.from({ length: 400 }, (_, i) => hashValue(['wires', i]));

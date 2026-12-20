@@ -1,8 +1,8 @@
 // What a mini-game (SPEC.md 3.11) gives the overlay. The overlay owns the
 // phases (start, fumble, try again, the wired count, the win), the timer, the
 // input and the feature flags; a game owns its puzzle, its drawing and what
-// each input does. Each game is one file in this folder, keyed in games.ts by
-// the challenge's game name.
+// each input does. Each game is one file in games/, named for the challenge's
+// game name (games.ts).
 
 /** A point in the drawing's units: the svg's viewBox, 0 0 420 220. */
 export interface At {

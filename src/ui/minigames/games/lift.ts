@@ -8,8 +8,8 @@
 // the marks are and how long a go lasts. The rules pick the level, so a heavy
 // piece gives the Muscle wide marks and anyone else narrow ones.
 
-import { PALETTE, ink } from '../../look/index.ts';
-import { seeded, type At, type GameDef, type GameRun, type GameStart } from './game.ts';
+import { PALETTE, ink } from '../../../look/index.ts';
+import { seeded, type At, type GameDef, type GameRun, type GameStart } from '../game.ts';
 
 /** How far the piece rises to clear its hooks, in stage units. */
 const H = 60;
@@ -32,7 +32,7 @@ const FUMBLE_MS = 1500;
 const KEY_UP = 2;
 const KEY_SIDE = 2;
 
-export const lift: GameDef = {
+const lift: GameDef = {
   name: 'Lift it level',
   how: 'Drag the piece straight up, or hold the Up arrow, and steer with your hand, or Left and Right, to keep the bubble between the amber marks.',
   start(svg: SVGSVGElement, o: GameStart): GameRun {
@@ -216,3 +216,5 @@ function draw(svg: SVGSVGElement, s: Look): void {
   svg.dataset.marks = String(s.marks);
   svg.dataset.puzzle = s.puzzle;
 }
+
+export default lift;

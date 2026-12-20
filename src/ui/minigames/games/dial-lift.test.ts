@@ -3,9 +3,9 @@
 // games only touch the drawing in draw(), which these tests never call.
 
 import { describe, expect, it } from 'vitest';
-import { dial } from './dial.ts';
-import type { At, GameDef, GameRun, GameStart } from './game.ts';
-import { lift } from './lift.ts';
+import dial from './dial.ts';
+import type { At, GameDef, GameRun, GameStart } from '../game.ts';
+import lift from './lift.ts';
 
 const svg = null as unknown as SVGSVGElement;
 const go = (game: GameDef, o: Partial<GameStart> = {}): GameRun =>
