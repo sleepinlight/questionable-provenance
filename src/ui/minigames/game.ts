@@ -52,7 +52,11 @@ export interface GameRun {
   solve(t: number): number | At | At[];
 }
 
-/** A seeded generator (mulberry32) for a game's puzzle, from the challenge seed: never the state's generator, and never Math.random. */
+/**
+ * The interface's one seeded generator (mulberry32), for a game's puzzle from
+ * the challenge's hex seed: never the state's generator, and never
+ * Math.random. src/art keeps its own for artwork, seeded from text.
+ */
 export function seeded(seed: string): () => number {
   let s = parseInt(seed, 16) >>> 0 || 1;
   return () => {
