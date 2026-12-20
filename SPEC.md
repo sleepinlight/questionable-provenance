@@ -78,15 +78,15 @@ A picked lock, a looped camera and a forged swap leave no evidence. A body hidde
 - All guards switch to **hunt**: move 4 tiles per turn toward the last place any guard or camera saw a thief. With no sighting they sweep toward the target room, then the doors to the outside.
 - Hunting guards still hear noise (3.4): they keep hunting but head for it, so a knock can lure them away.
 - A hunting guard that ends a step next to a thief it can see **arrests** that thief, who is removed.
-- **The police arrive** a set number of turns after the alarm starts. The count is shown on screen. It starts at 10 for a full-size museum and is tuned by map size. When it reaches zero, every thief not in the van is arrested.
-  - *Until the getaway chase is built (stretch, section 2).* Once it is built, the police arriving starts a short chase mini-game instead: each thief within a set distance of the van runs for it, with no retry, and makes it or is arrested. Win and loss then follow from 3.7.
+- **The police arrive** a set number of turns after the alarm starts. The count is shown on screen. It starts at 10 for a full-size museum and is tuned by map size. When it reaches zero, the **getaway chase** starts if the thief holding the target is within 6 steps of the van (vaulting hedges counts as a step): every thief outside the van within that distance runs for it, one at a time, the holder last, and every thief farther away is arrested. Each run is the "Run for the van" mini-game (3.11) with no retry: the thief makes the van or is arrested. The holder making it wins the heist; the holder caught loses it (3.7). Otherwise, with nobody holding the target or the holder too far to run, every thief not in the van is arrested and the heist is lost.
+  - The chase ships behind its own feature switch, off by default. With it off, the police arriving arrests every thief not in the van and the heist is lost, as before the chase. A replay records whether the chase was on.
 - Before the alarm, being seen never causes an arrest. It leads to a glimpse or to the alarm (3.3).
 
 ### 3.7 Winning and losing
 - **Win:** the thief holding the target reaches the van, even a van tile another thief already stands on. The heist ends at that moment. If the alarm is running, thieves not in the van count as arrested for score; if it is not, they are assumed to walk back.
 - **The van is safe (3.1).** Thieves in the van are never seen or arrested, by guards, by hunting guards under the alarm, or when the police arrive.
 - **Lose:** every thief is arrested before the target is taken, or the thief holding the target is arrested before reaching the van.
-- The police arriving needs no separate rule: it arrests everyone not in the van, which triggers one of the two conditions above. This holds until the getaway chase replaces it (3.6).
+- The police arriving ends the heist (3.6): won if the holder makes the van in the getaway, otherwise lost. A win by the getaway scores less (3.9).
 - An arrested thief who is not holding the target does not end the heist. They cost score.
 
 ### 3.8 Loot
@@ -97,7 +97,7 @@ A picked lock, a looped camera and a forged swap leave no evidence. A body hidde
 - Each target is an invented artwork with a generated image, title and artist (section 8).
 
 ### 3.9 Score
-`loot value − turns taken × t + ghost bonus (alarm never started) − penalty per arrested thief`. Constants live in the tuning file. Best score is stored per team per museum in local storage.
+`loot value − turns taken × t + ghost bonus (alarm never started) − penalty per arrested thief − getaway penalty (won in the getaway chase, 3.6)`. Constants live in the tuning file. Best score is stored per team per museum in local storage.
 
 ### 3.10 What the player knows
 - **Before the heist** the crew has a basic floor plan: rooms, walls, the doors to the outside and which room holds the target. The grounds and street are fully visible from the start, including any security out there.

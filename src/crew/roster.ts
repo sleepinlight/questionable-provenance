@@ -37,6 +37,7 @@ export const ACTION_ICONS: Readonly<Record<string, IconName>> = {
   climb: 'climb',
   cut: 'lasers',
   chat: 'chat',
+  run: 'move',
 };
 
 /** The card icon for each always-on ability the simulation registers (ThiefDef.abilities), by its key. */

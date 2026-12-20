@@ -231,7 +231,7 @@ describe('determinism (section 10)', () => {
 
 describe('random play invariants', () => {
   it('holds over 100 random heists: no thief or guard in a wall, AP never negative, thieves share tiles only in the van, every heist ends', () => {
-    const outcomes = { won: 0, lost: 0, playing: 0 };
+    const outcomes = { won: 0, lost: 0, playing: 0, getaway: 0 };
     for (let seed = 1; seed <= 100; seed++) {
       const { state } = randomHeist(seed, 40, (s) => {
         for (const t of s.crew) {

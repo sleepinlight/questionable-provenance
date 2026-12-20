@@ -135,6 +135,8 @@ export interface ActionDef {
    * the result with challengeOn in mechanics/wiring.ts, which owns wiring.
    */
   challenge?(state: State, action: Action, thief: Thief): Challenge | null;
+  /** Legal only during the getaway (3.6), when actions like it are the only legal ones: the run for the van. */
+  getaway?: boolean;
 }
 
 /** A mini-game an action opens (3.11). The rules never measure time; the heist screen plays it and sends the fumble count. */
@@ -143,8 +145,8 @@ export interface Challenge {
   game: string;
   /** 1 easy, 2 normal, 3 hard; taking a heavy target moves it one either way (HEAVY_LIFT_LEVELS), so a lift can be 0 to 4. */
   level: number;
-  /** The fixture played on. Its wiring, and its trip, belong to it. */
-  fixture: string;
+  /** The fixture played on. Its wiring, and its trip, belong to it. Null for a game on no fixture, such as the getaway run. */
+  fixture: string | null;
   /** Seeds the puzzle: the same fixture is the same puzzle for everyone (a hash of the museum seed and the fixture id). */
   seed: string;
   /** Wired to the alarm: one fumble more than `forgiven` trips it. */
