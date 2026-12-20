@@ -105,9 +105,10 @@ function takeDown(): void {
   }
 }
 
-// Screens (SPEC.md section 7): ?collection the wall, ?crew-sheet the six
-// cards for review, ?seed alone case the joint, ?seed with ?crew or ?replay
-// the heist (which shows the debrief when it ends), nothing the title.
+// Screens (SPEC.md section 7): ?collection the wall, ?switches the mini-game
+// switches, ?crew-sheet the six cards for review, ?seed alone case the joint,
+// ?seed with ?crew or ?replay the heist (which shows the debrief when it
+// ends), nothing the title.
 function show(params: URLSearchParams): void {
   takeDown();
   const id = ++shown;
@@ -130,6 +131,13 @@ function show(params: URLSearchParams): void {
   }
   if (params.has('collection')) {
     void mount(import('./art/wall.ts').then(({ showCollectionWall }) => () => (showCollectionWall(root, store), () => root.remove())));
+  } else if (params.has('switches')) {
+    void mount(
+      import('./ui/minigames/switches.ts').then(({ showSwitches }) => () => {
+        const stop = showSwitches(root, { params, store });
+        return () => (stop(), root.remove());
+      }),
+    );
   } else if (params.has('crew-sheet')) {
     void mount(import('./crew/sheet.ts').then(({ showCrewSheet }) => () => (showCrewSheet(root), () => root.remove())));
   } else if (params.has('crew') || params.has('replay')) {
