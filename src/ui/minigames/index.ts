@@ -109,7 +109,8 @@ export function playMinigame(root: HTMLElement, o: MinigameOptions): Promise<num
             : phase === 'won'
               ? `Done${fumbles ? `, after ${fumbles} fumble${fumbles > 1 ? 's' : ''}` : ''}.`
               : run.note;
-      go.hidden = phase === 'run' || phase === 'won';
+      // Hidden but still taking its room, so the centred panel never moves between phases.
+      go.style.visibility = phase === 'run' || phase === 'won' ? 'hidden' : '';
       go.replaceChildren(document.createTextNode(phase === 'over' ? 'Continue ' : phase === 'fumble' ? 'Try again ' : 'Start '), el('kbd', '', 'Space'));
     };
     const fumbleText = () => {
