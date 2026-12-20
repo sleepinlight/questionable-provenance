@@ -23,7 +23,7 @@ import { allActions, allMechanics, allThieves, fixtureDef, type Mover } from './
 import { check, step } from './step.ts';
 import { AP_PER_TURN, CAN_WIN_SEARCH_LIMIT } from './tuning.ts';
 import type { Fixture, Point, State, ThiefKind } from './types.ts';
-import { allWatches, evidenceAt, inBounds, inVan, passable, tileIndex } from './world.ts';
+import { allWatches, evidenceAt, heavyCarry, inBounds, inVan, passable, tileIndex } from './world.ts';
 
 /** One obstacle on the plan and the thieves with a clean answer to it. */
 export interface PlanAnswer {
@@ -48,12 +48,11 @@ export function planAnswers(state: State): PlanAnswer[] {
     });
     if (answers.length) out.push({ fixture: f.id, at: { ...f.pos }, answers });
   }
-  if (state.map.target.weight === 'heavy') {
-    const answers = allThieves()
-      .filter((t) => t.heavy === 'full')
-      .map((t) => ({ thief: t.kind, label: 'Carries it at full speed' }));
-    if (answers.length) out.push({ fixture: null, at: { ...state.map.targetAt }, answers });
-  }
+  // A heavy target: who carries it at full speed (none of it shows for a light one).
+  const carriers = allThieves()
+    .filter((t) => heavyCarry(state, t.kind) === 'full')
+    .map((t) => ({ thief: t.kind, label: 'Carries it at full speed' }));
+  if (carriers.length) out.push({ fixture: null, at: { ...state.map.targetAt }, answers: carriers });
   return out;
 }
 

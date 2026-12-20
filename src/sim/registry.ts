@@ -141,7 +141,7 @@ export interface ActionDef {
 export interface Challenge {
   /** Which mini-game, such as "pins"; the screen keys its games by this. */
   game: string;
-  /** 1 easy, 2 normal, 3 hard. */
+  /** 1 easy, 2 normal, 3 hard; taking a heavy target moves it one either way (HEAVY_LIFT_LEVELS), so a lift can be 0 to 4. */
   level: number;
   /** The fixture played on. Its wiring, and its trip, belong to it. */
   fixture: string;

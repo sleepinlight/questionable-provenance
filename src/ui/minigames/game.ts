@@ -13,7 +13,7 @@ export interface At {
 export interface GameStart {
   /** The challenge's puzzle seed: the same fixture is the same puzzle for everyone. */
   seed: string;
-  /** 1 easy, 2 normal, 3 hard, from the challenge. */
+  /** 1 easy, 2 normal, 3 hard, from the challenge; a heavy lift can be one either side (0 to 4). */
   level: number;
   /** Fumbles so far on this attempt: each one makes the same puzzle a little easier. */
   fumbles: number;

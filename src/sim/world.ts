@@ -196,13 +196,15 @@ export function routeSteps(state: State, mover: Mover, pos: Point, route: readon
   return { steps, heading };
 }
 
+/** How this thief carries the target (3.8): 'full' speed, 'slow', or 'none' when the target is heavy; null when it is light. */
+export function heavyCarry(state: State, kind: ThiefKind): 'full' | 'slow' | 'none' | null {
+  return state.map.target.weight === 'heavy' ? thiefDef(kind).heavy : null;
+}
+
 /** Tiles this thief may move to in one move action now, after the hold-the-heavy-target rule (3.8). */
 export function moveRange(state: State, thief: Thief): number {
-  const def = thiefDef(thief.kind);
-  if (state.target.holder === thief.kind && state.map.target.weight === 'heavy' && def.heavy === 'slow') {
-    return HEAVY_CARRY_MOVE;
-  }
-  return def.move;
+  if (state.target.holder === thief.kind && heavyCarry(state, thief.kind) === 'slow') return HEAVY_CARRY_MOVE;
+  return thiefDef(thief.kind).move;
 }
 
 export function opaque(state: State, p: Point): boolean {

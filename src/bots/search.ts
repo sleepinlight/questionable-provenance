@@ -12,7 +12,7 @@
 // The weights below are the bot's own, not rules, so they live here and not
 // in tuning.ts.
 
-import { DIRS, add, allWatches, concealedFrom, targetSealed, forecast, inBounds, legalActions, passable, same, step, terrainAt, thiefDef, walk } from '../sim/index.ts';
+import { DIRS, add, allWatches, concealedFrom, targetSealed, forecast, inBounds, legalActions, heavyCarry, passable, same, step, terrainAt, thiefDef, walk } from '../sim/index.ts';
 import type { Action, Point, State, Thief, ThiefKind } from '../sim/index.ts';
 
 /** Extra distance a locked door costs, roughly a turn spent picking or forcing it. */
@@ -227,14 +227,13 @@ class Scorer {
       return toVan[t.pos.y * w + t.pos.x]!;
     }
     const toTarget = this.field(state, at!);
-    const heavy = state.map.target.weight === 'heavy';
     const closed = targetSealed(state);
     const reachers = closed && state.crew.some((t) => this.openers.has(t.kind)) ? state.crew.filter((t) => this.openers.has(t.kind)) : state.crew;
     let best = 1 << 20;
     let lead: ThiefKind | null = null;
     const open = this.field(state, at!, false);
     for (const t of reachers) {
-      if (heavy && thiefDef(t.kind).heavy === 'none') continue;
+      if (heavyCarry(state, t.kind) === 'none') continue;
       const field = this.unlockers.has(t.kind) ? toTarget : open;
       const d = field[t.pos.y * w + t.pos.x]! + (closed && !this.quiet.has(t.kind) ? LOUD_OPEN_COST : 0);
       if (d < best) [best, lead] = [d, t.kind];

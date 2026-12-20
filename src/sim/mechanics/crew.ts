@@ -13,7 +13,7 @@ import { register, thiefDef } from '../registry.ts';
 import { ACTION_AP, HAND_AP, HEAVY_LIFT_LEVELS, NOISE } from '../tuning.ts';
 import type { Dir, Point, State, Thief, ThiefKind } from '../types.ts';
 import { knownAt, knownState, playerView, visibleWatched } from '../view.ts';
-import { canEnter, fixtureOf, inVan, moveRange, targetNextTo, tileIndex, tileTaken } from '../world.ts';
+import { canEnter, fixtureOf, heavyCarry, inVan, moveRange, targetNextTo, tileIndex, tileTaken } from '../world.ts';
 import { challengeOn } from './wiring.ts';
 
 declare module '../types.ts' {
@@ -149,7 +149,7 @@ register({
       check(state, _action, thief) {
         const blocked = targetNextTo(state, thief.pos);
         if (blocked) return blocked;
-        if (state.map.target.weight === 'heavy' && thiefDef(thief.kind).heavy === 'none') {
+        if (heavyCarry(state, thief.kind) === 'none') {
           return `${thiefDef(thief.kind).name} cannot carry heavy loot`;
         }
         return null;
@@ -167,8 +167,9 @@ register({
         const c = fixtureOf(state, state.target.at!, 'case');
         if (!c) return null;
         const lift = challengeOn(state, 'lift', c);
-        if (state.map.target.weight !== 'heavy') return lift;
-        return { ...lift, level: lift.level + (thiefDef(thief.kind).heavy === 'full' ? -HEAVY_LIFT_LEVELS : HEAVY_LIFT_LEVELS) };
+        const carry = heavyCarry(state, thief.kind);
+        if (!carry) return lift;
+        return { ...lift, level: lift.level + (carry === 'full' ? -HEAVY_LIFT_LEVELS : HEAVY_LIFT_LEVELS) };
       },
     },
     {
@@ -186,7 +187,7 @@ register({
         const to = action.at && state.crew.find((t) => t !== thief && same(t.pos, action.at!));
         if (!to) return 'no thief there';
         if (manhattan(to.pos, thief.pos) !== 1) return 'not next to that thief';
-        if (state.map.target.weight === 'heavy' && thiefDef(to.kind).heavy === 'none') return `${thiefDef(to.kind).name} cannot carry heavy loot`;
+        if (heavyCarry(state, to.kind) === 'none') return `${thiefDef(to.kind).name} cannot carry heavy loot`;
         return null;
       },
       apply(ctx, action, thief) {
