@@ -1,0 +1,7 @@
+# 73: the Hacker's log-in, "Route the signal"
+
+- Built the `challenge` hook for every Hacker terminal action. Her first terminal action each time she sits down opens the wired `wires` game. A `seated` mark on the thief, cleared when she moves, keeps renewals, device switches and a lapsed hold in the same seat from asking again. The security monitors count as a terminal too.
+- Built `src/ui/minigames/wires.ts`: a grid of wire tiles between the terminal and the network. One route is drawn from the challenge seed, its tiles are turned off true and the rest are decoys, so every puzzle is solvable and starts unsolved. Levels: 3 by 3 with a 5- or 7-tile route, and 4 by 4 on hard. Each fumble adds 4 s and keeps the puzzle. Arrow keys and Space play it.
+- Proof: rules tests (first use asks, upkeep never asks, moving and sitting again asks, three fumbles trip the alarm), unit tests over 400 seeds per level, Playwright in 3D on museum 2 (switch off sends clean, solver wins, renewal opens nothing, three timeouts trip the alarm), and a 5,000-heist fuzz on the Hacker museum.
+- Surprise: the first draft showed the wiring before Start, so you could solve it with the clock stopped. The tiles now stay blank until the first go.
+- Not done: nothing in the built game opens levels 1 and 3, since the presets (#75) haven't landed. Their screenshots come from the dev server, and their solvability from the unit tests.
