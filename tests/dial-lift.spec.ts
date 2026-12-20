@@ -90,7 +90,8 @@ test('the dial opens the case by keyboard, by mouse and by its solver', async ({
 
 test('every puzzle is solved by its solver at every level, and the same seed is always the same puzzle', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto(`/?replay=${AT_THE_CASE}&minigames=on&minigame-dial=on&minigame-lift=on`);
+  // The flat view: the hook only needs a heist under the panel, and software 3D in CI would slow the other worker's 3D tests.
+  await page.goto(`/?replay=${AT_THE_CASE}&minigames=on&minigame-dial=on&minigame-lift=on&view=2d`);
   await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
   /** Open a game over the heist with the test hook, solve it, and return the puzzle it showed. */
   const play = async (game: string, seed: string, level: number): Promise<string> => {
@@ -148,6 +149,8 @@ test('the third fumble lifting a wired piece trips the alarm, and the piece is s
 
 test('a heavy piece gives the Muscle wide marks and anyone else narrow ones', async ({ page }) => {
   test.setTimeout(90_000);
+  // Relaxed has no timer: the keys and screenshots below would otherwise spend the go's 6 s on a slow CI runner.
+  await page.addInitScript(() => localStorage.setItem('questionable-provenance.minigames.v1', 'relaxed'));
   const marks = async (key: string) => {
     await clickAs(page, AT_THE_HEAVY_PIECE, key, HEAVY_CASE);
     await expect(overlay(page).locator('.minigame-head b')).toHaveText('Lift it level');
