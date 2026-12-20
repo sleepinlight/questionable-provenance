@@ -18,6 +18,8 @@ import {
   reachOptions,
   actionChoices,
   actionTiles,
+  heistOver,
+  policeHere,
   tileAnswer,
   newState,
   nextTurn,
@@ -375,7 +377,7 @@ class Heist {
   private async act(action: Action, click?: { text: string; challenge: Challenge | null }): Promise<void> {
     // In the getaway only the runs are played (runNext); ending the turn is not.
     const status = this.state.status;
-    if (this.busy || !(status === 'playing' || (status === 'getaway' && action.kind !== 'end'))) return;
+    if (this.busy || heistOver(this.state) || (status === 'getaway' && action.kind === 'end')) return;
     const challenge = click?.challenge;
     // A game switched off by its flag, or not built yet, counts as clean, as does the Off setting.
     const play = !!challenge && flagOn(this.minigames.flags, challenge.game) && this.minigames.setting !== 'off' && hasGame(challenge);
@@ -627,7 +629,7 @@ class Heist {
     this.el.click.textContent = this.clickNote();
     this.el.log.replaceChildren(...this.log.slice(-6).map((s) => el('li', '', s)));
 
-    if (state.status === 'playing' || state.status === 'getaway') {
+    if (!heistOver(state)) {
       this.el.banner.hidden = true;
     } else {
       this.el.banner.hidden = false;
@@ -790,7 +792,7 @@ function knows(v: PlayerView): string {
 function wonText(v: PlayerView): string {
   const turns = `${v.turn} turn${v.turn > 1 ? 's' : ''}`;
   if (!v.alarm) return `The piece is in the van after ${turns}. Nobody saw a thing.`;
-  if (v.alarm.police <= 0) return `The piece made the van in the getaway, police at the door, after ${turns}.${v.arrested.length ? ` ${v.arrested.map(name).join(' and ')} stayed behind with the police.` : ''}`;
+  if (policeHere(v.alarm)) return `The piece made the van in the getaway, police at the door, after ${turns}.${v.arrested.length ? ` ${v.arrested.map(name).join(' and ')} stayed behind with the police.` : ''}`;
   const left = v.arrested.length ? ` ${v.arrested.map(name).join(' and ')} stayed behind with the police.` : '';
   const out = v.crew.filter((t) => !inVan(v, t.pos)).map((t) => name(t.kind));
   return `The piece is in the van after ${turns}, alarm and all.${left}${out.length ? ` ${out.join(' and ')} did not make the van: arrested.` : ''}`;

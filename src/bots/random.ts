@@ -3,7 +3,7 @@
 // now and then, the moves a player is offered on what the crew knows, so the
 // fuzz reaches moves stopped by something unseen (#141).
 
-import { DIRS, add, challengeFor, decodeReplay, encodeReplay, inBounds, legalActions, moveOptions, newState, nightClock, passable, policeCountdown, same, step, walk } from '../sim/index.ts';
+import { DIRS, add, challengeFor, heistOver, policeHere, decodeReplay, encodeReplay, inBounds, legalActions, moveOptions, newState, nightClock, passable, policeCountdown, same, step, walk } from '../sim/index.ts';
 import type { Action, Museum, Point, State, ThiefKind } from '../sim/index.ts';
 import { checkOffered, checkStep, stateHash, type Violation } from './invariants.ts';
 import { replayState } from './replay.ts';
@@ -139,7 +139,7 @@ export function fumble(state: State, action: Action, random: () => number): Acti
 }
 
 /** True until the heist is won or lost: playing, or in the getaway (3.6). */
-const going = (state: State): boolean => state.status === 'playing' || state.status === 'getaway';
+const going = (state: State): boolean => !heistOver(state);
 
 /** One random heist with every invariant checked after every step. chase turns the getaway chase on (3.6). */
 export function fuzzHeist(museum: Museum, crew: ThiefKind[], seed: number, maxTurns: number, chase = false) {
@@ -188,7 +188,7 @@ export function fuzz(options: FuzzOptions): FuzzReport {
     report.heists += 1;
     report.steps += r.actions.length;
     for (const a of r.actions) report.actions[a.kind] = (report.actions[a.kind] ?? 0) + 1;
-    if (r.state.alarm && r.state.alarm.police <= 0) report.police += 1;
+    if (policeHere(r.state.alarm)) report.police += 1;
     if (r.state.status === 'won' || r.state.status === 'lost') {
       report.outcomes[r.state.status] += 1;
       if (r.actions.some((a) => a.kind === 'run')) report.getaways[r.state.status] += 1;

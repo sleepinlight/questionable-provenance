@@ -3,7 +3,7 @@
 // Everything outside src/sim imports from this file.
 
 export type * from './types.ts';
-export { step, check, challengeFor, legalActions, forecast, type StepOptions, type WatcherForecast } from './step.ts';
+export { step, check, challengeFor, heistOver, legalActions, forecast, type StepOptions, type WatcherForecast } from './step.ts';
 export { crewSize, newState, parseMuseum, type Museum, type MuseumDraft } from './museum.ts';
 export { handMadeIds, handMadeMuseum, savedIds } from './museums/index.ts';
 export { playerView, nextTurn, type PlayerView, type CoveredTile, type GuardSighting, type NpcSighting, type NextTurn } from './view.ts';
@@ -17,7 +17,7 @@ export { hashValue } from './rng.ts';
 export { allThieves, allMechanics, thiefDef, actionDef, actionCost, fixtureName, register, wireTrips } from './registry.ts';
 export type { AbilityDef, Mechanic, ThiefDef, ActionDef, Challenge, FixtureDef, Ctx, Mover, Watch, Noise } from './registry.ts';
 export { allWatches, canEnter, concealedFrom, targetSealed, evidenceAt, inVan, passable, sees, pathTo, moveRange, terrainAt, inBounds } from './world.ts';
-export { nightClock, policeCountdown, exits } from './alarm.ts';
+export { nightClock, policeCountdown, policeHere, exits } from './alarm.ts';
 export { travel, travelRoute, type TravelOrder, type TravelResult, type TravelStop } from './travel.ts';
 export { DIRS, DELTA, add, same, walk, chebyshev } from './grid.ts';
 /** The rules numbers (SPEC.md sections 3 and 4), for callers outside src/sim. */

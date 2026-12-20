@@ -3,7 +3,7 @@
 // INVARIANTS is the text the fuzz prints, and checkStep returns the id and a
 // short detail for every rule a step breaks.
 
-import { actionCost, actionDef, allWatches, challengeFor, chebyshev, check, evidenceAt, hashValue, inVan, passable, same, sees, terrainAt, tuning } from '../sim/index.ts';
+import { actionCost, actionDef, heistOver, allWatches, challengeFor, chebyshev, check, evidenceAt, hashValue, inVan, passable, same, sees, terrainAt, tuning } from '../sim/index.ts';
 import type { Action, Point, SimEvent, State } from '../sim/index.ts';
 
 export const INVARIANTS: Record<string, string> = {
@@ -209,7 +209,7 @@ export function checkStep(
   }
 
   // Outcome.
-  const going = before.status === 'playing' || before.status === 'getaway';
+  const going = !heistOver(before);
   if (going && after.status === 'won') {
     const holder = after.crew.find((t) => t.kind === after.target.holder);
     if (!holder || terrainAt(after.map, holder.pos) !== 'van') out.push({ rule: 'outcome', detail: 'won without the holder on the van' });

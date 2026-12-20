@@ -16,7 +16,7 @@
 import { manhattan, same, walk } from './grid.ts';
 import { moveOptions, reachOptions } from './preview.ts';
 import { actionCost, actionDef, allActions, thiefDef, type ActionDef, type Challenge } from './registry.ts';
-import { challengeFor, check, step } from './step.ts';
+import { challengeFor, check, heistOver, step } from './step.ts';
 import { travelRoute } from './travel.ts';
 import type { Action, Dir, Point, State, Thief, ThiefKind } from './types.ts';
 import { knownAt, knownState, playerView, type PlayerView } from './view.ts';
@@ -101,8 +101,11 @@ export function actionChoices(state: State | null, kind: ThiefKind): ActionChoic
     });
 }
 
+/** Why nothing but the runs can be done during the getaway (3.6). */
+const POLICE_HERE = 'the police are here: run for the van.';
+
 function why(state: State, ap: number, kind: ThiefKind, def: ActionDef, cost: number): string {
-  if (state.status === 'getaway') return def.getaway ? 'not their turn to run.' : 'the police are here: run for the van.';
+  if (state.status === 'getaway') return def.getaway ? 'not their turn to run.' : POLICE_HERE;
   if (state.status !== 'playing') return 'the heist is over.';
   return stoppedBy(state, ap, kind, def, cost) ?? def.needs ?? 'nothing here to use it on.';
 }
@@ -139,7 +142,7 @@ export function abilityChoices(state: State | null, kind: ThiefKind): AbilityCho
     key: a.key,
     label: a.label,
     note: a.note,
-    why: view && thief ? (view.status !== 'playing' ? 'the heist is over.' : a.off(view, thief)) : null,
+    why: view && thief ? (heistOver(view) ? 'the heist is over.' : view.status === 'getaway' ? POLICE_HERE : a.off(view, thief)) : null,
   }));
 }
 

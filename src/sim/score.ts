@@ -1,5 +1,6 @@
 // The score of a won heist (3.9), with the parts the debrief lists.
 
+import { policeHere } from './alarm.ts';
 import { SCORE } from './tuning.ts';
 import type { State } from './types.ts';
 import { inVan } from './world.ts';
@@ -23,7 +24,7 @@ export function score(state: State): Score | null {
     { label: `${state.turn} turn${state.turn === 1 ? '' : 's'}`, points: -SCORE.perTurn * state.turn },
     ...(state.alarm ? [] : [{ label: 'Ghost: no alarm', points: SCORE.ghost }]),
     // The police arrived, so the win came by the getaway chase (3.6).
-    ...(state.alarm && state.alarm.police <= 0 ? [{ label: 'Getaway: police at the door', points: -SCORE.getaway }] : []),
+    ...(policeHere(state.alarm) ? [{ label: 'Getaway: police at the door', points: -SCORE.getaway }] : []),
     ...(arrested ? [{ label: `${arrested} arrested`, points: -SCORE.arrested * arrested }] : []),
   ];
   return { total: parts.reduce((sum, p) => sum + p.points, 0), parts };

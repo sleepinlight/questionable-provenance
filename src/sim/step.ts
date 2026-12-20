@@ -1,7 +1,7 @@
 // The one entry point: step(state, action) returns the new state and the
 // events that happened, in order. The input state is never changed.
 
-import { raiseAlarm } from './alarm.ts';
+import { policeHere, raiseAlarm } from './alarm.ts';
 import { add } from './grid.ts';
 import './mechanics/index.ts';
 import { actionCost, actionDef, allActions, allMechanics, thiefDef, wireTrips, type Challenge, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
@@ -14,7 +14,7 @@ import { knownAt, playerView } from './view.ts';
 
 /** Why this action is illegal now, or null if step() will accept it. */
 export function check(state: State, action: Action): string | null {
-  if (over(state)) return 'the heist is over';
+  if (heistOver(state)) return 'the heist is over';
   const getaway = state.status === 'getaway';
   if (action.kind === 'end') return getaway ? 'the police are here: run for the van' : null;
   const def = actionDef(action.kind);
@@ -95,13 +95,13 @@ export function step(state: State, action: Action, options: StepOptions = {}): S
 }
 
 /** True once the heist is won or lost. The getaway is not over: its runs are still to come. */
-function over(state: State): boolean {
+export function heistOver(state: Pick<State, 'status'>): boolean {
   return state.status === 'won' || state.status === 'lost';
 }
 
 /** Every action step() accepts now, ending the turn last. For bots and the fuzz. */
 export function legalActions(state: State): Action[] {
-  if (over(state)) return [];
+  if (heistOver(state)) return [];
   const out: Action[] = [];
   for (const thief of state.crew) {
     for (const def of allActions()) {
@@ -171,7 +171,7 @@ function endTurn(ctx: Ctx): void {
   state.footsteps = footsteps(state, before);
   if (alarmed) {
     state.alarm!.police -= 1;
-    if (state.alarm!.police <= 0) {
+    if (policeHere(state.alarm)) {
       policeArrive(ctx);
       return;
     }
@@ -285,7 +285,7 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
     state.inView = now;
   };
 
-  const isOver = (): boolean => over(state);
+  const isOver = (): boolean => heistOver(state);
 
   const bodyOf = (mover: Mover): { pos: Point; facing?: Dir } => {
     const m =

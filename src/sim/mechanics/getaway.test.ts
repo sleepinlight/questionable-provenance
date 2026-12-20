@@ -77,6 +77,7 @@ describe('the getaway (3.6)', () => {
     // The card lists the run only now, and every other action is off.
     const choices = actionChoices(s, 'safecracker');
     expect(choices.filter((c) => c.actions.length > 0).map((c) => c.kind)).toEqual(['run']);
+    expect(choices.find((c) => c.kind === 'knock')?.why).toBe('the police are here: run for the van.');
     expect(actionChoices(lastTurn(true), 'safecracker').some((c) => c.kind === 'run')).toBe(false);
     expect(check(lastTurn(true), run('safecracker'))).toMatch(/only when the police arrive/);
   });
