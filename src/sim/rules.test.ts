@@ -623,6 +623,18 @@ describe('what a click on a tile does, as the crew knows it (#141, #162)', () =>
     expect(tileAnswer(s, 'muscle', { x: 8, y: 4 }).left).toMatchObject({ kind: 'act', text: 'move 3, 1 AP' });
   });
 
+  it('names a lit laser in the way, not the move range (#188)', () => {
+    // Museum 2: the Forger north of the lit laser in the spine's gap at 12-14,14, with the gallery behind it in range.
+    const s = put(newState(handMadeMuseum('museum-2'), ['forger', 'acrobat', 'muscle'], 'museum-2'), 'forger', 13, 12);
+    const past = tileAnswer(s, 'forger', { x: 13, y: 16 });
+    expect(past.left).toBeNull();
+    expect(past.why).toBe("Laser line blocks Forger's way.");
+    // Only walls stand between her and the colonnade, so that is still out of reach.
+    expect(tileAnswer(s, 'forger', { x: 13, y: 10 }).why).toBe("Out of Forger's reach this move (4 tiles).");
+    // The Acrobat walks through lit beams, so for her the same tile is a move.
+    expect(tileAnswer(put(s, 'acrobat', 12, 12), 'acrobat', { x: 12, y: 16 }).left).toMatchObject({ kind: 'act' });
+  });
+
   it('says why the thief cannot afford what she could do here, and keeps the loud fallback on the right', () => {
     // The Safecracker next to the target's case with 1 AP: opening it takes 2.
     const r = decodeReplay('qp1~museum-1~SMF~end_Smove.pEEEE_Smove.pEESS_end_end_Smove.pSSSW_end_Smove.pSSSS_Smove.pESSW_end_Smove.pWSSS_Smove.pWSSE_end_Smove.pES');
