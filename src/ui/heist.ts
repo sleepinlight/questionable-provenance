@@ -141,6 +141,8 @@ class Heist {
   private hover: Point | null = null;
   private forecast = false;
   private busy = false;
+  /** A mini-game is open over the board: the board draws no selection, so the 3D view stops redrawing every frame. */
+  private playing = false;
   private log: string[] = [];
   /** The info card tile shown in its detail strip (an action kind or planned skill), or null for the first skill. */
   private cardAct: string | null = null;
@@ -225,8 +227,8 @@ class Heist {
       text: () => renderText(this.state),
       replay: () => this.replay(),
       minigame: (c) =>
-        playMinigame(screen, {
-          challenge: {
+        this.minigame(
+          {
             game: 'pins',
             level: tuning.MINIGAME_LEVEL,
             fixture: 'test',
@@ -236,10 +238,8 @@ class Heist {
             note: '',
             ...c,
           },
-          title: 'Test',
-          relaxed: this.minigames.setting === 'relaxed',
-          target: this.state.map.id,
-        }),
+          'Test',
+        ),
     };
     if (note) this.say(note);
     this.refresh();
@@ -374,20 +374,7 @@ class Heist {
     // A game switched off by its flag, or not built yet, counts as clean, as does the Off setting.
     const play = !!challenge && flagOn(this.minigames.flags, challenge.game) && this.minigames.setting !== 'off' && hasGame(challenge);
     if (challenge && action.thief && play) {
-      this.setBusy(true);
-      this.refresh();
-      let fumbles = 0;
-      try {
-        const screen = this.el.top.closest<HTMLElement>('.heist')!;
-        fumbles = await playMinigame(screen, {
-          challenge,
-          title: `${name(action.thief)}: ${click.text}`,
-          relaxed: this.minigames.setting === 'relaxed',
-          target: this.state.map.id,
-        });
-      } finally {
-        this.setBusy(false);
-      }
+      const fumbles = await this.minigame(challenge, `${name(action.thief)}: ${click.text}`);
       // A clean win leaves the count out, as a replay without fumbles has none.
       if (fumbles > 0) action = { ...action, fumbles };
     }
@@ -405,6 +392,21 @@ class Heist {
       this.refresh();
       await this.animate(r.events, r.state);
     } finally {
+      this.setBusy(false);
+      this.refresh();
+    }
+  }
+
+  /** Play a mini-game over the frozen board; resolves with the fumbles before the win. */
+  private async minigame(challenge: Challenge, title: string): Promise<number> {
+    this.setBusy(true);
+    this.playing = true;
+    this.refresh();
+    try {
+      const screen = this.el.top.closest<HTMLElement>('.heist')!;
+      return await playMinigame(screen, { challenge, title, relaxed: this.minigames.setting === 'relaxed', target: this.state.map.id });
+    } finally {
+      this.playing = false;
       this.setBusy(false);
       this.refresh();
     }
@@ -548,7 +550,7 @@ class Heist {
     const state = this.state;
     const playing = state.status === 'playing' && !this.busy;
     const forecast = this.forecast && state.status === 'playing' ? nextTurn(state) : null;
-    if (!playing) return { selected: this.selected, reachable: [], path: null, actions: [], note: null, nextTurn: forecast, hover: null };
+    if (!playing) return { selected: this.playing ? null : this.selected, reachable: [], path: null, actions: [], note: null, nextTurn: forecast, hover: null };
     const sel = this.selectedThief();
     const hovered = sel && this.hover ? this.answer(this.hover) : null;
     // The path drawn is the move a left click there makes; a click that acts instead draws none.
