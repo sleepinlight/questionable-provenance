@@ -153,6 +153,8 @@ export interface Challenge {
   forgiven: number;
   /** One line for the info card, such as "Wired: third fumble trips the alarm." */
   note: string;
+  /** No retry: the first fumble is final, as in the getaway chase (3.6). Absent means the player retries until a win. */
+  once?: boolean;
 }
 
 export type FixtureOf<K extends FixtureKind> = Extract<Fixture, { kind: K }>;
