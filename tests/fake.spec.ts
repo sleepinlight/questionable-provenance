@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 // Issue #74: "Check the fake", the Forger's swap (SPEC.md 3.11), behind the
@@ -84,6 +85,50 @@ for (const at of SWAPS) {
     await page.evaluate(() => window.minigame!.solve());
     await expect(page.locator('.minigame')).toHaveCount(0);
     await expect.poll(() => replay(page)).toBe(`${at.replay}_Fswap`);
+  });
+}
+
+/** Every museum the game ships, read from the museum folders. */
+const MUSEUMS = ['src/sim/museums', 'src/sim/museums/saved'].flatMap((dir) =>
+  readdirSync(dir).filter((f) => f.endsWith('.txt')).map((f) => f.slice(0, -4)),
+);
+/** Puzzle seeds to try on each museum's piece at each level. */
+const SEEDS = ['1f2e3d4c', '9e3779b9', 'c0ffee11'];
+
+/** Open "Check the fake" through the heist's test hook and return its two pictures. */
+async function openFake(page: Page, seed: string, level: number): Promise<{ done: Promise<number>; pictures: (string | null)[] }> {
+  const done = page.evaluate(([seed, level]) => window.heist!.minigame({ game: 'fake', seed, level }), [seed, level] as const);
+  await expect(page.getByRole('dialog', { name: 'Check the fake' })).toBeVisible();
+  const pictures = await page.locator('.minigame svg image').evaluateAll((els) => els.map((e) => e.getAttribute('href')));
+  return { done, pictures };
+}
+
+for (const museum of MUSEUMS) {
+  test(`${museum}: every puzzle on its piece is solved at every level, and a seed is always the same puzzle`, async ({ page }) => {
+    test.setTimeout(120_000);
+    const load = async () => {
+      await page.goto(`/?replay=qp1~${museum}~MSF~end`);
+      await page.waitForFunction(() => !!window.heist);
+    };
+    await load();
+    const seen: Record<string, (string | null)[]> = {};
+    for (const level of [1, 2, 3]) {
+      for (const seed of SEEDS) {
+        const { done, pictures } = await openFake(page, seed, level);
+        seen[`${seed}:${level}`] = pictures;
+        await page.keyboard.press('Space');
+        await page.evaluate(() => window.minigame!.solve());
+        expect(await done).toBe(0);
+      }
+    }
+    // A fresh page draws every puzzle again from nothing: the same seed gives the same piece and fake.
+    await load();
+    for (const level of [1, 3]) {
+      const { done, pictures } = await openFake(page, SEEDS[0]!, level);
+      expect(pictures).toEqual(seen[`${SEEDS[0]}:${level}`]);
+      await page.evaluate(() => window.minigame!.solve());
+      await done;
+    }
   });
 }
 

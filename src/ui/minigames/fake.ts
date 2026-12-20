@@ -143,7 +143,8 @@ export const fake: GameDef = {
       press(t, at) {
         if (t < held) return false;
         if (!at) return find(p.diffs.findIndex((d) => d.col === cursor.col && d.row === cursor.row), t);
-        const i = p.diffs.findIndex((d, n) => !found[n] && frames.some((f) => near(spot(f, d), at, p.hit)));
+        // A click on a difference already found does nothing, as Space on its cell does.
+        const i = p.diffs.findIndex((d) => frames.some((f) => near(spot(f, d), at, p.hit)));
         return find(i, t);
       },
       key(_t, key) {
