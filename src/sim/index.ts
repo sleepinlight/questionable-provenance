@@ -23,4 +23,5 @@ export { DIRS, DELTA, add, same, walk, chebyshev } from './grid.ts';
 /** The rules numbers (SPEC.md sections 3 and 4), for callers outside src/sim. */
 export { laserCut, laserLive } from './mechanics/laser.ts';
 export { doorLocked } from './mechanics/electronic-door.ts';
+export { wireTrips } from './mechanics/wiring.ts';
 export * as tuning from './tuning.ts';
