@@ -72,7 +72,7 @@ test('the log-in opens on her first cut, the solver wins it, and renewing the cu
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Space');
   await expect.poll(() => game.locator('svg').innerHTML()).not.toBe(before);
-  await page.screenshot({ path: 'screenshots/wires-level-2.png' });
+  await page.screenshot({ path: 'screenshots/wires-keyboard.png' });
 
   await page.evaluate(() => window.minigame!.solve());
   await expect(game.locator('.minigame-say')).toHaveText('Done.');
@@ -87,6 +87,44 @@ test('the log-in opens on her first cut, the solver wins it, and renewing the cu
   await cut(page);
   await expect.poll(() => replay(page)).toBe(`${SEATED}_Hcut.a12-14_end_Hcut.a12-14`);
   await expect(game).toHaveCount(0);
+});
+
+/** Open "Route the signal" for this seed and level over the loaded heist (the overlay's test hook) and start the go. */
+async function openWires(page: Page, seed: string, level: number): Promise<string> {
+  await page.evaluate(({ seed, level }) => {
+    (window as unknown as { played: Promise<number> }).played = window.heist!.minigame({ game: 'wires', seed, level, wired: true });
+  }, { seed, level });
+  await page.keyboard.press('Space');
+  await expect(page.locator('.minigame')).toHaveAttribute('data-phase', 'run');
+  return page.locator('.minigame-stage').innerHTML();
+}
+
+/** Play the open go to a win with the solver, through real pointer events; the fumbles it took. */
+async function solve(page: Page): Promise<number> {
+  await page.evaluate(() => window.minigame!.solve());
+  return page.evaluate(() => (window as unknown as { played: Promise<number> }).played);
+}
+
+test('the solver wins every level on many seeds, and a seed always gives the same puzzle', async ({ page }) => {
+  test.setTimeout(120_000);
+  await open(page, ON);
+  const seeds = Array.from({ length: 8 }, (_, i) => ((i + 1) * 0x2f3a9c1b).toString(16).padStart(8, '0').slice(-8));
+  for (const level of [1, 2, 3]) {
+    for (const seed of seeds) {
+      await openWires(page, seed, level);
+      if (seed === seeds[0]) await page.screenshot({ path: `screenshots/wires-level-${level}.png` });
+      expect(await solve(page), `level ${level}, seed ${seed}`).toBe(0);
+      await expect(page.locator('.minigame')).toHaveCount(0);
+    }
+  }
+  const first = await openWires(page, seeds[0]!, 2);
+  await solve(page);
+  await expect(page.locator('.minigame')).toHaveCount(0);
+  expect(await openWires(page, seeds[0]!, 2)).toBe(first);
+  await solve(page);
+  await expect(page.locator('.minigame')).toHaveCount(0);
+  expect(await openWires(page, seeds[1]!, 2)).not.toBe(first);
+  await solve(page);
 });
 
 test('three fumbles on the wired terminal trip the alarm, and the cut still happens', async ({ page }) => {
