@@ -7,4 +7,7 @@
 - `Challenge.once` (no retry) went in here for the getaway chase, so #76 doesn't need a second edit to the shared type.
 - Proved with Playwright: with the flag off, the title has no setting and a pick is sent clean in the 3D view; the switches persist; a game switched off alone is sent clean.
 - Surprise: undo already covers only moves, which never open a mini-game, so "undo never covers a mini-game" needed no code.
+- Part 2, "Set the pins": the puzzle comes from the challenge seed alone, a press is judged at the moment it's made, and the solver works out each crossing exactly. Levels 1 to 3 change pins, window and time. A fumble is the timer running out; a miss only drops a pin.
+- Proved with Playwright: the solver wins every level, the same seed draws the same pins and another seed doesn't, a pick with two fumbles sends `f2` (recorded), and a wired game trips on its third fumble.
+- Surprise: in 3D the board redrew every frame just to spin the selection ring, which made timed presses land late. While a game is open the board now gets no selection, so it stops drawing.
 - Not done here: the steady hands share line (SPEC 7) has no issue of its own yet.

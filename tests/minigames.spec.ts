@@ -77,3 +77,117 @@ test('a game switched off on its own is sent clean with the master switch on', a
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('questionable-provenance.minigames-flags.v1')!));
   expect(saved).toEqual({ all: true, games: { pins: false } });
 });
+
+// "Set the pins" (src/ui/minigames/pins.ts): the solver plays through real key
+// presses timed by the game's own solver.
+
+/** Open a mini-game over the heist screen through the test hook, without waiting for it to end. */
+async function openGame(page: Page, challenge: Record<string, unknown>): Promise<void> {
+  await page.evaluate((c) => {
+    const w = window as unknown as { result?: number };
+    delete w.result;
+    void window.heist!.minigame(c).then((n) => (w.result = n));
+  }, challenge);
+  await expect(page.locator('.minigame[data-phase="ready"]')).toBeVisible();
+}
+
+async function result(page: Page): Promise<number> {
+  await expect(page.locator('.minigame')).toHaveCount(0, { timeout: 15_000 });
+  return page.evaluate(() => (window as unknown as { result: number }).result);
+}
+
+test('a lock pick in the 3D view opens Set the pins, freezes the board, and the solver sends it clean', async ({ page }) => {
+  test.setTimeout(60_000);
+  await pickTheLock(page, '&minigames=on');
+  const game = page.locator('.minigame');
+  await expect(game).toHaveAttribute('data-phase', 'ready');
+  await expect(game.locator('.minigame-wire')).toHaveText('Not wired. A fumble costs only time.');
+  await expect(page.locator('.heist')).toHaveAttribute('data-busy', 'true');
+  // The board is frozen: End turn's key does nothing while the game is open.
+  await page.keyboard.press('Enter');
+  await expect(game).toHaveAttribute('data-phase', 'run');
+  await expect(page.locator('.heist')).toHaveAttribute('data-turn', '2');
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'screenshots/minigame-pins-3d.png' });
+  await page.evaluate(() => window.minigame!.solve());
+  await expect(game).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.heist!.replay())).toBe(`${AT_THE_LOCK}_Spick.a7-5`);
+});
+
+for (const level of [1, 2, 3]) {
+  test(`the solver wins Set the pins at level ${level}`, async ({ page }) => {
+    await page.goto(`/?replay=${AT_THE_LOCK}&view=2d`);
+    await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
+    await openGame(page, { level });
+    // The panel keeps its place between phases, so a click aimed before Start lands where it was aimed.
+    const before = await page.locator('.minigame-stage').boundingBox();
+    await page.keyboard.press('Space');
+    expect(await page.locator('.minigame-stage').boundingBox()).toEqual(before);
+    // Level 3 has five pins; the lit one carries a pointer as well as its amber frame.
+    await expect(page.locator('.minigame-stage text', { hasText: 'SET' })).toHaveCount(0);
+    await expect(page.locator('.minigame-stage path')).toHaveCount(1);
+    expect(await page.locator('.minigame-stage rect[height="160"]').count()).toBe(level === 3 ? 5 : 4);
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: `screenshots/minigame-pins-level-${level}-board.png` });
+    await page.locator('.minigame-panel').screenshot({ path: `screenshots/minigame-pins-level-${level}.png` });
+    await page.evaluate(() => window.minigame!.solve());
+    expect(await result(page)).toBe(0);
+  });
+}
+
+test('the same fixture always gives the same pins, and another fixture different ones', async ({ page }) => {
+  await page.goto(`/?replay=${AT_THE_LOCK}&view=2d`);
+  await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
+  const puzzle = async (seed: string) => {
+    await openGame(page, { seed, level: 3 });
+    const drawn = await page.locator('.minigame-stage').innerHTML();
+    await page.evaluate(() => window.minigame!.solve());
+    expect(await result(page)).toBe(0);
+    return drawn;
+  };
+  const first = await puzzle('a1b2c3d4');
+  expect(await puzzle('a1b2c3d4')).toBe(first);
+  expect(await puzzle('0badf00d')).not.toBe(first);
+});
+
+test('a pick with two fumbles is sent with them, recorded', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, recordVideo: { dir: 'test-results/videos', size: { width: 1280, height: 800 } } });
+  const page = await context.newPage();
+  await pickTheLock(page, '&minigames=on');
+  const game = page.locator('.minigame');
+  for (const n of [1, 2]) {
+    await page.keyboard.press('Space');
+    // A miss drops the last pin; only the timer running out is a fumble.
+    await page.mouse.click(640, 400);
+    await expect(game).toHaveAttribute('data-phase', 'fumble', { timeout: 15_000 });
+    await expect(game.locator('.minigame-say')).toContainText(`fumble ${n}. No AP lost, no noise.`);
+    if (n === 1) await page.screenshot({ path: 'screenshots/minigame-pins-fumble.png' });
+  }
+  await page.evaluate(() => window.minigame!.solve());
+  await expect(game).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.heist!.replay())).toBe(`${AT_THE_LOCK}_Spick.a7-5.f2`);
+  await expect(page.locator('.heist-log')).toContainText('Safecracker fumbled twice first.');
+  await page.waitForTimeout(1500);
+  const video = page.video()!;
+  await context.close();
+  await video.saveAs('screenshots/minigame-pick-two-fumbles.webm');
+});
+
+test('a wired fixture forgives two fumbles and the third trips the alarm', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto(`/?replay=${AT_THE_LOCK}`);
+  await expect(page.locator('.heist[data-busy="false"]')).toHaveCount(1);
+  await openGame(page, { level: 3, wired: true, note: 'Wired: third fumble trips the alarm.' });
+  const game = page.locator('.minigame');
+  for (const n of [1, 2, 3]) {
+    await page.keyboard.press('Space');
+    await expect(game).toHaveAttribute('data-phase', 'fumble', { timeout: 15_000 });
+    if (n < 3) await expect(game.locator('.minigame-wire')).toHaveText(`Wired. Fumbles ${n} of 2 forgiven.`);
+  }
+  await expect(game).toHaveAttribute('data-tripped', 'true');
+  await expect(game.locator('.minigame-say')).toContainText('Fumble 3 on a wired fixture: the alarm is tripped.');
+  await page.screenshot({ path: 'screenshots/minigame-pins-wired-trip.png' });
+  await page.evaluate(() => window.minigame!.solve());
+  expect(await result(page)).toBe(3);
+});
