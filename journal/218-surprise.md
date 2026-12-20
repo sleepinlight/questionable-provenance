@@ -1,0 +1,7 @@
+# #218 Surprise cuts both ways
+
+- Built: a guard the crew could not see a moment before (`unseenGuards` in `sight.ts`, built on `guardInView`) that sees a thief within 2 tiles glimpses instead of taking a close look. It turns `startled` (new `Guard` field) and gets no close look until its next security phase, where it looks once more before moving, so a thief still within reach then gets the close look. A guard that already gave its benefit of the doubt still starts the alarm. The core passes `surprise` to `onSighting`; `sightings.ts` decides. SPEC 3.3 says so (Andy's pick, option 3).
+- Proved it: five tests in `alarm.test.ts` (stepping through a door, leaving in time, staying too long, a peeked guard still taking a close look, a doubted guard, a guard coming through a door in the security phase). Each fails when the surprise or the startle is taken out. Both reproductions from the investigation now glimpse: on quick-hard-0 the lobby guard no longer turns round and arrests the Safecracker in the same phase. 5,000-heist fuzz on five museums; `npm test` replays every checked-in win.
+- Surprised me: the first version cleared the startle silently, and the fuzz found a guard blocked in place staring at an adjacent thief with no alarm. Ending the startle with a fresh look fixed it.
+- The fuzz `detection` invariant now allows a startled guard to see a thief up close.
+- Not done: nothing on screen marks a startled guard beyond the usual suspicious marker and heading.

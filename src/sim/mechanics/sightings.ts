@@ -2,7 +2,9 @@
 // guard or camera sees and emits seen; this mechanic decides the outcome.
 // A guard within CLOSE_LOOK gets a close look and starts the alarm; further
 // off, it glimpses once and walks over to look, and a second sighting starts
-// the alarm. A camera sends the nearest guard, using up that guard's glimpse.
+// the alarm. Up close, a guard the crew could not see a moment before is a
+// surprise both ways: it glimpses instead and is startled, with no close look
+// until its next security phase. A camera sends the nearest guard, using up that guard's glimpse.
 // Under the alarm every hunting guard heads for the latest sighting.
 // A new kind of watcher adds its own onSighting hook; the core does not change.
 
@@ -39,7 +41,7 @@ function suspect(g: Guard, at: Point, emit: (e: SimEvent) => void): void {
 
 register({
   id: 'sightings',
-  onSighting(ctx, { by, thief, fresh }) {
+  onSighting(ctx, { by, thief, fresh, surprise }) {
     const { state, emit } = ctx;
     // Only guards and cameras (watching fixtures) are security. Any other
     // watcher, such as night staff once they see (#52), handles its own sightings.
@@ -51,12 +53,15 @@ register({
       return;
     }
     if (guard) {
-      if (chebyshev(guard.pos, thief.pos) <= CLOSE_LOOK) raiseAlarm(state, emit, 'close look', by, at);
+      const close = chebyshev(guard.pos, thief.pos) <= CLOSE_LOOK;
+      // Surprise cuts both ways (3.3): up close, a guard the crew could not see glimpses instead, and stays startled until its next security phase.
+      if (close && !surprise && !guard.startled) raiseAlarm(state, emit, 'close look', by, at);
       else if (!fresh) return;
       else if (guard.doubted) raiseAlarm(state, emit, 'second sighting', by, at);
       else {
         emit({ type: 'glimpsed', thief: thief.kind, by, at });
         suspect(guard, at, emit);
+        if (close) guard.startled = true;
       }
       return;
     }

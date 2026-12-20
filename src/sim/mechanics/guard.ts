@@ -42,6 +42,7 @@ register({
         investigate: null,
         subdued: false,
         doubted: false,
+        startled: false,
         sweep: 0,
       });
     },
@@ -72,6 +73,12 @@ register({
   securityPhase(ctx) {
     for (const g of ctx.state.guards) {
       if (ctx.over()) return;
+      // A startled guard has had its player phase of grace (3.3): it looks again, and a thief still within reach gets a close look.
+      if (g.startled) {
+        g.startled = false;
+        if (!g.subdued) ctx.sweep();
+        if (ctx.over()) return;
+      }
       if (g.subdued) continue;
       if (heldInPlace(ctx, g)) continue;
       if (g.mode === 'patrol') patrol(ctx, g);

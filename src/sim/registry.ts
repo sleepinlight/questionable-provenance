@@ -230,10 +230,12 @@ export interface Mechanic {
   /**
    * React to a watcher seeing a thief (3.3, 3.6): glimpses, close looks,
    * the alarm. fresh is true when the thief has just come into the
-   * watcher's view; otherwise the same sighting goes on. The core has
+   * watcher's view; otherwise the same sighting goes on. surprise is true
+   * when the watcher is a guard the crew could not see a moment before
+   * (guardInView, 3.10), as when it comes through a door. The core has
    * already emitted seen for a fresh sighting.
    */
-  onSighting?(ctx: Ctx, sighting: { by: string; thief: Thief; fresh: boolean }): void;
+  onSighting?(ctx: Ctx, sighting: { by: string; thief: Thief; fresh: boolean; surprise: boolean }): void;
   /** True if watcher `by` ignores this thief, as guards ignore a disguised Grifter. */
   concealed?(state: State, thief: Thief, by: string): boolean;
   /**

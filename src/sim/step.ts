@@ -6,7 +6,7 @@ import { add } from './grid.ts';
 import './mechanics/index.ts';
 import { actionCost, actionDef, allActions, allMechanics, thiefDef, wireTrips, type Challenge, type Ctx, type Mover, type Noise, type Watch } from './registry.ts';
 import { nextRandom } from './rng.ts';
-import { footsteps, observe } from './sight.ts';
+import { footsteps, observe, unseenGuards } from './sight.ts';
 import { AP_PER_TURN } from './tuning.ts';
 import type { Action, Dir, Point, SimEvent, State, StepResult, ThiefKind } from './types.ts';
 import { allWatches, canEnter, crewMember, inVan, runToVan, sees, tileIndex } from './world.ts';
@@ -267,6 +267,8 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
   const emit = (e: SimEvent): void => {
     (buffer ?? events).push(e);
   };
+  // Guards the crew could not see at the last look, or when the action began (3.3 surprise).
+  let unseen = record ? new Set<string>() : unseenGuards(state);
 
   /** Check everything watched now: evidence, then every thief in view (3.3, 3.5). */
   const look = (): void => {
@@ -288,10 +290,11 @@ function makeCtx(state: State, events: SimEvent[], record: Map<string, Map<numbe
         now.push({ by: w.by, thief: thief.kind });
         const fresh = !state.inView.some((v) => v.by === w.by && v.thief === thief.kind);
         if (fresh) emit({ type: 'seen', thief: thief.kind, by: w.by, at: { ...thief.pos } });
-        for (const m of allMechanics()) m.onSighting?.(ctx, { by: w.by, thief, fresh });
+        for (const m of allMechanics()) m.onSighting?.(ctx, { by: w.by, thief, fresh, surprise: unseen.has(w.by) });
       }
     }
     state.inView = now;
+    unseen = unseenGuards(state);
   };
 
   const isOver = (): boolean => heistOver(state);

@@ -1,5 +1,6 @@
 // Acrobat test museum (#8), for tests only: her route is the only clean one. A guard holds
-// the lobby facing the front door, so anyone walking in gets a close look.
+// the lobby facing the front door, so anyone walking in startles it
+// and gets a close look if they stay.
 // The vault's door off the gallery is locked, under a patrol, and a laser
 // line lit three turns in four runs across the vault behind it. The Acrobat
 // climbs at the east climb point, drops through the skylight into the

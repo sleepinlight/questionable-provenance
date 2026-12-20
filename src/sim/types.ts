@@ -114,6 +114,12 @@ export interface Guard {
   subdued: boolean;
   /** This guard has given its one benefit of the doubt (3.3): any later sighting starts the alarm. */
   doubted: boolean;
+  /**
+   * Surprised up close by a thief while the crew could not see it (3.3): it
+   * glimpsed instead of a close look, and gets no close look until its next
+   * security phase starts.
+   */
+  startled: boolean;
   /** A hunting guard with no sighting to chase sweeps the target, then the doors to the outside: index of its sweep goal. */
   sweep: number;
 }

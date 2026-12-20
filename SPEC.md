@@ -53,6 +53,7 @@ Stretch, only if layer 4 is in good shape, in this order: tonight's complication
 - Detection is checked on every tile a thief steps through and on every tile a guard steps through. No end-of-turn-only checks.
 - A thief in a watched tile is **seen**. What happens depends on distance:
   - **Close look** (a guard within 2 tiles): the alarm starts (3.6).
+  - **Surprise cuts both ways:** if the crew could not see that guard a moment before (3.10), as when it comes through a door or a thief steps through one into its view, the close look is a glimpse instead. The guard is startled: it spends its benefit of the doubt and gets no close look until its next security phase starts, when it looks again and then comes to look. A thief still within 2 tiles in its view then gets the close look; one that has slipped away does not. A guard that has already given the benefit of the doubt starts the alarm (second sighting) (Andy, #218).
   - **Glimpse** (a guard 3 to 5 tiles away): that guard becomes suspicious and, in its next security phase, walks to where it saw the thief and looks around for one turn (the same investigate behaviour as noise). If nothing else happens it returns to patrol.
   - **Second sighting:** each guard gives the benefit of the doubt once per heist. Any later sighting by that guard, at any distance, starts the alarm.
   - **Cameras** cannot walk over. A camera sighting sends the nearest guard to investigate and uses up that guard's one glimpse.

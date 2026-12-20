@@ -54,6 +54,13 @@ export function guardInView(state: State, grid: SightMap, g: Pick<Guard, 'pos'>,
   return scoped(state, g.pos) || from.some((e) => crewSees(state, grid, e, g.pos));
 }
 
+/** Ids of the guards the crew cannot see now (guardInView). A sighting by one of them a moment later is a surprise (3.3). */
+export function unseenGuards(state: State): Set<string> {
+  const grid = sightMap(state);
+  const from = eyes(state);
+  return new Set(state.guards.filter((g) => !guardInView(state, grid, g, from)).map((g) => g.id));
+}
+
 /**
  * Record what the crew sees now: rooms seen into, fixtures seen, and, unless
  * guards is false, where each guard in view stands. Bots that skip crew sight
