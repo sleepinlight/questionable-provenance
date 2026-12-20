@@ -59,6 +59,8 @@ export interface PlayerView {
   clock: number;
   /** Null until the alarm starts; then the police countdown (3.6). */
   alarm: Alarm | null;
+  /** During the getaway, the thieves still to run for the van, in order; else empty (3.6). */
+  runners: ThiefKind[];
   /** Thieves arrested, off the board. */
   arrested: ThiefKind[];
   /** Evidence the crew can see or that lies where it has scoped out (3.5): tiles a guard or camera must not see. */
@@ -128,6 +130,7 @@ export function playerView(state: State): PlayerView {
     covered: visibleCovered(state),
     clock: state.clock,
     alarm: state.alarm && { ...state.alarm },
+    runners: [...(state.runners ?? [])],
     arrested: [...state.arrested],
     evidence: evidenceAt(state).filter((p) => scoped(state, p) || from.some((e) => crewSees(state, grid, e, p))),
   };

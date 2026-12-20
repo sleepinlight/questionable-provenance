@@ -69,10 +69,11 @@ function distances(state: State, goals: Point[]): Map<string, number> {
  */
 export function pickRandom(state: State, options: Action[], random: () => number): Action {
   const others = options.filter((a) => a.kind !== 'end');
-  if (others.length === 0 || random() < END_CHANCE) return { kind: 'end' };
+  // In the getaway (3.6) ending the turn is not offered: only the runs are.
+  if (others.length === 0 || (others.length < options.length && random() < END_CHANCE)) return { kind: 'end' };
   const knocks = others.filter((a) => a.kind === 'knock');
   const rest = others.filter((a) => a.kind !== 'knock');
-  if (rest.length === 0 || random() < KNOCK_CHANCE) return knocks[Math.floor(random() * knocks.length)] ?? { kind: 'end' };
+  if (rest.length === 0 || (knocks.length > 0 && random() < KNOCK_CHANCE)) return knocks[Math.floor(random() * knocks.length)] ?? { kind: 'end' };
   const kinds = [...new Set(rest.map((a) => a.kind))];
   const kind = kinds[Math.floor(random() * kinds.length)];
   const ofKind = rest.filter((a) => a.kind === kind);
@@ -112,6 +113,8 @@ export interface FuzzReport {
   heists: number;
   steps: number;
   outcomes: { won: number; lost: number; capped: number };
+  /** Heists played with the chase on (every other one) that reached the getaway, and how those ended. */
+  getaways: { won: number; lost: number };
   /** How often each action kind was played. */
   actions: Record<string, number>;
   failures: FuzzFailure[];
@@ -131,17 +134,20 @@ export function fumble(state: State, action: Action, random: () => number): Acti
   return { ...action, fumbles: 1 + Math.floor(random() * (c.forgiven + 1)) };
 }
 
-/** One random heist with every invariant checked after every step. */
-export function fuzzHeist(museum: Museum, crew: ThiefKind[], seed: number, maxTurns: number) {
+/** True until the heist is won or lost: playing, or in the getaway (3.6). */
+const going = (state: State): boolean => state.status === 'playing' || state.status === 'getaway';
+
+/** One random heist with every invariant checked after every step. chase turns the getaway chase on (3.6). */
+export function fuzzHeist(museum: Museum, crew: ThiefKind[], seed: number, maxTurns: number, chase = false) {
   const random = makeRandom(seed);
   const id = museum.map.id;
-  let state = newState(museum, crew, id);
+  let state = newState(museum, crew, id, { chase });
   const fullAP = state.crew[0]!.ap;
   const actions: Action[] = [];
-  const replay = () => encodeReplay({ seed: id, crew, actions });
-  while (state.status === 'playing' && state.turn <= maxTurns) {
+  const replay = () => encodeReplay({ seed: id, crew, chase, actions });
+  while (going(state) && state.turn <= maxTurns) {
     const legal = legalActions(state);
-    const fogged = random() < FOG_CHANCE ? foggedMoves(state, legal) : [];
+    const fogged = state.status === 'playing' && random() < FOG_CHANCE ? foggedMoves(state, legal) : [];
     const action = fogged.length > 0 ? fogged[Math.floor(random() * fogged.length)]! : fumble(state, pickRandom(state, legal, random), random);
     actions.push(action);
     const offered = checkOffered(state, action);
@@ -158,10 +164,10 @@ export function fuzzHeist(museum: Museum, crew: ThiefKind[], seed: number, maxTu
     if (violations.length > 0) return { state, actions, violations, replay: replay() };
   }
   const violations: Violation[] = [];
-  if (state.status === 'playing' && state.turn <= maxTurns) violations.push({ rule: 'ends', detail: 'stopped with no actions left' });
+  if (going(state) && state.turn <= maxTurns) violations.push({ rule: 'ends', detail: `stopped ${state.status} with no actions left` });
   const limit = nightClock(museum.map) + policeCountdown(museum.map);
-  if (state.status === 'playing' && state.turn > limit) violations.push({ rule: 'ends', detail: `still playing on turn ${state.turn}, past the night clock and police (${limit})` });
-  if (state.status !== 'playing' && legalActions(state).length > 0) violations.push({ rule: 'outcome', detail: 'a finished heist still offers actions' });
+  if (going(state) && state.turn > limit) violations.push({ rule: 'ends', detail: `still ${state.status} on turn ${state.turn}, past the night clock and police (${limit})` });
+  if (!going(state) && legalActions(state).length > 0) violations.push({ rule: 'outcome', detail: 'a finished heist still offers actions' });
   if (stateHash(replayState(museum, decodeReplay(replay()))) !== stateHash(state)) {
     violations.push({ rule: 'determinism', detail: 'replaying gave a different final state' });
   }
@@ -170,15 +176,18 @@ export function fuzzHeist(museum: Museum, crew: ThiefKind[], seed: number, maxTu
 
 export function fuzz(options: FuzzOptions): FuzzReport {
   const t0 = performance.now();
-  const report: FuzzReport = { heists: 0, steps: 0, outcomes: { won: 0, lost: 0, capped: 0 }, actions: {}, failures: [], ms: 0 };
+  const report: FuzzReport = { heists: 0, steps: 0, outcomes: { won: 0, lost: 0, capped: 0 }, getaways: { won: 0, lost: 0 }, actions: {}, failures: [], ms: 0 };
   for (let i = 0; i < options.heists; i++) {
     const crew = options.crews[i % options.crews.length]!;
-    const r = fuzzHeist(options.museum, crew, (options.seed ?? 1) + i, options.maxTurns);
+    // Every other heist plays with the getaway chase on (3.6), so both police endings are fuzzed.
+    const r = fuzzHeist(options.museum, crew, (options.seed ?? 1) + i, options.maxTurns, i % 2 === 1);
     report.heists += 1;
     report.steps += r.actions.length;
     for (const a of r.actions) report.actions[a.kind] = (report.actions[a.kind] ?? 0) + 1;
-    if (r.state.status === 'playing') report.outcomes.capped += 1;
-    else report.outcomes[r.state.status] += 1;
+    if (r.state.status === 'won' || r.state.status === 'lost') {
+      report.outcomes[r.state.status] += 1;
+      if (r.actions.some((a) => a.kind === 'run')) report.getaways[r.state.status] += 1;
+    } else report.outcomes.capped += 1;
     if (r.violations.length > 0) report.failures.push({ heist: i, violations: r.violations, replay: r.replay });
   }
   report.ms = performance.now() - t0;

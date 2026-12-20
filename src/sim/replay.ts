@@ -4,7 +4,8 @@
 //   qp1~museum-1~MSF~Smove.pEENN_Spick.a8-5_end
 //
 // Parts, split on ~: the format version, the seed (a hand-made museum's id or
-// a generated museum's seed), the crew as thief letters, and the actions split
+// a generated museum's seed), the crew as thief letters followed by g when the
+// getaway chase is on (MSFg, 3.6), and the actions split
 // on _. An action is fields split on . : first the thief letter and the action
 // kind run together ("end" has no thief), then any of a<x>-<y> (at),
 // p<dirs> (path), i<id> (id) and f<n> (fumbles before winning the
@@ -18,6 +19,8 @@ export const REPLAY_VERSION = 'qp1';
 export interface Replay {
   seed: string;
   crew: ThiefKind[];
+  /** The getaway chase is on (3.6). Absent means off. */
+  chase?: boolean;
   actions: Action[];
 }
 
@@ -25,7 +28,7 @@ const SAFE = /^[A-Za-z0-9-]+$/;
 
 export function encodeReplay(replay: Replay): string {
   if (!SAFE.test(replay.seed)) throw new Error(`seed ${replay.seed} must use only letters, digits and -`);
-  const crew = replay.crew.map((k) => thiefDef(k).letter).join('');
+  const crew = replay.crew.map((k) => thiefDef(k).letter).join('') + (replay.chase ? 'g' : '');
   return [REPLAY_VERSION, replay.seed, crew, replay.actions.map(encodeAction).join('_')].join('~');
 }
 
@@ -35,9 +38,12 @@ export function decodeReplay(text: string): Replay {
   const [version, seed = '', crew = '', actions = ''] = parts;
   if (version !== REPLAY_VERSION) throw new Error(`unknown replay version ${version}`);
   if (!SAFE.test(seed)) throw new Error(`bad seed ${seed}`);
+  const m = /^([A-Z]*)(g)?$/.exec(crew);
+  if (!m) throw new Error(`bad crew ${crew}`);
   return {
     seed,
-    crew: [...crew].map(letterToKind),
+    crew: [...(m[1] as string)].map(letterToKind),
+    ...(m[2] ? { chase: true } : {}),
     actions: actions === '' ? [] : actions.split('_').map(decodeAction),
   };
 }

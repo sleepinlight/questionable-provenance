@@ -88,7 +88,18 @@ export const SCORE = {
   perTurn: 20,
   ghost: 500,
   arrested: 300,
+  /** A win by the getaway chase scores less (3.6), so cutting it close never pays. Chosen: as much as an arrest. */
+  getaway: 300,
 } as const;
+
+/**
+ * The getaway chase (3.6): a thief this many steps or fewer from a van tile
+ * when the police arrive runs for it, vaulting hedges on the way; anyone
+ * farther is arrested. Chosen: one more than the longest move (the
+ * Acrobat's 5), so a thief on the grounds by the van runs and one still at
+ * the museum's door does not.
+ */
+export const GETAWAY_RANGE = 6;
 
 /**
  * The winnability check (canWin, #11) gives up after this many search states

@@ -129,6 +129,7 @@ function cmdFuzz(args: Args, out: (s: string) => void): number {
   out(`${museum.map.id}, crews ${crews.map(letters).join(' ')}, turn cap ${maxTurns}`);
   out(`${r.heists} heists, ${r.steps} steps in ${(r.ms / 1000).toFixed(1)} s (${((r.ms / r.steps) * 1000).toFixed(0)} µs per step)`);
   out(`won ${r.outcomes.won}, lost ${r.outcomes.lost}, reached the turn cap ${r.outcomes.capped}`);
+  out(`every other heist with the getaway chase on: ${r.getaways.won + r.getaways.lost} reached the getaway, won ${r.getaways.won}, lost ${r.getaways.lost}`);
   out(`actions: ${Object.entries(r.actions).sort().map(([k, n]) => `${k} ${n}`).join(', ')}`);
   if (r.failures.length === 0) {
     out('clean: no invariant broken');

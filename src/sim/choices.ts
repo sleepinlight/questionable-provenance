@@ -66,6 +66,8 @@ export function actionChoices(state: State | null, kind: ThiefKind): ActionChoic
   };
   return allActions()
     .filter((def) => !def.thieves || def.thieves.includes(kind))
+    // The getaway's run is listed only during the getaway, so the card never shows it otherwise (3.6).
+    .filter((def) => !def.getaway || state?.status === 'getaway')
     .map((def) => {
       const offered = state && thief ? def.options(state, thief).filter(known) : [];
       const actions = offered.filter((a) => check(state!, a) === null);
