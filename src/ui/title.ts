@@ -4,6 +4,7 @@
 // screen. The random museum and its size and difficulty pickers are hidden
 // while the generator (#10) is paused; GENERATOR brings them back. While the
 // mini-games' master switch is on, the mini-game setting (3.11) sits under the museums.
+// A small link at the foot opens the mini-game switches (#216).
 
 import { handMadeIds, handMadeMuseum } from '../sim/index.ts';
 import { minigameFlags, minigameSetting, saveMinigameSetting, SETTINGS } from './minigames/index.ts';
@@ -60,6 +61,7 @@ export function showTitle(root: HTMLElement, options: TitleOptions): () => void 
         ? `<div class="title-pick title-minigames"><span class="title-k">Mini-games</span>${chips('minigames', SETTINGS, setting)}<em>${SETTING_NOTE[setting]}</em></div>`
         : '') +
       `<a class="title-wall" href="?collection">The collection</a>` +
+      `<a class="title-wall title-switches" href="?switches">Mini-game switches</a>` +
       `</section>`;
   };
   root.className = 'title';

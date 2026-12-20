@@ -98,7 +98,7 @@ async function result(page: Page): Promise<number> {
 
 test('a lock pick in the 3D view opens Set the pins, freezes the board, and the solver sends it clean', async ({ page }) => {
   test.setTimeout(60_000);
-  await pickTheLock(page, '&minigames=on');
+  await pickTheLock(page, '&minigames=on&minigame-pins=on');
   const game = page.locator('.minigame');
   await expect(game).toHaveAttribute('data-phase', 'ready');
   await expect(game.locator('.minigame-wire')).toHaveText('Not wired. A fumble costs only time.');
@@ -154,7 +154,7 @@ test('a pick with two fumbles is sent with them, recorded', async ({ browser }) 
   test.setTimeout(120_000);
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, recordVideo: { dir: 'test-results/videos', size: { width: 1280, height: 800 } } });
   const page = await context.newPage();
-  await pickTheLock(page, '&minigames=on');
+  await pickTheLock(page, '&minigames=on&minigame-pins=on');
   const game = page.locator('.minigame');
   for (const n of [1, 2]) {
     await page.keyboard.press('Space');

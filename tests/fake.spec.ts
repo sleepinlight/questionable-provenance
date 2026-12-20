@@ -69,11 +69,20 @@ test('with its own switch off, a swap is sent clean', async ({ page }) => {
   await expect.poll(() => replay(page)).toBe(`${AT_THE_CASE}_Fswap`);
 });
 
+// The game is not marked ready (#216), so all mini-games on is not enough: it
+// plays only where its own switch is on. Drop this test when it is marked ready.
+test('not ready yet: with all mini-games on, a swap is sent clean', async ({ page }) => {
+  test.setTimeout(60_000);
+  await swap(page, '&minigames=on');
+  await expect(page.locator('.minigame')).toHaveCount(0);
+  await expect.poll(() => replay(page)).toBe(`${AT_THE_CASE}_Fswap`);
+});
+
 for (const at of SWAPS) {
   test(`${at.museum}: the swap is the same puzzle every time, and the solver wins it`, async ({ page }) => {
     test.setTimeout(90_000);
     const pictures = () => page.locator('.minigame svg image').evaluateAll((els) => els.map((e) => e.getAttribute('href')));
-    await swap(page, '&minigames=on', at);
+    await swap(page, '&minigames=on&minigame-fake=on', at);
     await expect(page.getByRole('dialog', { name: 'Check the fake' })).toBeVisible();
     const first = await pictures();
     expect(first).toHaveLength(2);
@@ -134,7 +143,7 @@ for (const museum of MUSEUMS) {
 
 test('the solver checks the fake, and a miss says so', async ({ page }) => {
   test.setTimeout(60_000);
-  await swap(page, '&minigames=on');
+  await swap(page, '&minigames=on&minigame-fake=on');
   const box = page.getByRole('dialog', { name: 'Check the fake' });
   await expect(box).toBeVisible();
   await expect(box).toContainText('Wired. Fumbles 0 of 2 forgiven.');
@@ -155,7 +164,7 @@ test('the solver checks the fake, and a miss says so', async ({ page }) => {
 
 test('three fumbles on the wired case trip the alarm, and the swap still happens', async ({ page }) => {
   test.setTimeout(120_000);
-  await swap(page, '&minigames=on');
+  await swap(page, '&minigames=on&minigame-fake=on');
   const box = page.getByRole('dialog', { name: 'Check the fake' });
   await expect(box).toBeVisible();
   for (const n of [1, 2, 3]) {
