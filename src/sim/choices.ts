@@ -321,12 +321,12 @@ function answer(p: Plan, tile: Point): TileAnswer {
   }
 
   let why: string | null = null;
-  let by: string | null;
+  let by: Point | null;
   const blocked = e?.blocked ?? [];
   if (!left && blocked.length === 0) {
     if (rightAct?.loud) why = 'Click: nothing.';
     else if (thief.ap < p.moveCost) why = `${thiefDef(kind).name} has no AP left. End the turn or pick another thief.`;
-    else if ((by = inTheWay(p, tile))) why = `${by.charAt(0).toUpperCase()}${by.slice(1)} blocks ${thiefDef(kind).name}'s way.`;
+    else if ((by = inTheWay(p, tile))) why = `${cap(knownAt(view, by)!)} blocks ${thiefDef(kind).name}'s way.`;
     // A known guard, fixture or the piece within a move's tiles, such as a terminal beside the Hacker, is only
     // named: whether anyone could stand there only the full state could tell. Farther, it is out of reach whatever
     // it is. moveRange reads only who carries the piece and how heavy it is, which the crew knows.
@@ -342,33 +342,36 @@ function answer(p: Plan, tile: Point): TileAnswer {
 }
 
 /**
- * What the crew knows of that keeps the thief from ending one move on the
- * tile, by name, such as a lit laser line: the nearest known guard, night
- * staff or fixture within move range whose absence would let a move end there.
- * Null when nothing known does, such as when only walls are in the way.
+ * Where what the crew knows of keeps the thief from ending one move on the
+ * tile stands, such as a lit laser line: the nearest known guard, night staff
+ * or fixture within move range, off the tile itself, whose absence would let a
+ * move end there. Null when nothing known does, such as when only walls are in
+ * the way; what stands on the tile itself is only named, as the hint's first line.
  */
-function inTheWay(p: Plan, tile: Point): string | null {
-  const { known, thief, view } = p;
+function inTheWay(p: Plan, tile: Point): Point | null {
+  const { known, thief } = p;
   const range = moveRange(known, thief);
   if (manhattan(tile, thief.pos) > range) return null;
   const mover = { type: 'thief', kind: thief.kind } as const;
   const stands = [...known.fixtures, ...known.guards, ...known.npcs].map((x) => x.pos);
   const blockers = stands
-    .filter((at, i) => stands.findIndex((q) => same(q, at)) === i && manhattan(at, thief.pos) <= range && !canEnter(known, at, mover))
+    .filter((at, i) => stands.findIndex((q) => same(q, at)) === i && !same(at, tile) && manhattan(at, thief.pos) <= range && !canEnter(known, at, mover))
     .sort((a, b) => manhattan(a, thief.pos) - manhattan(b, thief.pos));
   const move = actionDef('move')!;
   for (const at of blockers) {
     const away = (x: { pos: Point }) => !same(x.pos, at);
     const without = { ...known, fixtures: known.fixtures.filter(away), guards: known.guards.filter(away), npcs: known.npcs.filter(away) };
-    if (move.options(without, thief).some((a) => same(walk(thief.pos, a.path ?? []).at(-1) ?? thief.pos, tile))) return knownAt(view, at);
+    if (move.options(without, thief).some((a) => same(walk(thief.pos, a.path ?? []).at(-1) ?? thief.pos, tile))) return at;
   }
   return null;
 }
+
+const cap = (s: string) => `${s.charAt(0).toUpperCase()}${s.slice(1)}`;
 
 /** What the crew knows is on a tile, for the first line of its hint, with the piece when it lies there. Null for a bare tile. */
 function tileName(view: PlayerView, tile: Point): string | null {
   const what = knownAt(view, tile);
   const piece = view.target.at !== null && same(view.target.at, tile);
   if (!what) return piece ? 'The piece' : null;
-  return `${what.charAt(0).toUpperCase()}${what.slice(1)}${piece ? ', with the piece' : ''}`;
+  return `${cap(what)}${piece ? ', with the piece' : ''}`;
 }

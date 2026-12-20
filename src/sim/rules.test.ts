@@ -629,6 +629,9 @@ describe('what a click on a tile does, as the crew knows it (#141, #162)', () =>
     const past = tileAnswer(s, 'forger', { x: 13, y: 16 });
     expect(past.left).toBeNull();
     expect(past.why).toBe("Laser line blocks Forger's way.");
+    // The beam itself, like a column in range, is only named, as on main (#206 code review).
+    const beam = tileAnswer(s, 'forger', { x: 13, y: 14 });
+    expect([beam.name, beam.why]).toEqual(['Laser line', null]);
     // Only walls stand between her and the colonnade, so that is still out of reach.
     expect(tileAnswer(s, 'forger', { x: 13, y: 10 }).why).toBe("Out of Forger's reach this move (4 tiles).");
     // The Acrobat walks through lit beams, so for her the same tile is a move.
