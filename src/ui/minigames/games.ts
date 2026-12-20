@@ -2,7 +2,8 @@
 // with no game here counts as a clean win, so a mechanic can offer a challenge
 // before its game is built.
 
+import { fake } from './fake.ts';
 import type { GameDef } from './game.ts';
 import { RUN } from './run.ts';
 
-export const GAMES: Record<string, GameDef> = { run: RUN };
+export const GAMES: Record<string, GameDef> = { fake, run: RUN };

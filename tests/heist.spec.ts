@@ -167,6 +167,19 @@ test('a subdued guard is dragged by right-clicking where the Muscle should end',
   expect(await page.evaluate(() => window.heist!.replay())).toBe(`${before}_Mdrag.a12-12.pE`);
 });
 
+test('an arrested thief leaves the card, and the next thief who can act takes it (#185)', async ({ page }) => {
+  // Turn 4: the Muscle stands in the lobby with the alarm up; guard g1 arrests him in this security phase.
+  await page.goto('/?replay=qp1~museum-1~MSF~Mmove.pEES_Mmove.pEES_end_Mmove.pEES_Mmove.pSS_end_end&view=2d');
+  await settled(page);
+  await page.keyboard.press('1');
+  await expect(page.locator('.info-card')).toContainText('Hollis Brack');
+  await page.getByRole('button', { name: /End turn/i }).click();
+  await settled(page);
+  await expect(page.locator('.heist-top')).toContainText('Arrested: Muscle');
+  await expect(page.locator('.info-card')).toContainText('Augustin Pell');
+  await expect(page.locator('.crew-button[data-thief="safecracker"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('a link to a crew smaller than three explains why and leads back to the crew picker', async ({ page }) => {
   // Replays shared before #89 name two-thief crews; the rules now refuse them.
   await page.goto('/?replay=qp1~museum-1~MS~Smove.pE&view=2d');
