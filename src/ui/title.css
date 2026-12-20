@@ -153,6 +153,15 @@
   text-transform: uppercase;
 }
 
+/* The mini-game switches (#216): a small plain link under the collection, for whoever runs the demo. */
+.title-switches {
+  margin-top: 0;
+  padding: 2px 0;
+  border: none;
+  font-size: 9px;
+  opacity: 0.6;
+}
+
 /* A saved museum: its name, then its size and difficulty at the right (#193). */
 .title-museum {
   justify-content: space-between;

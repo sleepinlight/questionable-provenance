@@ -1,12 +1,13 @@
-// The mini-game switches screen (issue #209), at ?switches: the master switch
-// for every mini-game and one switch per built game, so anyone can turn games
-// on or off before a demo without remembering the address words. It is not
-// linked from the title, because players are not meant to flip it.
+// The mini-game switches screen (issues #209 and #216), at ?switches, linked
+// from the title: the master switch for every mini-game and one switch per
+// game marked ready (game.ts), so anyone can turn games on or off before a
+// demo without remembering the address words. A game that is not ready has
+// no row and stays off; its own address word still turns it on for testing.
 //
 // A flip here is the same as the address words in setting.ts: flipping the
 // lock pick off saves exactly what ?minigame-pins=off would, through
-// minigameFlags, so the title and heist screens obey it. One row per entry in
-// GAMES, so a new game gets its switch with no edit here.
+// minigameFlags, so the title and heist screens obey it. One row per ready
+// entry in GAMES, so a game gets its switch with no edit here.
 
 import type { Store } from '../store.ts';
 import { GAMES } from './games.ts';
@@ -34,7 +35,7 @@ export function showSwitches(root: HTMLElement, options: SwitchesOptions): () =>
       .join('') +
     `</div>`;
   const render = () => {
-    const games = Object.entries(GAMES);
+    const games = Object.entries(GAMES).filter(([, game]) => game.ready);
     root.innerHTML =
       `<section class="switches-sheet">` +
       `<h2 class="switches-h">Mini-game switches</h2>` +
@@ -47,7 +48,7 @@ export function showSwitches(root: HTMLElement, options: SwitchesOptions): () =>
               row(game.name, flagParam(id), gameSwitch(flags, id), flags.all ? '' : 'Off while all mini-games are off'),
             )
             .join('')
-        : `<p class="switches-note">No mini-games are built yet. Each one gets a switch here when it lands.</p>`) +
+        : `<p class="switches-note">No mini-games are ready yet. Each gets a switch once it passes its playtest.</p>`) +
       `</div>` +
       `<a class="switches-back" href="?">Back to the title</a>` +
       `</section>`;
