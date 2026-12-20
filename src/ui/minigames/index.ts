@@ -12,7 +12,7 @@
 // Input goes to the game in the drawing's units: Space or Enter, a pointer
 // press, the drag that follows it, and any other key (game.ts).
 
-import type { Challenge } from '../../sim/index.ts';
+import { wireTrips, type Challenge } from '../../sim/index.ts';
 import { GAMES } from './games.ts';
 import type { GameRun } from './game.ts';
 import './minigames.css';
@@ -82,7 +82,7 @@ export function playMinigame(root: HTMLElement, o: MinigameOptions): Promise<num
   let frame = 0;
   /** The pointer is held after a press on the drawing: moves and the release go to the game's drag. */
   let held = false;
-  const tripped = () => c.wired && fumbles > c.forgiven;
+  const tripped = () => wireTrips(c, fumbles);
   const now = () => (phase === 'run' ? performance.now() - t0 : 0);
 
   return new Promise<number>((resolve) => {
@@ -116,7 +116,7 @@ export function playMinigame(root: HTMLElement, o: MinigameOptions): Promise<num
       const easier = 'Same puzzle, a little easier.';
       if (c.once) return `Time ran out. ${run.note}`.trim();
       if (!c.wired) return `Time ran out: fumble ${fumbles}. No AP lost, no noise. ${easier}`;
-      if (fumbles === c.forgiven + 1) return `Fumble ${fumbles} on a wired fixture: the alarm is tripped. ${easier}`;
+      if (tripped() && !wireTrips(c, fumbles - 1)) return `Fumble ${fumbles} on a wired fixture: the alarm is tripped. ${easier}`;
       if (tripped()) return `Fumble ${fumbles}. The alarm is already tripped. ${easier}`;
       return `Time ran out: fumble ${fumbles} of ${c.forgiven} forgiven. No AP lost, no noise. ${easier}`;
     };
@@ -200,6 +200,12 @@ export function playMinigame(root: HTMLElement, o: MinigameOptions): Promise<num
       fumbles: () => fumbles,
       async solve() {
         const pause = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)));
+        // A timer can fire late while the 3D board draws, so sleep to just before the moment and spin to it.
+        const until = async (ms: number) => {
+          const at = performance.now() + ms;
+          await pause(ms - 60);
+          while (performance.now() < at);
+        };
         const key = () => document.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
         const point = (type: string, p: { x: number; y: number }) => {
           const s = new DOMPoint(p.x, p.y).matrixTransform(svg.getScreenCTM()!);
@@ -210,7 +216,7 @@ export function playMinigame(root: HTMLElement, o: MinigameOptions): Promise<num
           else {
             const step = run.solve(now());
             if (typeof step === 'number') {
-              await pause(step);
+              await until(step);
               key();
             } else {
               const path = Array.isArray(step) ? step : [step];
