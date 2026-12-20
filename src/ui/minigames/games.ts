@@ -3,7 +3,8 @@
 // before its game is built.
 
 import { dial } from './dial.ts';
+import { fake } from './fake.ts';
 import type { GameDef } from './game.ts';
 import { lift } from './lift.ts';
 
-export const GAMES: Record<string, GameDef> = { dial, lift };
+export const GAMES: Record<string, GameDef> = { dial, fake, lift };
