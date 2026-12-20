@@ -39,10 +39,6 @@ declare module '../types.ts' {
 }
 
 /**
- * The device kind each holding action works on, and how it is held: one
- * fixture, or a whole laser line through the rule laser.ts exports.
- */
-/**
  * The log-in this terminal action opens (3.11): "wires" on the first terminal
  * next to her that `uses` accepts, or null once she is seated.
  */
@@ -51,6 +47,10 @@ function logIn(state: State, thief: Thief, uses: (t: Extract<Fixture, { kind: 't
   return t ? challengeOn(state, 'wires', t) : null;
 }
 
+/**
+ * The device kind each holding action works on, and how it is held: one
+ * fixture, or a whole laser line through the rule laser.ts exports.
+ */
 const DEVICES: Record<string, { kind: FixtureKind; take: (state: State, f: Fixture & Held) => void }> = {
   loop: { kind: 'camera', take: hold },
   override: { kind: 'edoor', take: hold },
