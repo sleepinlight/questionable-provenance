@@ -20,7 +20,7 @@ const GLOW = 2;
 const APART = 8;
 /** Per level: numbers in the combination, how far off a set may be, and the time allowed. */
 const LEVELS: Record<number, { count: number; tol: number; ms: number }> = {
-  1: { count: 3, tol: 2, ms: 14000 },
+  1: { count: 3, tol: 2, ms: 10000 },
   2: { count: 3, tol: 1, ms: 10000 },
   3: { count: 4, tol: 0, ms: 10000 },
 };
