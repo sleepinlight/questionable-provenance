@@ -53,6 +53,11 @@ const TEX = {
   line: texture((g, s) => {
     g.fillRect(0, s / 2 - 3, s, 6);
   }),
+  /** A heavy outline: evidence, drawn over the standing walls so a forced door's mark never hides behind them. */
+  evidence: texture((g, s) => {
+    g.lineWidth = 10;
+    g.strokeRect(7, 7, s - 14, s - 14);
+  }),
   /** Diagonal hatching: tiles watched at some point next turn. */
   hatch: texture((g, s) => {
     g.save();
@@ -267,7 +272,10 @@ export class Overlay {
     this.reachExposed = new Layer(n, flat(TEX.outline, note, 0.95), 0.012, 0.9);
     this.lastSeen = new Layer(64, flat(TEX.ghost, wall, OVERLAY.lastSeen * 2), 0.014, 0.9);
     this.heading = new Layer(64, flat(TEX.diamond, note, 1), 0.016, 0.6);
-    this.evidence = new Layer(64, flat(TEX.outline, COLOURS.alarm, 1), 0.017, 0.95);
+    // Evidence starts the alarm when seen (3.5), so its mark draws over walls, doors and figures, as the '!' glyph does.
+    this.evidence = new Layer(64, flat(TEX.evidence, COLOURS.alarm, 1), 0.017, 0.95);
+    this.evidence.material.depthTest = false;
+    this.evidence.mesh.renderOrder = 2;
     this.cover = new Layer(n, flat(TEX.cover, overlay, OVERLAY.cover), 0.017, 0.62);
     this.actions = new Layer(n, flat(TEX.diamond, overlay, 0.9), 0.018, 0.5);
     this.guardPaths = new Layer(n, flat(TEX.chevron, note, 0.7), 0.02, 0.5);
