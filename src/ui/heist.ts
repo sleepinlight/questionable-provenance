@@ -29,6 +29,7 @@ import {
   walk,
   type PlayerView,
   type Action,
+  type Challenge,
   type Point,
   type SimEvent,
   type ReachOption,
@@ -39,6 +40,7 @@ import {
 import { crewButton, infoCard } from '../crew/index.ts';
 import { thiefColour } from '../look/index.ts';
 import { showDebrief } from './debrief.ts';
+import { flagOn, hasGame, minigameFlags, minigameSetting, playMinigame, type MinigameFlags, type MinigameSetting } from './minigames/index.ts';
 import { museumFor } from './seeds.ts';
 import type { Store } from './store.ts';
 import './heist.css';
@@ -144,6 +146,8 @@ class Heist {
   private cardOpen: boolean;
   private tileCache: { state: State; thief: ThiefKind; tiles: TileAnswer[]; answers: Map<string, TileAnswer> } | null = null;
   private reachCache: { state: State; thief: ThiefKind; options: ReachOption[] } | null = null;
+  /** Which mini-games play (their feature flags) and how (the player's setting, 3.11). */
+  private readonly minigames: { flags: MinigameFlags; setting: MinigameSetting };
 
   constructor(
     private readonly root: HTMLElement,
@@ -153,6 +157,7 @@ class Heist {
   ) {
     this.loaded = history.length;
     this.cardOpen = savedCardOpen(opts.store);
+    this.minigames = { flags: minigameFlags(opts.params, opts.store), setting: minigameSetting(opts.store) };
     const screen = el('div', 'heist');
     const board = el('div', 'heist-board');
     const top = el('header', 'heist-top');
@@ -254,7 +259,7 @@ class Heist {
     if (this.state.status !== 'playing' || !inMap(this.state, input.tile)) return;
     const what = this.clickAt(input.tile, input.button);
     if (what.kind === 'select') this.select(what.thief);
-    else if (what.kind === 'act') void this.act(what.action);
+    else if (what.kind === 'act') void this.act(what.action, what);
     else if (what.kind === 'travel') void this.travel(what.thief, input.tile);
     else if (what.why) this.say(what.why);
   }
@@ -265,7 +270,7 @@ class Heist {
     button: 'left' | 'right',
   ):
     | { kind: 'select'; thief: ThiefKind }
-    | { kind: 'act'; action: Action; text: string }
+    | { kind: 'act'; action: Action; text: string; challenge: Challenge | null }
     | { kind: 'travel'; thief: ThiefKind; text: string }
     | { kind: 'none'; why: string } {
     const sel = this.selectedThief();
@@ -273,7 +278,7 @@ class Heist {
     const click = answer && (button === 'left' ? answer.left : answer.right);
     // A move or action wins over selecting whoever stands there: thieves share
     // van tiles, and the carrier must be able to walk into an occupied one.
-    if (click?.kind === 'act') return { kind: 'act', action: click.action, text: click.text };
+    if (click?.kind === 'act') return { kind: 'act', action: click.action, text: click.text, challenge: click.challenge };
     if (button === 'right') return { kind: 'none', why: '' };
     // Several thieves can share a van tile: each click selects the next one there.
     const here = this.state.crew.filter((t) => same(t.pos, tile));
@@ -339,8 +344,30 @@ class Heist {
     this.refresh();
   }
 
-  private async act(action: Action): Promise<void> {
+  /** Play an action. A click's mini-game (3.11) plays first, on a frozen board, and the action goes with its fumbles. */
+  private async act(action: Action, click?: { text: string; challenge: Challenge | null }): Promise<void> {
     if (this.busy || this.state.status !== 'playing') return;
+    const challenge = click?.challenge;
+    // A game switched off by its flag, or not built yet, counts as clean, as does the Off setting.
+    const play = !!challenge && flagOn(this.minigames.flags, challenge.game) && this.minigames.setting !== 'off' && hasGame(challenge);
+    if (challenge && action.thief && play) {
+      this.setBusy(true);
+      this.refresh();
+      let fumbles = 0;
+      try {
+        const screen = this.el.top.closest<HTMLElement>('.heist')!;
+        fumbles = await playMinigame(screen, {
+          challenge,
+          title: `${name(action.thief)}: ${click.text}`,
+          relaxed: this.minigames.setting === 'relaxed',
+          target: this.state.map.id,
+        });
+      } finally {
+        this.setBusy(false);
+      }
+      // A clean win leaves the count out, as a replay without fumbles has none.
+      if (fumbles > 0) action = { ...action, fumbles };
+    }
     // Clicks only offer actions the sim's tile answer gave, judged on what the crew knows; step() decides what happens.
     const r = this.attempt(() => step(this.state, action));
     if (!r) return;
@@ -349,6 +376,7 @@ class Heist {
       this.history.push({ state: r.state, action, events: r.events });
       this.say('');
       if (action.kind === 'end') this.log = [];
+      if (action.fumbles && action.thief) this.log.push(`${name(action.thief)} fumbled ${times(action.fumbles)} first.`);
       this.log.push(...r.events.map(describe).filter((s): s is string => s !== null));
       this.writeUrl();
       this.refresh();
@@ -715,6 +743,11 @@ function wonText(v: PlayerView): string {
 function lostText(v: PlayerView, events: readonly SimEvent[]): string {
   if (events.some((e) => e.type === 'police')) return 'The police arrived. Everyone outside the van was arrested.';
   return v.crew.length === 0 ? 'The whole crew was arrested.' : 'Arrested with the piece.';
+}
+
+/** "once", "twice", "3 times". */
+function times(n: number): string {
+  return n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`;
 }
 
 function name(kind: ThiefKind): string {

@@ -1,0 +1,107 @@
+/* The mini-game overlay: a blueprint panel over a dimmed, frozen board. */
+
+.minigame {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(var(--page-rgb), 0.6);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+.minigame-panel {
+  width: min(520px, calc(100% - 40px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  background: var(--sheet);
+  border: 1px solid rgba(var(--ink-rgb), 0.4);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.45);
+}
+
+.minigame-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  text-transform: uppercase;
+}
+
+.minigame-head b {
+  letter-spacing: 0.2em;
+  color: var(--note);
+}
+
+.minigame-head span {
+  opacity: 0.7;
+}
+
+.minigame-timer {
+  height: 3px;
+  background: rgba(var(--ink-rgb), 0.14);
+}
+
+.minigame-timer i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+
+.minigame-stage {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: pointer;
+  font-family: inherit;
+  user-select: none;
+}
+
+.minigame-wire {
+  margin: 0;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.minigame[data-tripped='true'] .minigame-wire {
+  color: var(--alarm);
+  opacity: 1;
+  font-weight: 700;
+}
+
+.minigame-say {
+  margin: 0;
+  min-height: 2.6em;
+  line-height: 1.35;
+}
+
+.minigame-go {
+  all: unset;
+  align-self: flex-start;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 12px;
+  cursor: pointer;
+  border: 1px solid var(--note);
+  color: var(--note);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.minigame-go[hidden] {
+  display: none;
+}
+
+.minigame-go:hover,
+.minigame-go:focus-visible {
+  background: color-mix(in srgb, var(--note) 14%, transparent);
+}
+
+.minigame-go kbd {
+  font: inherit;
+  opacity: 0.7;
+}

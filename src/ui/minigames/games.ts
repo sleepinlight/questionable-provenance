@@ -1,0 +1,7 @@
+// Every mini-game, keyed by the challenge's game name (SPEC.md 3.11). A name
+// with no game here counts as a clean win, so a mechanic can offer a challenge
+// before its game is built.
+
+import type { GameDef } from './game.ts';
+
+export const GAMES: Record<string, GameDef> = {};
