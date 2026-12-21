@@ -258,9 +258,9 @@ describe('text rendering', () => {
     const rows = renderText(s, { rulers: false }).split('\n');
     expect(rows[0]).toMatch(/^The Halloran Annexe · turn 1 · playing/);
     expect(rows[2]).toBe('===========MSF=============');
-    // The lobby guard walks east between the columns, which cut his cone.
-    expect(rows[8]).toBe(',,#.P...#..I**I..I..I...#,,');
-    expect(rows[9]).toBe(',,#.....+.>*****........#,,');
+    // The lobby guard walks west along the lobby's back row, away from the front door; the columns cut his cone.
+    expect(rows[8]).toBe(',,#.P...#..I..I.*I..I...#,,');
+    expect(rows[11]).toBe(',,#.....#.....*****<....#,,');
     // Benches block no sight: the gallery guard's cone runs over them.
     expect(rows[16]).toBe(',,#......*BB*...BB......#,,');
     expect(rows.join('\n')).toContain('*');

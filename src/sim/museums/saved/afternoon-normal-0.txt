@@ -14,7 +14,7 @@ offplan 23,12 12,17
 vent 28,8 22,9
 skylight 28,5 27,8
 wire 8,18 25,8
-guard g1 E 8,22 20,22
+guard g1 S 2,2 2,14
 guard g2 E 8,14 27,14
 guard g3 E 13,7 15,7 15,9 13,9
 ---

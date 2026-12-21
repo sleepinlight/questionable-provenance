@@ -11,7 +11,7 @@ room f Security Office
 vent 17,12 5,7
 skylight 14,4 11,7
 wire 18,16 7,11
-guard g1 W 20,20 8,20
+guard g1 S 24,2 24,14
 guard g2 W 19,12 6,12
 ---
 ,,,,,,,,,,,,,,,,,,,,,,,,,,,,
