@@ -32,9 +32,8 @@ test('the winning replay of museum 1 plays through the flat view and ends on won
     const turn = await page.locator('.heist').getAttribute('data-turn');
     await page.screenshot({ path: `screenshots/heist-turn-${String(turn).padStart(2, '0')}.png` });
   };
-  // Turn 1 with the selected thief's moves and the next-turn forecast on.
+  // Turn 1 with the selected thief's moves and the next-turn forecast on, as every heist starts (#224); later turns are shot with it off.
   await page.keyboard.press('2');
-  await page.keyboard.press('n');
   await shot();
   await page.keyboard.press('n');
 

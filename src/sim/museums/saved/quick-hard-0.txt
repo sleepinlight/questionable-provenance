@@ -13,7 +13,7 @@ laser lit 2 2 18,14 18,13
 vent 22,14 8,17
 skylight 15,21 15,17
 wire 19,9 8,15 18,14
-guard g1 W 22,5 10,5
+guard g1 N 26,23 26,9
 guard g2 W 21,13 7,13
 guard g3 W 17,9 15,9 15,11 17,11
 ---

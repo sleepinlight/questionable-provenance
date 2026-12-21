@@ -143,7 +143,8 @@ class Heist {
   private readonly el: Record<'top' | 'crew' | 'info' | 'click' | 'log' | 'banner' | 'forecast' | 'undo' | 'end' | 'message' | 'cardToggle', HTMLElement>;
   private selected: ThiefKind | null;
   private hover: Point | null = null;
-  private forecast = false;
+  /** The next-turn forecast (3.3), on from the start so a guard's next steps are never a surprise (#224). */
+  private forecast = true;
   private busy = false;
   /** A mini-game is open over the board: the board draws no selection, so the 3D view stops redrawing every frame. */
   private playing = false;
@@ -183,7 +184,7 @@ class Heist {
     const log = el('ol', 'heist-log');
     const message = el('div', 'heist-message');
     const banner = el('div', 'heist-banner');
-    const forecast = button('Next turn: off', 'N');
+    const forecast = button('Next turn: on', 'N');
     const undo = button('Undo move', 'Z');
     const end = button('End turn', 'Enter');
     end.classList.add('heist-end');

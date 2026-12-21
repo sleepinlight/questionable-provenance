@@ -3,13 +3,15 @@
 // checked-in wins for museum 2 and for each saved museum (#191).
 
 import { describe, expect, it } from 'vitest';
-import { add, DIRS, same } from '../grid.ts';
+import { exits } from '../alarm.ts';
+import { add, chebyshev, DIRS, same } from '../grid.ts';
 import { decodeReplay } from '../replay.ts';
-import { step } from '../step.ts';
+import { forecast, step } from '../step.ts';
+import { ENTRY_WATCH_SHARE, VAN_CLEAR } from '../tuning.ts';
 import { newState } from '../museum.ts';
 import { fixtureDef, type Mover } from '../registry.ts';
 import type { Point, State } from '../types.ts';
-import { passable, terrainAt } from '../world.ts';
+import { allWatches, passable, terrainAt } from '../world.ts';
 import { handMadeIds, handMadeMuseum, savedIds } from './index.ts';
 import { MUSEUM_2_CHAT_SWAP, MUSEUM_2_FRONT, MUSEUM_2_NO_MUSCLE, MUSEUM_2_SERVICE, SAVED_WINS, WINS } from './wins.ts';
 
@@ -66,6 +68,53 @@ describe('every hand-made and saved museum keeps the Room features fairness rule
       }
     }
     expect(floor.filter((k) => !byThief.has(k) || !byGuard.has(k))).toEqual([]);
+  });
+});
+
+describe('every hand-made and saved museum keeps its guards clear of the van and the ways in (#224)', () => {
+  /**
+   * Each turn until the night clock runs out, with the crew in the van: the
+   * tiles guards watch now or during the next security phase, with the doors
+   * as they are (watched) and with the ways in held open, as a thief stepping
+   * through holds them (atDoors).
+   */
+  function guardWatchByTurn(id: string): { state: State; watched: Set<string>; atDoors: Set<string> }[] {
+    const key = (p: Point) => `${p.x},${p.y}`;
+    let s = start(id);
+    const ways = exits(s.map);
+    const out: { state: State; watched: Set<string>; atDoors: Set<string> }[] = [];
+    while (s.clock > 1 && !s.alarm) {
+      const open = { ...s, fixtures: s.fixtures.map((f) => (ways.some((w) => same(w, f.pos)) ? { ...f, open: true } : f)) } as State;
+      const guard = (w: { by: string }) => s.guards.some((g) => g.id === w.by);
+      const seen = (t: State) => new Set([...allWatches(t).filter(guard), ...forecast(t).filter(guard)].flatMap((w) => w.tiles.map(key)));
+      out.push({ state: s, watched: seen(s), atDoors: seen(open) });
+      s = step(s, { kind: 'end' }).state;
+    }
+    return out;
+  }
+
+  it.each(everyId)(`%s: no guard ever watches a tile within ${VAN_CLEAR} of the van`, (id) => {
+    const turns = guardWatchByTurn(id);
+    const { map } = start(id);
+    const vans = map.terrain.flatMap((t, i) => (t === 'van' ? [{ x: i % map.width, y: Math.floor(i / map.width) }] : []));
+    const near = turns.flatMap(({ state, watched }) =>
+      [...watched].filter((k) => {
+        const [x, y] = k.split(',').map(Number) as [number, number];
+        return vans.some((v) => chebyshev(v, { x, y }) <= VAN_CLEAR);
+      }).map((k) => `turn ${state.turn}: ${k}`),
+    );
+    expect(near).toEqual([]);
+  });
+
+  it.each(everyId)(`%s: no way in is watched by a guard on more than ${ENTRY_WATCH_SHARE * 100}% of turns`, (id) => {
+    const turns = guardWatchByTurn(id);
+    const s = start(id);
+    const crowded = exits(s.map).flatMap((w) => {
+      const tiles = [w, ...DIRS.map((d) => add(w, d)).filter((q) => terrainAt(s.map, q) === 'floor')].map((p) => `${p.x},${p.y}`);
+      const hit = turns.filter(({ atDoors }) => tiles.some((k) => atDoors.has(k))).length;
+      return hit > ENTRY_WATCH_SHARE * turns.length ? [`${w.x},${w.y} watched on ${hit} of ${turns.length} turns`] : [];
+    });
+    expect(crowded).toEqual([]);
   });
 });
 

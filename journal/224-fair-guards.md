@@ -1,0 +1,6 @@
+# #224 Guards clear of the van and the ways in
+
+- Built: in all six saved museums, the grounds guard that paced between the van and the front door now walks the far side of the building, past the locked service door. It was the guard that kept the crew waiting at the van, turned round onto the first step out, and covered the only unlocked door. A museum test holds every hand-made and saved museum to `VAN_CLEAR` (no guard watches within 3 tiles of the van) and `ENTRY_WATCH_SHARE` (no guard watches a way in on more than half the turns), both in `tuning.ts`. The heist screen starts with next turn's paths and cones on. SPEC 3.3 and 6.2 say so.
+- Proved it: on main the new test fails 11 checks (all six saved museums on the van, five on a door); with the moved guards all 56 museum tests pass. Every checked-in win still wins unchanged; `npm test` passes; 500-heist fuzz on each changed museum. A 3D screenshot of the Vellford House on turn 1 shows the van side unwatched.
+- Surprised me: holding the front door open lets a lobby guard see out to the grass by the van, so the van check uses the doors as they are and only the doorway check holds them open.
+- Not done: the generator (#10, paused) must meet the same two limits before it saves new museums.

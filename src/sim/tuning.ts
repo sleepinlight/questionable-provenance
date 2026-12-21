@@ -124,3 +124,8 @@ export const MINIGAME_LEVEL = 2;
 export const HEAVY_LIFT_LEVELS = 1;
 /** The target's display case, and so taking it and swapping it, is wired on normal and hard (3.11). */
 export const TARGET_WIRED = true;
+
+/** Museum fairness (6.1, 6.2): no guard ever watches a tile this close to a van tile, so the crew can always step out of the van. Chosen (#224). */
+export const VAN_CLEAR = 3;
+/** Museum fairness (6.1, 6.2): the most turns, as a share, any guard may watch a way in, its doorway or the tiles just inside. Chosen (#224). */
+export const ENTRY_WATCH_SHARE = 0.5;

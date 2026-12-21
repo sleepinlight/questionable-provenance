@@ -58,7 +58,7 @@ Stretch, only if layer 4 is in good shape, in this order: tonight's complication
   - **Second sighting:** each guard gives the benefit of the doubt once per heist. Any later sighting by that guard, at any distance, starts the alarm.
   - **Cameras** cannot walk over. A camera sighting sends the nearest guard to investigate and uses up that guard's one glimpse.
 - A suspicious guard is marked on the board, with the tile it is heading for.
-- The UI tints every currently watched tile. A toggle shows every tile that will be watched at any point during the next security phase. Both cover only the guards and cameras the crew can currently see. Move previews route around watched tiles and warn in amber if they cannot.
+- The UI tints every currently watched tile. A toggle, on when the heist starts, shows every tile that will be watched at any point during the next security phase and the path each guard will walk (Andy, #224). Both cover only the guards and cameras the crew can currently see. Move previews route around watched tiles and warn in amber if they cannot.
 
 ### 3.4 Noise
 - Loud actions emit noise with a radius in tiles: force a door 6, smash a case 5, knock (any thief, 1 AP, at own tile) 4.
@@ -165,7 +165,7 @@ Three museums in a plain text format (one character per tile plus a small block 
    - Give rooms a purpose and a name, and put them where a museum would: public rooms near the lobby, the vault and archive deep inside, the loading dock on the service side.
    - Make the outline irregular: a notch, a wing or a courtyard.
    - Place the target in a room far from the entries.
-2. Add the grounds and the ways in. Surround the building with 4 to 6 tiles of grounds and a street along one side. Add 2 or 3 ways in on different sides: a watched front door, a locked service door, and a climb point leading to a skylight (Acrobat only). Offer 2 or 3 van positions on the street, each closer to a different way in. Put at least one obstacle outside (a door camera, a perimeter guard, a lit patch under a lamp) so the approach is a decision, not a walk.
+2. Add the grounds and the ways in. Surround the building with 4 to 6 tiles of grounds and a street along one side. Add 2 or 3 ways in on different sides: a watched front door, a locked service door, and a climb point leading to a skylight (Acrobat only). Offer 2 or 3 van positions on the street, each closer to a different way in. Put at least one obstacle outside (a door camera, a perimeter guard, a lit patch under a lamp) so the approach is a decision, not a walk. **Guards keep clear of the van and the ways in**, in hand-made museums too: no guard ever watches a tile within 3 of the van, so the crew can always step out, and no guard watches any way in, its doorway or the tiles just inside, on more than half the turns. A perimeter guard walks the far side of the building, by the service door, never between the van and the front door (Andy, #224).
 3. Build a graph: rooms are nodes, connections are edges, each edge lists its obstacles.
 4. Give each route from a way in to the target a different mix of obstacle types.
 5. **Viability check.** For each of the 20 trios, test whether some path from a van position to the target and back exists where the trio has a clean answer to every obstacle. Keep the museum only if between 6 and 14 trios pass, every thief appears in at least two passing trios, and passing trios use at least two different ways in.
