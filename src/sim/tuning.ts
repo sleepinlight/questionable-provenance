@@ -127,5 +127,5 @@ export const TARGET_WIRED = true;
 
 /** Museum fairness (6.1, 6.2): no guard ever watches a tile this close to a van tile, so the crew can always step out of the van. Chosen (#224). */
 export const VAN_CLEAR = 3;
-/** Museum fairness (6.1, 6.2): the most turns, as a share, any guard may watch a way in, its doorway or the tiles just inside. Chosen (#224). */
+/** Museum fairness (6.1, 6.2): the most turns, as a share, any guard may watch the doorway of a door to the outside. The tiles just inside are never watched. Inner doors have no limit. Chosen (#224). */
 export const ENTRY_WATCH_SHARE = 0.5;
