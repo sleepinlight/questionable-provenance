@@ -30,11 +30,12 @@ Stretch, only if layer 4 is in good shape, in this order: tonight's complication
 
 ### 3.1 Board
 - Square grid. A generated museum is roughly 40 by 28 tiles with 12 to 16 rooms, two to three screens across. Tutorial museums are much smaller. The camera pans and zooms. Movement is 4-directional.
-- Tile types: floor, wall, door, vent opening, terminal, display case, laser line, and outside: ground, street, hedge, climb point, van.
+- Tile types: floor, wall, door, window, vent opening, terminal, display case, laser line, and outside: ground, street, hedge, climb point, van.
 - **Room features** are furniture inside the building, terrain as hedges are outside, not obstacles for section 5. **Tall** features (a column, a free-standing partition, a sculpture on a plinth) block movement and sight. **Low** features (a bench, a display island) and **rope barriers** block movement but not sight. Every mover walks round them, guards and night staff included; the Acrobat steps over benches and ropes, but not display islands, which are glass. They are never evidence, make no noise and offer no actions.
 - The map is the whole site: the building, the grounds around it and a strip of street. The crew starts at the van on the street and the van is the only way out.
 - **The van is a safe space**, the start and the end of the heist. Thieves may share van tiles, so the whole crew fits. A thief in the van is never seen and never arrested. The van blocks sight like a wall for guards and cameras, so nobody sees into it or through it. Guards never step onto van tiles and walk round the van. The Muscle can drag a body into the van, where it is hidden: nobody sees into the van, so a body there is never evidence (3.5). The van has no lock or other action.
 - Doors are **mechanical** or **electronic**, and open, closed or locked. A closed door closes again behind a thief who passes. A guard who walks through a closed door leaves it standing open. A door standing open stays open until a thief closes it (1 AP, quiet, from next to it, with nobody in the doorway). Closed doors block vision; open doors do not.
+- **Windows** sit in the outside walls, about three per floor, as extra ways in. A shut window blocks movement and sight for everyone. Any thief next to one can break it: 1 AP and loud (3.4), so guards in earshot come to investigate. A broken window stays open for the rest of the heist: anyone, guards included, walks and sees through it. A broken window is not evidence (Andy, #228).
 - **Gallery doors** lead between the public rooms: galleries and the lobby. They start the heist closed and are flung open once when the alarm starts (3.6); a thief may close one again. Doors to security rooms, vaults, stores and the outside are not gallery doors and stay as they are.
 - What the player can see is covered in 3.10.
 
@@ -61,7 +62,7 @@ Stretch, only if layer 4 is in good shape, in this order: tonight's complication
 - The UI tints every currently watched tile. A toggle shows every tile that will be watched at any point during the next security phase. Both cover only the guards and cameras the crew can currently see. Move previews route around watched tiles and warn in amber if they cannot.
 
 ### 3.4 Noise
-- Loud actions emit noise with a radius in tiles: force a door 6, smash a case 5, knock (any thief, 1 AP, at own tile) 4.
+- Loud actions emit noise with a radius in tiles: force a door 6, break a window 6, smash a case 5, knock (any thief, 1 AP, at own tile) 4.
 - Each guard within the radius switches to **investigate**: walks to the source, looks around for one turn, then returns to patrol.
 - Noise never starts the alarm by itself. It is both a risk and the universal distraction.
 
@@ -76,7 +77,7 @@ A picked lock, a looped camera and a forged swap leave no evidence. A body hidde
 ### 3.6 Alarm
 - The alarm is global and does not reset. It starts when a guard or camera raises it (3.3, 3.5), when the night clock runs out (3.2), or when a wired fixture's third fumble in a row trips it (3.11). Every trigger starts it the same way, so a new trigger is one more entry in the list, and anything that reacts to the alarm reacts to all of them.
 - The guards fling every gallery door open in the first security phase after the alarm starts, whatever started it, and those doors stay open (3.1). The next-turn toggle (3.3) shows what guards will see through them.
-- All guards switch to **hunt**: move 4 tiles per turn toward the last place any guard or camera saw a thief. With no sighting they sweep toward the target room, then the doors to the outside.
+- All guards switch to **hunt**: move 4 tiles per turn toward the last place any guard or camera saw a thief. With no sighting they sweep toward the target room, then the doors and windows to the outside (#228).
 - Hunting guards still hear noise (3.4): they keep hunting but head for it, so a knock can lure them away.
 - A hunting guard that ends a step next to a thief it can see **arrests** that thief, who is removed.
 - **The police arrive** a set number of turns after the alarm starts. The count is shown on screen. It starts at 10 for a full-size museum and is tuned by map size. When it reaches zero, the **getaway chase** starts if the thief holding the target is within 6 steps of the van (vaulting hedges counts as a step): every thief outside the van within that distance runs for it, one at a time, the holder last, and every thief farther away is arrested. Each run is the "Run for the van" mini-game (3.11) with no retry: the thief makes the van or is arrested. The holder making it wins the heist; the holder caught loses it (3.7). Otherwise, with nobody holding the target or the holder too far to run, every thief not in the van is arrested and the heist is lost.
@@ -130,7 +131,7 @@ Pick 3 of 6. Every thief can move, knock, peek through a door (3.10), open unloc
 | **Safecracker** | 4 | Pick a mechanical lock silently (2 AP, so a whole turn standing at the door). Open a display case silently; the case holding the target takes 2 AP, a whole turn at the case. | Picking leaves them exposed at the door for a full security phase, and opening the target's case at the case. No answer to anything electronic. |
 | **Forger** | 4 | Swap the target for a fake (2 AP), quietly opening a display case as part of the swap. The frame or case is then not evidence. | The swap takes a whole turn at the frame. One fake per heist. |
 | **Hacker** | 4 | At a terminal: loop one camera, open or lock one electronic door, or switch off one laser line, among devices wired to that terminal. At the security room terminal: show every guard on the map. | Effects last only while the Hacker stays at the terminal and spends 1 AP per turn. |
-| **Acrobat** | 5 | Pass through lasers. Travel through vents. Climb at a marked climb point to reach a skylight and drop in. | Cannot carry heavy loot. |
+| **Acrobat** | 5 | Pass through lasers. Travel through vents. Climb at a marked climb point to reach a skylight and drop in. Once inside, unbolt a locked mechanical door to the outside from the inside: 1 AP, quiet, no evidence, so the crew outside can walk in (Andy, #228). | Cannot carry heavy loot. |
 | **Grifter** | 4 | In staff disguise: guards and cameras ignore them. Chat: an adjacent guard stays put and faces the Grifter through the next security phase. | Disguise ends for good if seen carrying loot, or when the alarm starts. Cannot open anything locked. |
 
 A subdued guard stays down for the rest of the heist. A fake fools every guard and camera for the rest of the heist.
@@ -143,7 +144,8 @@ Every obstacle has at least two clean answers from different thieves, plus a fal
 |---|---|---|
 | Camera | Hacker loops it. Grifter walks through. | Time the sweep. |
 | Laser line (toggles on a cycle) | Acrobat passes. Hacker switches it off. | Time the cycle or go round. |
-| Mechanical locked door | Safecracker picks it. | Muscle forces it: loud, and evidence. |
+| Mechanical locked door | Safecracker picks it. Acrobat unbolts a door to the outside from the inside (Andy, #228). | Muscle forces it: loud, and evidence. |
+| Window (shut, in an outside wall) | None: an exception to the two-answer rule (Andy, #228). A window is an extra way in, never the only one, so there is nothing to beat. | Anyone breaks it: loud, but not evidence. |
 | Electronic locked door | Hacker opens it. Acrobat bypasses by vent. | Go round. |
 | Guard | Muscle subdues. Grifter chats. | Knock to draw them off. |
 | Display case | Safecracker opens it. Forger's swap opens it. | Smash: loud, and evidence. |
@@ -165,7 +167,7 @@ Three museums in a plain text format (one character per tile plus a small block 
    - Give rooms a purpose and a name, and put them where a museum would: public rooms near the lobby, the vault and archive deep inside, the loading dock on the service side.
    - Make the outline irregular: a notch, a wing or a courtyard.
    - Place the target in a room far from the entries.
-2. Add the grounds and the ways in. Surround the building with 4 to 6 tiles of grounds and a street along one side. Add 2 or 3 ways in on different sides: a watched front door, a locked service door, and a climb point leading to a skylight (Acrobat only). Offer 2 or 3 van positions on the street, each closer to a different way in. Put at least one obstacle outside (a door camera, a perimeter guard, a lit patch under a lamp) so the approach is a decision, not a walk. **Guards keep clear of the van and the doors to the outside**, in hand-made museums too: no guard ever watches a tile within 3 of the van, so the crew can always step out; no guard ever watches the tiles just inside a door to the outside, so one step in from the grounds is never seen; and no guard watches such a doorway itself on more than half the turns. Inner doors have no such limit: guards may patrol right past them. A perimeter guard walks the far side of the building, by the service door, never between the van and the front door (Andy, #224).
+2. Add the grounds and the ways in. Surround the building with 4 to 6 tiles of grounds and a street along one side. Add 2 or 3 ways in on different sides: a watched front door, a locked service door, and a climb point leading to a skylight (Acrobat only). Set about three windows per floor in the outside walls, never into the target's room. Offer 2 or 3 van positions on the street, each closer to a different way in. Put at least one obstacle outside (a door camera, a perimeter guard, a lit patch under a lamp) so the approach is a decision, not a walk. **Guards keep clear of the van and the doors to the outside**, in hand-made museums too: no guard ever watches a tile within 3 of the van, so the crew can always step out; no guard ever watches the tiles just inside a door to the outside, so one step in from the grounds is never seen; and no guard watches such a doorway itself on more than half the turns. Each window counts as a door to the outside for these limits, so one step in through a broken window is never seen either (#228). Inner doors have no such limit: guards may patrol right past them. A perimeter guard walks the far side of the building, by the service door, never between the van and the front door (Andy, #224).
 3. Build a graph: rooms are nodes, connections are edges, each edge lists its obstacles.
 4. Give each route from a way in to the target a different mix of obstacle types.
 5. **Viability check.** For each of the 20 trios, test whether some path from a van position to the target and back exists where the trio has a clean answer to every obstacle. Keep the museum only if between 6 and 14 trios pass, every thief appears in at least two passing trios, and passing trios use at least two different ways in.

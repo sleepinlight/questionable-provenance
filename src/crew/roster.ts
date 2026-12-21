@@ -35,6 +35,8 @@ export const ACTION_ICONS: Readonly<Record<string, IconName>> = {
   monitors: 'radar',
   crawl: 'vent',
   climb: 'climb',
+  unbolt: 'unbolt',
+  break: 'window',
   cut: 'lasers',
   chat: 'chat',
   run: 'move',

@@ -25,23 +25,25 @@ export function policeCountdown(map: MuseumMap): number {
 
 const OUTSIDE = new Set<Terrain>(['ground', 'street', 'van']);
 
-/** Floor tiles with the grounds next to them: the doors to the outside, in reading order. */
+/** True for a floor tile with the grounds next to it: a way in, such as a door or window to the outside. */
+export function opensOutside(map: MuseumMap, p: Point): boolean {
+  if (map.terrain[p.y * map.width + p.x] !== 'floor') return false;
+  return DIRS.some((d) => {
+    const q = add(p, d);
+    return q.x >= 0 && q.y >= 0 && q.x < map.width && q.y < map.height && OUTSIDE.has(map.terrain[q.y * map.width + q.x] as Terrain);
+  });
+}
+
+/** Floor tiles with the grounds next to them: the doors and windows to the outside, in reading order. */
 export function exits(map: MuseumMap): Point[] {
   const out: Point[] = [];
   for (let y = 0; y < map.height; y++) {
-    for (let x = 0; x < map.width; x++) {
-      if (map.terrain[y * map.width + x] !== 'floor') continue;
-      const outside = DIRS.some((d) => {
-        const q = add({ x, y }, d);
-        return q.x >= 0 && q.y >= 0 && q.x < map.width && q.y < map.height && OUTSIDE.has(map.terrain[q.y * map.width + q.x] as Terrain);
-      });
-      if (outside) out.push({ x, y });
-    }
+    for (let x = 0; x < map.width; x++) if (opensOutside(map, { x, y })) out.push({ x, y });
   }
   return out;
 }
 
-/** Where a hunting guard with no sighting to chase goes, in order: the target, then each door to the outside (3.6). */
+/** Where a hunting guard with no sighting to chase goes, in order: the target, then each door and window to the outside (3.6). */
 export function sweepGoals(map: MuseumMap): Point[] {
   return [map.targetAt, ...exits(map)];
 }

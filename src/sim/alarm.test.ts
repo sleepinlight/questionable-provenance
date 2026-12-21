@@ -84,10 +84,10 @@ function alarmed(header: string[] = ['guard g1 E 2,4']): State {
   return r.state;
 }
 
-// A tripwire, map character W, that anyone can walk onto: a new alarm trigger added as one registered entry.
+// A tripwire, map character Z, that anyone can walk onto: a new alarm trigger added as one registered entry.
 register({
   id: 'zz-test-tripwire',
-  fixtures: [fixture({ kind: 'testwire', glyphs: { W: () => ({}) }, glyph: () => 'W', name: () => 'wire' })],
+  fixtures: [fixture({ kind: 'testwire', glyphs: { Z: () => ({}) }, glyph: () => 'Z', name: () => 'wire' })],
   alarmTrigger(state) {
     const wire = state.fixtures.find((f) => f.kind === 'testwire' && state.crew.some((t) => t.pos.x === f.pos.x && t.pos.y === f.pos.y));
     return wire ? { cause: 'tripwire', by: null, at: { ...wire.pos } } : null;
@@ -122,7 +122,7 @@ describe('cover (one line-of-sight rule for every viewer)', () => {
 describe('alarm triggers (3.6)', () => {
   it('a mechanic adds a trigger with one alarmTrigger hook, and it starts the alarm through the same flow and event', () => {
     const grid = [...OPEN];
-    grid[4] = '#....W......#';
+    grid[4] = '#....Z......#';
     const s = put(setup(['guard g1 N 10,7'], grid), 'safecracker', 3, 4);
     const r = step(s, move('safecracker', 'EEE'));
     expect(r.events.filter((e) => e.type === 'alarm')).toEqual([{ type: 'alarm', cause: 'tripwire', by: null, at: at(5, 4) }]);
@@ -155,7 +155,7 @@ describe('gallery doors (3.6, #50)', () => {
       return step(s, end).state;
     }],
     ['a trigger registered from a test file', () => {
-      const s = put(setup(['guard g1 N 9,6'], GALLERY.map((row, y) => (y === 5 ? '#..W..#.....#' : row))), 'safecracker', 2, 5);
+      const s = put(setup(['guard g1 N 9,6'], GALLERY.map((row, y) => (y === 5 ? '#..Z..#.....#' : row))), 'safecracker', 2, 5);
       return step(s, move('safecracker', 'E')).state;
     }],
   ];

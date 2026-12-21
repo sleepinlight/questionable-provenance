@@ -1,7 +1,7 @@
 // The cutaway rule (SPEC.md 8): no tile is ever hidden. Every walkable tile is
 // checked by casting rays from points on it toward the fixed camera against
 // everything the 3D view stands on the board, with every room raised and every
-// door closed, the tallest the model gets. Doorways are checked for their
+// door closed, the tallest the model gets. Doorways and windows are checked for their
 // centre and a piece standing in them (see inDoorway).
 
 import { describe, expect, it } from 'vitest';
@@ -29,7 +29,8 @@ function occluders(museum: Museum): (Box & { own?: string })[] {
   const van = vanBoxes(layout.van);
   boxes.push(...van.rails, ...van.wheels);
   for (const f of museum.fixtures) {
-    if (f.kind === 'door') boxes.push({ ...doorLeaf(museum.map, f.pos), own: `${f.pos.x},${f.pos.y}` });
+    // A window stands in the same box as a door's leaf, and is no taller.
+    if (f.kind === 'door' || f.kind === 'window') boxes.push({ ...doorLeaf(museum.map, f.pos), own: `${f.pos.x},${f.pos.y}` });
     if (f.kind === 'case') {
       const c = caseBoxes(f.pos);
       boxes.push(c.body, ...c.posts);
@@ -78,7 +79,7 @@ function hiddenTiles(museum: Museum): string[] {
       .filter((f) => f.kind === 'case' || f.kind === 'tall' || (f.kind === 'low' && f.look === 'island'))
       .map((f) => `${f.pos.x},${f.pos.y}`),
   );
-  const doors = new Set(museum.fixtures.filter((f) => f.kind === 'door' || f.kind === 'edoor').map((f) => `${f.pos.x},${f.pos.y}`));
+  const doors = new Set(museum.fixtures.filter((f) => f.kind === 'door' || f.kind === 'edoor' || f.kind === 'window').map((f) => `${f.pos.x},${f.pos.y}`));
   const hidden: string[] = [];
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
