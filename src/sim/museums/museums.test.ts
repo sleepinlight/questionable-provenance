@@ -84,7 +84,9 @@ describe('every hand-made and saved museum keeps its guards clear of the van and
     const ways = exits(s.map);
     const out: { state: State; watched: Set<string>; atDoors: Set<string>; now: Set<string> }[] = [];
     while (s.clock > 1 && !s.alarm) {
-      const open = { ...s, fixtures: s.fixtures.map((f) => (ways.some((w) => same(w, f.pos)) ? { ...f, open: true } : f)) } as State;
+      // Every way in held open: doors stand open and windows are broken (#228).
+      const held = (f: State['fixtures'][number]) => (f.kind === 'window' ? { ...f, broken: true } : { ...f, open: true });
+      const open = { ...s, fixtures: s.fixtures.map((f) => (ways.some((w) => same(w, f.pos)) ? held(f) : f)) } as State;
       const guard = (w: { by: string }) => s.guards.some((g) => g.id === w.by);
       const seen = (t: State) => new Set([...allWatches(t).filter(guard), ...forecast(t).filter(guard)].flatMap((w) => w.tiles.map(key)));
       const now = new Set(allWatches(open).filter(guard).flatMap((w) => w.tiles.map(key)));
