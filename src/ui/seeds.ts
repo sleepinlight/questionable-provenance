@@ -63,11 +63,16 @@ export function museumFor(seed: string): Museum | null {
   return handMadeMuseum(ids[pick]!);
 }
 
+/** The saved museums vetted for Andy's demo (#225); the title marks every other saved museum as beta. */
+const VETTED: readonly string[] = ['afternoon-normal-0', 'quick-normal-3'];
+
 export interface SavedMuseum {
   id: string;
   name: string;
   size: Size;
   difficulty: Difficulty;
+  /** Not yet vetted: the title marks it as beta (#225). */
+  beta: boolean;
 }
 
 /** The saved generated museums the title screen lists (#193), with the size and difficulty their seed names, smallest and easiest first. */
@@ -76,7 +81,7 @@ export function savedMuseums(): SavedMuseum[] {
   return savedIds
     .flatMap((id) => {
       const preset = presetOf(id);
-      return preset ? [{ id, name: handMadeMuseum(id).map.name, ...preset }] : [];
+      return preset ? [{ id, name: handMadeMuseum(id).map.name, ...preset, beta: !VETTED.includes(id) }] : [];
     })
     .sort((a, b) => rank(a) - rank(b));
 }

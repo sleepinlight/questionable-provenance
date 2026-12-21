@@ -52,7 +52,7 @@ export function showTitle(root: HTMLElement, options: TitleOptions): () => void 
           `<div class="title-pick"><span class="title-k">Difficulty</span>${chips('difficulty', DIFFICULTIES, difficulty)}</div></div>`
         : '') +
       `<h2 class="title-h">Museums</h2><div class="title-tutorials">${savedMuseums()
-        .map((m) => `<button type="button" class="title-tut title-museum" data-seed="${m.id}">${m.name}<em>${m.size} · ${m.difficulty}</em></button>`)
+        .map((m) => `<button type="button" class="title-tut title-museum" data-seed="${m.id}">${m.name}<em>${m.beta ? '<i class="title-beta">beta</i>' : ''}${m.size} · ${m.difficulty}</em></button>`)
         .join('')}</div>` +
       `<h2 class="title-h">Tutorials</h2><div class="title-tutorials">${handMadeIds
         .map((id, i) => `<button type="button" class="title-tut" data-seed="${id}"><span>${i + 1}</span>${handMadeMuseum(id).map.name}</button>`)

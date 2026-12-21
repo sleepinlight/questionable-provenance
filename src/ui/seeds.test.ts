@@ -20,6 +20,8 @@ describe('museumFor (#191)', () => {
     expect(list.map((m) => m.id).sort()).toEqual([...savedIds]);
     expect(list.map((m) => `${m.size} ${m.difficulty}`)).toEqual(['quick easy', 'quick normal', 'quick hard', 'afternoon easy', 'afternoon normal', 'afternoon hard']);
     expect(list.find((m) => m.id === 'quick-hard-0')?.name).toBe('The Vellgarth Museum');
+    // Only the two museums vetted for the demo are out of beta (#225).
+    expect(list.filter((m) => !m.beta).map((m) => m.id)).toEqual(['quick-normal-3', 'afternoon-normal-0']);
   });
 
   it('reads back the size and difficulty randomSeed writes, and nothing from other seeds', () => {

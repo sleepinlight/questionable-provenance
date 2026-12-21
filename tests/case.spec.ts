@@ -13,6 +13,9 @@ test('the title lists the daily heist, the saved museums with their size and dif
   await expect(page.getByRole('button', { name: 'Random museum' })).toHaveCount(0);
   await expect(page.locator('.title-museum')).toHaveCount(6);
   await expect(page.locator('.title-museum').first()).toContainText('quick · easy');
+  // Every saved museum but the two vetted for the demo is marked beta (#225).
+  await expect(page.locator('.title-museum .title-beta')).toHaveCount(4);
+  await expect(page.locator('.title-museum', { hasText: 'The Calstead Collection' }).locator('.title-beta')).toHaveCount(0);
   await page.screenshot({ path: 'screenshots/title-screen.png' });
   await page.getByRole('button', { name: /The Vellgarth Museum/ }).click();
   await expect(page).toHaveURL(/\?seed=quick-hard-0$/);
