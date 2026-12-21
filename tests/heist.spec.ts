@@ -168,8 +168,10 @@ test('a subdued guard is dragged by right-clicking where the Muscle should end',
 });
 
 test('an arrested thief leaves the card, and the next thief who can act takes it (#185)', async ({ page }) => {
-  // Turn 4: the Muscle stands in the lobby with the alarm up; guard g1 arrests him in this security phase.
-  await page.goto('/?replay=qp1~museum-1~MSF~Mmove.pEES_Mmove.pEES_end_Mmove.pEES_Mmove.pSS_end_end&view=2d');
+  // Turn 6: the Muscle stands in the gallery with the alarm up; guard g1 arrests him in this security phase.
+  await page.goto(
+    '/?replay=qp1~museum-1~MSF~Mmove.pEE_Mmove.pEE_end_Mmove.pEES_end_Mmove.pSSS_Mmove.pSWW_end_end_end_Mmove.pSSW&view=2d',
+  );
   await settled(page);
   await page.keyboard.press('1');
   await expect(page.locator('.info-card')).toContainText('Hollis Brack');

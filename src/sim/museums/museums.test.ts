@@ -3,13 +3,15 @@
 // checked-in wins for museum 2 and for each saved museum (#191).
 
 import { describe, expect, it } from 'vitest';
-import { add, DIRS, same } from '../grid.ts';
+import { exits } from '../alarm.ts';
+import { add, chebyshev, DIRS, same } from '../grid.ts';
 import { decodeReplay } from '../replay.ts';
-import { step } from '../step.ts';
+import { forecast, step } from '../step.ts';
+import { ENTRY_WATCH_SHARE, VAN_CLEAR } from '../tuning.ts';
 import { newState } from '../museum.ts';
 import { fixtureDef, type Mover } from '../registry.ts';
 import type { Point, State } from '../types.ts';
-import { passable, terrainAt } from '../world.ts';
+import { allWatches, passable, terrainAt } from '../world.ts';
 import { handMadeIds, handMadeMuseum, savedIds } from './index.ts';
 import { MUSEUM_2_CHAT_SWAP, MUSEUM_2_FRONT, MUSEUM_2_NO_MUSCLE, MUSEUM_2_SERVICE, SAVED_WINS, WINS } from './wins.ts';
 
@@ -66,6 +68,58 @@ describe('every hand-made and saved museum keeps the Room features fairness rule
       }
     }
     expect(floor.filter((k) => !byThief.has(k) || !byGuard.has(k))).toEqual([]);
+  });
+});
+
+describe('every hand-made and saved museum keeps its guards clear of the van and the doors to the outside (#224)', () => {
+  /**
+   * Each turn until the night clock runs out, with the crew in the van: the
+   * tiles guards watch now or during the next security phase, with the doors
+   * as they are (watched) and with the doors to the outside held open, as a thief stepping
+   * through holds them (atDoors), and with them held open now only (now).
+   */
+  function guardWatchByTurn(id: string): { state: State; watched: Set<string>; atDoors: Set<string>; now: Set<string> }[] {
+    const key = (p: Point) => `${p.x},${p.y}`;
+    let s = start(id);
+    const ways = exits(s.map);
+    const out: { state: State; watched: Set<string>; atDoors: Set<string>; now: Set<string> }[] = [];
+    while (s.clock > 1 && !s.alarm) {
+      const open = { ...s, fixtures: s.fixtures.map((f) => (ways.some((w) => same(w, f.pos)) ? { ...f, open: true } : f)) } as State;
+      const guard = (w: { by: string }) => s.guards.some((g) => g.id === w.by);
+      const seen = (t: State) => new Set([...allWatches(t).filter(guard), ...forecast(t).filter(guard)].flatMap((w) => w.tiles.map(key)));
+      const now = new Set(allWatches(open).filter(guard).flatMap((w) => w.tiles.map(key)));
+      out.push({ state: s, watched: seen(s), atDoors: seen(open), now });
+      s = step(s, { kind: 'end' }).state;
+    }
+    return out;
+  }
+
+  it.each(everyId)(`%s: no guard ever watches a tile within ${VAN_CLEAR} of the van`, (id) => {
+    const turns = guardWatchByTurn(id);
+    const { map } = start(id);
+    const vans = map.terrain.flatMap((t, i) => (t === 'van' ? [{ x: i % map.width, y: Math.floor(i / map.width) }] : []));
+    const near = turns.flatMap(({ state, watched }) =>
+      [...watched].filter((k) => {
+        const [x, y] = k.split(',').map(Number) as [number, number];
+        return vans.some((v) => chebyshev(v, { x, y }) <= VAN_CLEAR);
+      }).map((k) => `turn ${state.turn}: ${k}`),
+    );
+    expect(near).toEqual([]);
+  });
+
+  it.each(everyId)(`%s: no guard ever watches the tiles just inside a door to the outside, and none watches its doorway on more than ${ENTRY_WATCH_SHARE * 100}% of turns`, (id) => {
+    const turns = guardWatchByTurn(id);
+    const s = start(id);
+    const crowded = exits(s.map).flatMap((w) => {
+      const inside = DIRS.map((d) => add(w, d)).filter((q) => terrainAt(s.map, q) === 'floor').map((p) => `${p.x},${p.y}`);
+      const stepIn = turns.filter(({ now }) => inside.some((k) => now.has(k))).map(({ state }) => state.turn);
+      const doorway = turns.filter(({ atDoors }) => atDoors.has(`${w.x},${w.y}`)).length;
+      return [
+        ...(stepIn.length > 0 ? [`${w.x},${w.y}: one step inside is watched on turns ${stepIn.join(' ')}`] : []),
+        ...(doorway > ENTRY_WATCH_SHARE * turns.length ? [`${w.x},${w.y}: doorway watched on ${doorway} of ${turns.length} turns`] : []),
+      ];
+    });
+    expect(crowded).toEqual([]);
   });
 });
 

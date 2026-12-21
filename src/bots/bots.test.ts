@@ -67,20 +67,20 @@ describe('search bot', () => {
 });
 
 describe('fun metrics', () => {
-  it('reads a museum 1 win through the service door: door forced, case smashed, two close calls, gap of 1 tile', () => {
+  it('reads a museum 1 win through the service door: door forced, case smashed, three close calls, gap of 1 tile', () => {
     const replay = decodeReplay(
-      'qp1~museum-1~MSF~Mmove.pSSS_Mmove.pWWW_end_Mmove.pW_end_Mforce.a7-5_Mmove.pSSS_end_Mmove.pSSS_Mmove.pWWS_end_Mmove.pSES_Mmove.pS_end_Mmove.pEEE_Mmove.pEE_end_Mmove.pESE_Mmove.pESS_end_Mmove.pE_Msmash.a15-18_end_Mtake_Mmove.pW_end_end_Mmove.pNNE_Mmove.pNNN_end_Mmove.pEEN_Mmove.pNWW_end_end_Mmove.pWWN_Mmove.pNWW_end_Mmove.pWWW_Mmove.pWNN_end_Mmove.pNNN_Mmove.pNNE_end_Mmove.pEEE',
+      'qp1~museum-1~MSF~Mmove.pSSS_Mmove.pWWW_end_Mmove.pW_end_Mforce.a7-5_Mmove.pSSS_end_Mmove.pSSS_Mmove.pWWS_end_Mmove.pSES_Mmove.pS_end_Mmove.pEEE_Mmove.pEE_end_Mmove.pESE_Mmove.pESS_end_Mmove.pE_Msmash.a15-18_end_Mtake_Mmove.pW_end_end_Mmove.pNNE_Mmove.pNNN_end_Mmove.pEEN_Mmove.pNEN_end_Mmove.pNNN_Mmove.pWNN_end_Mmove.pNNN_Mmove.pWWW_end_Mhand.a13-1',
     );
     // The force and the smash are loud but nobody sees the evidence, so the win is still a ghost.
     expect(readHeist(museum, replay.crew, replay.actions)).toEqual({
       won: true,
-      turns: 17,
+      turns: 15,
       route: 'door 7,5 by force; case by smash; g1 avoided; g2 avoided',
       wayIn: 'door 7,5',
-      closeCalls: 2,
+      closeCalls: 3,
       tightest: 1,
       ghost: true,
-      clockLeft: 5, // 21 on the clock (30 scaled by 48 of 68), 16 turns ended
+      clockLeft: 7, // 21 on the clock (30 scaled by 48 of 68), 14 turns ended
     });
   });
 
