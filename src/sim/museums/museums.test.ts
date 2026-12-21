@@ -71,11 +71,11 @@ describe('every hand-made and saved museum keeps the Room features fairness rule
   });
 });
 
-describe('every hand-made and saved museum keeps its guards clear of the van and the ways in (#224)', () => {
+describe('every hand-made and saved museum keeps its guards clear of the van and the doors to the outside (#224)', () => {
   /**
    * Each turn until the night clock runs out, with the crew in the van: the
    * tiles guards watch now or during the next security phase, with the doors
-   * as they are (watched) and with the ways in held open, as a thief stepping
+   * as they are (watched) and with the doors to the outside held open, as a thief stepping
    * through holds them (atDoors), and with them held open now only (now).
    */
   function guardWatchByTurn(id: string): { state: State; watched: Set<string>; atDoors: Set<string>; now: Set<string> }[] {
@@ -109,7 +109,7 @@ describe('every hand-made and saved museum keeps its guards clear of the van and
     expect(near).toEqual([]);
   });
 
-  it.each(everyId)(`%s: no guard ever watches the tiles just inside a way in, and none watches a doorway on more than ${ENTRY_WATCH_SHARE * 100}% of turns`, (id) => {
+  it.each(everyId)(`%s: no guard ever watches the tiles just inside a door to the outside, and none watches its doorway on more than ${ENTRY_WATCH_SHARE * 100}% of turns`, (id) => {
     const turns = guardWatchByTurn(id);
     const s = start(id);
     const crowded = exits(s.map).flatMap((w) => {

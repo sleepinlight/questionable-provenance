@@ -12,7 +12,7 @@ const CASE = { x: 15, y: 18 };
 const AT_THE_PIECE = `${AT_THE_CASE}_Scrack.a15-18_end_Smove.pNW`;
 /** quick-hard-0, a heavy sculpture: the Safecracker has cracked its case at 8,18, with the Muscle beside it too. */
 const AT_THE_HEAVY_PIECE =
-  'qp1~quick-hard-0~MSG~end_Gmove.pWSSS_end_Smove.pESS_end_Smove.pSSSW_Smove.pSSSW_Gmove.pESSW_Gmove.pSSS_end_Smove.pSSSS_Smove.pESSS_end_Smove.pSSWW_Smove.pWWW_Gmove.pWSSS_Gmove.pSESS_end_Spick.a10-18_Gmove.pSSSW_Gmove.pWWW_end_Smove.pWWNW_Mmove.pEES_Mmove.pSSS_end_Mmove.pSWS_Mmove.pSSW_end_Mmove.pSSS_Mmove.pSES_end_Mmove.pSSS_Mmove.pSWW_end_Mmove.pWWW_Mmove.pWW_Scrack.a8-18_end';
+  'qp1~quick-hard-0~MSG~end_end_Smove.pESS_end_Smove.pSSSW_Smove.pSSSW_end_Smove.pSSSS_Smove.pESSS_end_Smove.pSSWW_Smove.pWWW_end_Spick.a10-18_end_Smove.pWWNW_end_end_end_Mmove.pESS_end_Mmove.pSSS_Mmove.pSSS_end_Mmove.pWSS_Mmove.pSSE_end_Mmove.pSSS_Mmove.pSSW_end_Mmove.pWWW_Mmove.pWWW_Scrack.a8-18_end';
 const HEAVY_CASE = { x: 8, y: 18 };
 
 let stillCalls = 0;
