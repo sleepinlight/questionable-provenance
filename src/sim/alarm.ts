@@ -43,7 +43,7 @@ export function exits(map: MuseumMap): Point[] {
   return out;
 }
 
-/** Where a hunting guard with no sighting to chase goes, in order: the target, then each door to the outside (3.6). */
+/** Where a hunting guard with no sighting to chase goes, in order: the target, then each door and window to the outside (3.6). */
 export function sweepGoals(map: MuseumMap): Point[] {
   return [map.targetAt, ...exits(map)];
 }

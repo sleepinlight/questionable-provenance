@@ -152,7 +152,7 @@ function arrestNear(ctx: Ctx, g: Guard): void {
 /**
  * Hunt (3.6): walk GUARD_HUNT_MOVE tiles toward the goal, the latest sighting
  * or the next sweep goal, arresting on every step. On reaching a goal, take
- * the next sweep goal: the target, then each door to the outside, round again.
+ * the next sweep goal: the target, then each door and window to the outside, round again.
  */
 function hunt(ctx: Ctx, g: Guard): void {
   const { state } = ctx;
