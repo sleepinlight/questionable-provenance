@@ -76,18 +76,19 @@ describe('every hand-made and saved museum keeps its guards clear of the van and
    * Each turn until the night clock runs out, with the crew in the van: the
    * tiles guards watch now or during the next security phase, with the doors
    * as they are (watched) and with the ways in held open, as a thief stepping
-   * through holds them (atDoors).
+   * through holds them (atDoors), and with them held open now only (now).
    */
-  function guardWatchByTurn(id: string): { state: State; watched: Set<string>; atDoors: Set<string> }[] {
+  function guardWatchByTurn(id: string): { state: State; watched: Set<string>; atDoors: Set<string>; now: Set<string> }[] {
     const key = (p: Point) => `${p.x},${p.y}`;
     let s = start(id);
     const ways = exits(s.map);
-    const out: { state: State; watched: Set<string>; atDoors: Set<string> }[] = [];
+    const out: { state: State; watched: Set<string>; atDoors: Set<string>; now: Set<string> }[] = [];
     while (s.clock > 1 && !s.alarm) {
       const open = { ...s, fixtures: s.fixtures.map((f) => (ways.some((w) => same(w, f.pos)) ? { ...f, open: true } : f)) } as State;
       const guard = (w: { by: string }) => s.guards.some((g) => g.id === w.by);
       const seen = (t: State) => new Set([...allWatches(t).filter(guard), ...forecast(t).filter(guard)].flatMap((w) => w.tiles.map(key)));
-      out.push({ state: s, watched: seen(s), atDoors: seen(open) });
+      const now = new Set(allWatches(open).filter(guard).flatMap((w) => w.tiles.map(key)));
+      out.push({ state: s, watched: seen(s), atDoors: seen(open), now });
       s = step(s, { kind: 'end' }).state;
     }
     return out;
@@ -106,13 +107,17 @@ describe('every hand-made and saved museum keeps its guards clear of the van and
     expect(near).toEqual([]);
   });
 
-  it.each(everyId)(`%s: no way in is watched by a guard on more than ${ENTRY_WATCH_SHARE * 100}% of turns`, (id) => {
+  it.each(everyId)(`%s: no guard ever watches the tiles just inside a way in, and none watches a doorway on more than ${ENTRY_WATCH_SHARE * 100}% of turns`, (id) => {
     const turns = guardWatchByTurn(id);
     const s = start(id);
     const crowded = exits(s.map).flatMap((w) => {
-      const tiles = [w, ...DIRS.map((d) => add(w, d)).filter((q) => terrainAt(s.map, q) === 'floor')].map((p) => `${p.x},${p.y}`);
-      const hit = turns.filter(({ atDoors }) => tiles.some((k) => atDoors.has(k))).length;
-      return hit > ENTRY_WATCH_SHARE * turns.length ? [`${w.x},${w.y} watched on ${hit} of ${turns.length} turns`] : [];
+      const inside = DIRS.map((d) => add(w, d)).filter((q) => terrainAt(s.map, q) === 'floor').map((p) => `${p.x},${p.y}`);
+      const stepIn = turns.filter(({ now }) => inside.some((k) => now.has(k))).map(({ state }) => state.turn);
+      const doorway = turns.filter(({ atDoors }) => atDoors.has(`${w.x},${w.y}`)).length;
+      return [
+        ...(stepIn.length > 0 ? [`${w.x},${w.y}: one step inside is watched on turns ${stepIn.join(' ')}`] : []),
+        ...(doorway > ENTRY_WATCH_SHARE * turns.length ? [`${w.x},${w.y}: doorway watched on ${doorway} of ${turns.length} turns`] : []),
+      ];
     });
     expect(crowded).toEqual([]);
   });
