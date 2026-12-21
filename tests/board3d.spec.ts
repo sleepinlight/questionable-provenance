@@ -186,8 +186,9 @@ test('the alarm changes the palette and shows the police countdown', async ({ pa
 });
 
 // Museum 1 one end-turn before guard g1, hunting under the alarm, catches the
-// Forger while the Muscle and the Safecracker wait in the van (#182).
-const FORGER_CAUGHT = 'qp1~museum-1~MSF~end_Fmove.pEEEE_end_Fmove.pSSSS_Fmove.pSESS';
+// Forger in the gallery while the Muscle and the Safecracker wait in the van (#182).
+const FORGER_CAUGHT =
+  'qp1~museum-1~MSF~Fmove.pEES_Fmove.pEEEE_end_Fmove.pSSW_end_Fmove.pWSS_Fmove.pWWWW_end_Fmove.pWWWS_Fmove.pNEES_end';
 
 test('an arrest shows a pop-up naming the thief before they leave the board', async ({ page }) => {
   await page.goto(`/?replay=${FORGER_CAUGHT}`);
