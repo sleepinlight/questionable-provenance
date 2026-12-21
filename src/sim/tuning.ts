@@ -53,6 +53,8 @@ export const NOISE = {
   force: 6,
   smash: 5,
   knock: 4,
+  /** Breaking a window (#228). Chosen: as loud as forcing a door. */
+  window: 6,
 } as const;
 
 /** Footsteps are heard from guards within this many tiles of a thief (3.10). */

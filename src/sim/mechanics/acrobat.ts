@@ -7,17 +7,34 @@
 // Crawling and climbing are ways of moving, not skills, so she may carry the
 // painting through a vent or up to the roof: 3.8 only bars vents to thieves
 // slowed by heavy loot, which she can never carry.
+//
+// Once inside, she unbolts a locked mechanical door to the outside from the
+// inside, quietly and with no evidence, so the crew waiting outside can walk
+// in (Andy, #228). Only from the inside: she stands on the building's floor.
 
-import { same } from '../grid.ts';
+import { adjacent, same } from '../grid.ts';
+import { opensOutside } from '../alarm.ts';
 import { register, type ActionDef } from '../registry.ts';
 import { ACTION_AP, MOVE } from '../tuning.ts';
 import type { Point, State, Thief, ThiefKind } from '../types.ts';
-import { canEnter, tileTaken } from '../world.ts';
+import { canEnter, fixtureOf, terrainAt, tileTaken } from '../world.ts';
+import { lockedDoorNextTo } from './door.ts';
 import { climbTo } from './skylight.ts';
 import { ventExits } from './vent.ts';
 
+/** Why she cannot unbolt the door at `at` from where she stands, or null: a locked door to the outside, next to her, with her inside. */
+function unboltBlocked(state: State, at: Point | undefined, from: Point): string | null {
+  const why = lockedDoorNextTo(state, at, from);
+  if (why) return why;
+  if (!opensOutside(state.map, at!)) return 'only doors to the outside';
+  if (terrainAt(state.map, from) !== 'floor' || opensOutside(state.map, from)) return 'only from the inside';
+  return null;
+}
+
 declare module '../types.ts' {
   interface EventKinds {
+    /** The Acrobat unbolted a door to the outside from the inside. */
+    doorUnbolted: { thief: ThiefKind; at: Point };
     /** The Acrobat crawled through a duct from one vent opening to another. */
     crawled: { thief: ThiefKind; from: Point; to: Point };
     /** The Acrobat climbed from a climb point down through its skylight, or back out. */
@@ -81,5 +98,23 @@ register({
       },
       'climbed',
     ),
+    {
+      kind: 'unbolt',
+      label: 'Unbolt',
+      note: 'Open a locked door to the outside from the inside, quietly, so the crew can walk in.',
+      needs: 'stand inside, next to a locked door to the outside.',
+      cost: ACTION_AP,
+      skill: true,
+      thieves: ['acrobat'],
+      check: (state, action, thief) => unboltBlocked(state, action.at, thief.pos),
+      apply(ctx, action, thief) {
+        fixtureOf(ctx.state, action.at!, 'door')!.locked = false;
+        ctx.emit({ type: 'doorUnbolted', thief: thief.kind, at: { ...action.at! } });
+      },
+      options: (state, thief) =>
+        state.fixtures
+          .filter((f) => f.kind === 'door' && adjacent(f.pos, thief.pos) && unboltBlocked(state, f.pos, thief.pos) === null)
+          .map((f) => ({ kind: 'unbolt', thief: thief.kind, at: { ...f.pos } })),
+    },
   ],
 });

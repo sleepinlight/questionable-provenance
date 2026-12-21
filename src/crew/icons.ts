@@ -18,6 +18,8 @@ const ICONS = {
   lasers: '<circle cx="12" cy="4.5" r="2"/><path d="M12 7v7l-3 6M12 14l3 6M8.5 10.5l3.5-1.5 3.5 1.5"/><path class="laser" d="M2 12h5M17 12h5"/>',
   vent: '<rect x="3" y="6" width="18" height="12" rx="1"/><path d="M6 9.5h12M6 12h12M6 14.5h12"/>',
   climb: '<path d="M8 3v18M16 3v18M8 7h8M8 11h8M8 15h8M8 19h8"/>',
+  window: '<rect x="4" y="3" width="16" height="18"/><path d="M12 3v6M4 12h5M12 12l-3-3M12 12l4 1M12 12l-1 5M12 12l5-4"/>',
+  unbolt: '<rect x="3" y="4" width="9" height="16"/><path d="M12 12h4M14 9.5h6v5h-6zM20 12h1.5"/>',
   disguise: '<path d="M8 3l4 5 4-5"/><rect x="7" y="8" width="10" height="13" rx="1"/><circle cx="12" cy="13" r="2"/><path d="M9.5 18h5"/>',
   take: '<rect x="5" y="9" width="14" height="12"/><path d="M12 3v9M8.5 6.5L12 3l3.5 3.5"/>',
   close: '<rect x="4" y="3" width="10" height="18"/><circle cx="11.5" cy="12" r="0.6"/><path d="M21 12h-5M18 9.5L15.5 12 18 14.5"/>',

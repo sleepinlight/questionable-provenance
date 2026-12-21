@@ -140,8 +140,16 @@ describe('planAnswers', () => {
     const m = museum([], LOCKED);
     const answers = planAnswers(newState(m, TRIO, 'test'));
     // The Muscle forces the door, loudly: not clean. Smashing the case is anyone's, and loud.
+    // The door leads outside, so the Acrobat unbolts it once she is in (#228).
     expect(answers).toEqual([
-      { fixture: 'door-2-2', at: { x: 2, y: 2 }, answers: [{ thief: 'safecracker', label: 'Pick lock' }] },
+      {
+        fixture: 'door-2-2',
+        at: { x: 2, y: 2 },
+        answers: [
+          { thief: 'acrobat', label: 'Unbolt' },
+          { thief: 'safecracker', label: 'Pick lock' },
+        ],
+      },
       {
         fixture: 'case-2-4',
         at: { x: 2, y: 4 },

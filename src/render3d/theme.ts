@@ -251,6 +251,8 @@ export const FIXTURE = {
   camera: { post: 0.06, h: 0.6, body: 0.15, len: 0.26, lens: 0.07 },
   /** A terminal desk and its screens; the security room's desk carries a bank of three. */
   terminal: { w: 0.72, d: 0.42, h: 0.3, screen: 0.2, screenH: 0.16, depth: 0.04 },
+  /** A window in the wall line: sill and lintel heights, jambs, the pane's thickness and its cross bar, and the shards once broken. */
+  window: { sill: 0.42, lintel: 0.12, jamb: 0.09, pane: 0.03, bar: 0.04, shards: 5, shard: 0.12 },
   /** An electronic door's keypad beside the leaf. */
   edoor: { keypad: 0.08 },
   /** The van is drawn cut away: low rails and wheels just outside its tiles, so the crew in it shows. */
